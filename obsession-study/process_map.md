@@ -9,19 +9,17 @@ flowchart TD
     C --> D["4. Cut into passages<br/>about 200 words each"]
 
     D --> H["You code one interview by hand<br/>with the codebook,<br/>before seeing the AI's scores"]
-    D --> E{"5. Is the founder talking about<br/>their own relationship to the work?"}
+    D --> G["5. AI scores every passage,<br/>whatever the topic,<br/>one question per code"]
 
-    E -- "No (most passages)" --> F["All codes = 0"]
-    E -- "Yes" --> G["6. AI scores the passage,<br/>one question per code"]
+    G --> G1["Topic<br/>product, customers, market..."]
+    G --> G2["Obsessive style<br/>yes/no + strength 1 to 7"]
+    G --> G3["Harmonious style<br/>yes/no + strength 1 to 7"]
+    G --> G4["Engagement<br/>1 to 7"]
+    G --> E{"6. Is the founder talking<br/>about themselves?"}
+    E -- "Yes" --> G5["Secondary codes<br/>what they say about<br/>their own passion"]
+    E -- "No (most passages)" --> F["Secondary codes left empty"]
 
-    G --> G1["Passion in general<br/>yes/no + strength 1 to 7"]
-    G --> G2["Harmonious passion<br/>yes/no + strength 1 to 7"]
-    G --> G3["Obsessive passion<br/>yes/no + strength 1 to 7"]
-    G --> G4["Says 'obsessed'?<br/>yes/no + about what"]
-    G --> G5["5 expression flags<br/>excited, stressed, care,<br/>long hours, total focus"]
-
-    G1 & G2 & G3 & G4 & G5 --> Q["Each answer comes with<br/>a quote from the founder<br/>and a one-line reason"]
-    F --> R
+    G1 & G2 & G3 & G4 & G5 & F --> Q["Each answer comes with<br/>a quote from the founder<br/>and a one-line reason"]
     Q --> R["7. Run everything a second time<br/>Same answers?"]
 
     R --> V{"8. Compare the AI with<br/>your hand coding"}
@@ -39,24 +37,26 @@ flowchart TD
 2. **Get the transcript.** Ideally a text file you give me. If there is only audio or video, the pipeline turns speech into text (Whisper, running locally).
 3. **Keep only the founder.** Host questions stay next to each answer, because a question like "What are you obsessed with?" invites that word. They are never scored.
 4. **Cut into passages.** One answer is one passage. Long answers are cut at about 200 words, roughly one to two minutes of talk.
-5. **First filter.** Is this passage about the founder's own relationship to the work? If it is only product or market talk, everything is 0. This keeps the AI from finding passion everywhere.
-6. **Score with the codebook.** The AI gets one question per code, written in the same words as the codebook. Each answer must include the exact quote it relied on and a short reason, so you can check every score.
+5. **Score every passage with the codebook.** Business talk (product, customers, market, team) is the main material, because there founders are not trying to look passionate. The AI gets one question per code: topic, obsessive style, harmonious style, engagement. Each answer must include the exact quote it relied on and a short reason, so you can check every score.
+6. **Secondary check.** When the founder talks about themselves (why they do it, what it costs), the AI also codes what they say about their own passion. This shows whether their style matches how they describe themselves.
 7. **Run it twice.** AI answers can vary a little between runs. If two runs disagree on a passage, that passage is flagged for you to look at.
 8. **Compare with your hand coding.** You code one interview yourself first, without seeing the AI's answers. If the AI often disagrees with you, we read the disagreements and fix the wording.
-9. **Founder summary.** For each founder: what share of their personal passages are harmonious, what share are obsessive, how often they say "obsessed" and about what. All per 1,000 words, so a founder who talks more does not score higher just for talking.
+9. **Founder summary.** For each founder: the share of passages with obsessive style, the share with harmonious style, and average engagement, overall and by topic. All per passage and per 1,000 words, so a founder who talks more does not score higher just for talking.
 10. **Decide.** If the pilot works, run it on more founders. If not, we know why before spending more.
 
 ## What one scored passage looks like
 
+Founder, asked about competitors: "There's only one way to build this and everyone else is doing it wrong. I still review every pull request myself."
+
 | Question to the AI | Answer | Quote it used | Reason |
 |---|---|---|---|
-| About their own relationship to work? | Yes | "the problem kept on bugging me" | Talks about why he came back to build |
-| Passion in general | Yes, 4 | "the problem kept on bugging me" | Strong pull toward the problem |
-| Harmonious passion | No | | Nothing about choice or balance |
-| Obsessive passion | Yes, 3 | "kept on bugging me... hedgehog into it" | An urge he could not put down, narrowing to one thing. Mild: no cost to the rest of life |
-| Says "obsessed"? | No | | |
+| Topic | Competition | | |
+| Obsessive style | Yes, 6 | "There's only one way to build this" | Dismisses every alternative, keeps personal control of every change |
+| Harmonious style | No | | No openness or feedback |
+| Engagement | 5 | "everyone else is doing it wrong" | Strong, specific, invested |
+| Talking about themselves? | No | | Secondary codes left empty |
 
-(Illustration only, built from the short Manny Medina quote in the Excel. The real answer depends on the full passage.)
+(Invented illustration.)
 
 ## Where you come in
 

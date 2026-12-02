@@ -1,44 +1,28 @@
-# How to code the transcript (one page)
+# How to code an interview (one page)
 
-Plan about 90 minutes per interview. Code before looking at any AI scores. There are no right answers yet: your reasons are what improves the codebook.
+Plan 60 to 90 minutes per interview. Code before looking at any AI scores. There are no right answers yet: your reasons are what improve the codebook. The full definitions are in the codebook doc: https://claude.ai/artifact/G3eFbuf4N8ha7z9q4fk9WL
 
 ## What you are doing
-You will read one founder interview, cut into short passages, and mark what kind of language the founder uses about their own work. We are coding **what is said**, not judging the person.
+You read one founder interview, already cut into passages, and judge **how** the founder pursues the work, from the way they talk about the business. Most passages will be about product, customers, market or team. Those are the main material.
 
-## Before you start
-1. Read `codebook.md` once (15 minutes). The parts that matter most: the definitions of PAS, HP and OP, and the "Decision rules for hard cases".
-2. Open `coding_sheet.csv` in Excel or Google Sheets. Save your copy as `coding_sheet_<your initials>_<interview>.csv`. The four rows marked EXAMPLE show how a filled row looks. They are invented.
-3. Put your initials in `coder_id` on every row you code.
+## For each passage, left to right
+1. **TOPIC**: product, customers, market, competition, team, fundraising, company story, personal, or other.
+2. **OS, obsessive style** (0 or 1, then 1 to 7 if present): closed, controlling, all-or-nothing. Signs: one right way, feedback treated as an obstacle, doing or checking everything personally, every topic pulled back to one goal or enemy, outcomes as personal validation or threat, heavy cost mentioned as normal. Write the signs you saw in **OS_signs**.
+3. **HS, harmonious style** (0 or 1, then 1 to 7 if present): open, flexible, curious. Signs: weighs options, feedback changes their mind, relies on the team, curiosity about the problem, outcomes in proportion. Write the signs in **HS_signs**.
+4. **ENG, engagement** (always 1 to 7): 1 = flat, like a brochure; 4 = engaged and specific; 7 = vivid and invested.
+5. **self_talk** (0 or 1): is the founder talking about their own relationship to the work (why they do it, how it feels, what it costs)? If 0, leave the next columns empty. If 1, fill PAS, HP, OP (0/1 plus 1 to 7), OBS_word and OBS_target, and the five flags (EMO_POS, EMO_NEG, QUAL, QUANT, IMM).
+6. **PROMPTED** (0 or 1): did the host's question ask about passion, obsession, hours or sacrifice?
+7. **key_quote**: the few words that made you decide. **why**: one line in your words (the most useful column). **confidence**: 1 = guess, 2 = fairly sure, 3 = sure.
 
-## For each passage
-Read the host question (context only), then the passage. Fill in, left to right:
-
-1. **self_relevant** (0 or 1): is the founder talking about their own relationship to the work (why they do it, how it feels, what it costs, how it fits their life)? If it is only product, market or technology, put 0, put 0 in every other code, and go to the next passage. Most passages will be 0.
-2. **PAS** (passion in general): do they say they love the work, that it matters to them personally, or that it is part of who they are? Present 0/1, then intensity 1 to 7.
-3. **HP** (harmonious): do they describe the work as freely chosen, under their control, fitting with the rest of their life? Present 0/1, then intensity.
-4. **OP** (obsessive): do they describe an urge they cannot control, work as the only thing, mood or self-worth depending on it, or the rest of life paying for it? Present 0/1, then intensity.
-5. **OBS_word**: do they use the word obsessed, obsession or obsessive about themselves? If yes, write what it is aimed at in **OBS_target** (customer, product, problem, craft, mission, winning, metrics, the company, other).
-6. Five quick flags (0/1), only about the founder: **EMO_POS** (says they are excited or enthusiastic), **EMO_NEG** (stressed, anxious, exhausted), **QUAL** (their own care and standards), **QUANT** (their own long hours or extra work), **IMM** (intense focus, losing track of time).
-7. **PROMPTED** (0/1): did the host's question itself ask about passion, obsession, hours or sacrifice?
-8. **key_quote**: copy the few words that made you decide.
-9. **why**: one line in your own words. This is the most useful column.
-10. **confidence**: 1 = guess, 2 = fairly sure, 3 = sure.
-
-## Intensity, 1 to 7
-1 = barely there, one weak phrase. 4 = clear, one explicit statement. 7 = the whole passage is about this, in strong words. Leave it empty when present is 0.
-
-## Five rules that prevent most disagreements
-- HP and OP are not opposites. A passage can be 1 on both, or 0 on both.
-- The word "obsessed" alone is OBS, not OP.
-- Long hours alone are QUANT, not OP.
-- Code the founder, not the team, the company values or the investor.
-- Code the content, not the energy. A calm sentence can be a 7.
+## Rules that prevent most mistakes
+- OS and HS are not opposites. A passage can be 1 on both, or 0 on both.
+- Confidence and ambition alone are not obsessive style. The sign is shutting out alternatives, feedback or other people.
+- A plain description of product features is OS = 0, HS = 0, low ENG.
+- The word "obsessed" does not decide the style. Look at how they act on it.
+- Judge the content, not the energy of the voice. A calm sentence can be a 7.
 
 ## When you are stuck
 Put 0, set confidence to 1, and write what made it hard in `notes`. Do not skip the passage.
 
 ## When you are done
-Save the file in `human_coding/`. In `notes` on the last row, add two or three lines: which codes were hardest to tell apart, and anything in the interview that felt important but had no code.
-
-## If someone else helps
-The same page works for a second person. They code alone, without seeing your answers.
+Save the file in `human_coding/`. In `notes` on the last row, add two or three lines: which codes were hardest to tell apart, and anything that felt important but had no code.

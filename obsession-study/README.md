@@ -11,7 +11,7 @@ This folder is separate from the Personal IO planner app in the same repository.
 | `research/literature_memo.md` | Phase 1: answers to the five research questions, with sources |
 | `research/source_notes/` | The detailed notes behind the memo: every source opened, how far it was read, and a checkable quote per claim |
 | `data/appearance_candidates.csv` | Phase 1, question 5: candidate public appearances for all 286 deals |
-| `codebook.md` | Phase 2: constructs, rules, unit of analysis, rating format, confounds |
+| `codebook.md` | Points to the codebook doc (the working version) and lists what changed |
 | `human_coding/coding_sheet.csv` | The sheet the human coder fills in (four invented example rows on top) |
 | `human_coding/instructions.md` | One page of instructions for the human coder |
 | `decisions_log.md` | Every methodological choice and why |
