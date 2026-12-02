@@ -9,3 +9,6 @@ outputs/
 .cache/
 __pycache__/
 .env
+
+# Pilot files that contain transcript text
+human_coding/*.xlsx
