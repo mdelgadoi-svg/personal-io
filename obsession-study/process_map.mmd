@@ -3,18 +3,16 @@ flowchart TD
     B --> C["3. Keep only the founder's words<br/>host questions kept as context"]
     C --> D["4. Cut into passages<br/>about 200 words each"]
 
-    D --> H["You code one interview by hand<br/>with the codebook,<br/>before seeing the AI's scores"]
+    D --> H["Marcelo and Natalia code<br/>the interview by hand, alone,<br/>before seeing the AI's scores"]
     D --> G["5. AI scores every passage,<br/>whatever the topic,<br/>one question per code"]
 
-    G --> G1["Topic<br/>product, customers, market..."]
-    G --> G2["Obsessive style<br/>yes/no + strength 1 to 7"]
-    G --> G3["Harmonious style<br/>yes/no + strength 1 to 7"]
+    G --> G1["Topic<br/>up to two"]
+    G --> G2["Obsessive style<br/>0 to 7"]
+    G --> G3["Harmonious style<br/>0 to 7"]
     G --> G4["Engagement<br/>1 to 7"]
-    G --> E{"6. Is the founder talking<br/>about themselves?"}
-    E -- "Yes" --> G5["Secondary codes<br/>what they say about<br/>their own passion"]
-    E -- "No (most passages)" --> F["Secondary codes left empty"]
+    G --> G5["Words that stand out,<br/>overall call, why,<br/>confidence"]
 
-    G1 & G2 & G3 & G4 & G5 & F --> Q["Each answer comes with<br/>a quote from the founder<br/>and a one-line reason"]
+    G1 & G2 & G3 & G4 & G5 --> Q["Each answer comes with<br/>a quote from the founder<br/>and a one-line reason"]
     Q --> R["7. Run everything a second time<br/>Same answers?"]
 
     R --> V{"8. Compare the AI with<br/>your hand coding"}

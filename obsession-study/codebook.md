@@ -1,6 +1,6 @@
 # Codebook
 
-**The working version is the shared doc:** https://claude.ai/artifact/G3eFbuf4N8ha7z9q4fk9WL (Draft 2, Dec 2, 2026). Review and comment there.
+**The working version is the shared doc:** https://claude.ai/artifact/G3eFbuf4N8ha7z9q4fk9WL (Draft 3, Dec 3, 2026). Review and comment there.
 
 This file is a pointer. When the pilot is done, the agreed version will be exported here as the source for the AI prompts. Draft 1 is kept in `research/codebook_draft1.md` for the record.
 
@@ -11,3 +11,13 @@ This file is a pointer. When the pilot is done, the agreed version will be expor
 - **The old codes became a secondary layer** (PAS, HP, OP, OBS and the five PEBS flags), used only when founders talk about themselves, to check whether style matches self-description. It can be dropped.
 - **The "self-relevant" filter is gone.** In Draft 1 it set every code to 0 on business talk, which is the opposite of the new design.
 - Two confounds added: pitching and selling (confidence is not rigidity), and topic and industry.
+
+## What changed in Draft 3 (Dec 3, 2026), at Marcelo's direction
+
+- **Shorter coding: 9 questions per passage**, about 3 minutes each, so volunteer coders can finish an interview in about 40 minutes.
+- **The secondary layer is removed** (passion, harmonious and obsessive passion in self-talk, the word "obsessed", five expression flags). Too many fields and too hard to judge. "Himself" is now a topic choice instead.
+- **New questions:** up to two topics, the words that stand out, an overall call (Obsessive, Harmonious, Both, Neither or not enough), and why.
+- **Style scores are one number each**, 0 to 7, where 0 means not present (Draft 2 had a yes/no plus a 1 to 7 strength).
+- **PROMPTED** (the host's question invited passion talk) is filled by Claude from the question, not by the coders.
+- **Second coder:** Natalia joins Marcelo, so agreement between two people can be measured.
+- Everything the coders see is in English.
