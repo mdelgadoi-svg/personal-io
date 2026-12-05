@@ -1,0 +1,578 @@
+[
+  {
+    "position": 1,
+    "text": "Am not considered to have new and different ideas.",
+    "scale_code": "ORI",
+    "key": "-"
+  },
+  {
+    "position": 2,
+    "text": "Have taken frequent stands in the face of strong opposition.",
+    "scale_code": "VAL",
+    "key": "+"
+  },
+  {
+    "position": 3,
+    "text": "Do not easily share my feelings with others.",
+    "scale_code": "LOV",
+    "key": "-"
+  },
+  {
+    "position": 4,
+    "text": "Am rarely aware of the natural beauty in the environment.",
+    "scale_code": "APP",
+    "key": "-"
+  },
+  {
+    "position": 5,
+    "text": "Try to respond with understanding when someone treats me badly.",
+    "scale_code": "FOR",
+    "key": "+"
+  },
+  {
+    "position": 6,
+    "text": "Am not good at working with a group.",
+    "scale_code": "TEA",
+    "key": "-"
+  },
+  {
+    "position": 7,
+    "text": "Am not all that curious about the world.",
+    "scale_code": "CUR",
+    "key": "-"
+  },
+  {
+    "position": 8,
+    "text": "Don't quit a task before it is finished.",
+    "scale_code": "PEV",
+    "key": "+"
+  },
+  {
+    "position": 9,
+    "text": "Get impatient when others talk to me about their problems.",
+    "scale_code": "KIN",
+    "key": "-"
+  },
+  {
+    "position": 10,
+    "text": "Express my thanks to those who care about me.",
+    "scale_code": "GRA",
+    "key": "+"
+  },
+  {
+    "position": 11,
+    "text": "Like to stand out in a crowd.",
+    "scale_code": "MOD",
+    "key": "-"
+  },
+  {
+    "position": 12,
+    "text": "Treat all people equally.",
+    "scale_code": "EQU",
+    "key": "+"
+  },
+  {
+    "position": 13,
+    "text": "Don't tend to think things through critically.",
+    "scale_code": "JUD",
+    "key": "-"
+  },
+  {
+    "position": 14,
+    "text": "Don't know how to handle myself in a new social situation.",
+    "scale_code": "SIQ",
+    "key": "-"
+  },
+  {
+    "position": 15,
+    "text": "Am trusted to keep secrets.",
+    "scale_code": "INT",
+    "key": "+"
+  },
+  {
+    "position": 16,
+    "text": "Have difficulty getting others to work together.",
+    "scale_code": "LEA",
+    "key": "-"
+  },
+  {
+    "position": 17,
+    "text": "Don't like to learn new things.",
+    "scale_code": "LER",
+    "key": "-"
+  },
+  {
+    "position": 18,
+    "text": "Awaken with a sense of excitement about the day's possibilities.",
+    "scale_code": "ZES",
+    "key": "+"
+  },
+  {
+    "position": 19,
+    "text": "Am not known for my sense of humor.",
+    "scale_code": "HUM",
+    "key": "-"
+  },
+  {
+    "position": 20,
+    "text": "Am a highly disciplined person.",
+    "scale_code": "REG",
+    "key": "+"
+  },
+  {
+    "position": 21,
+    "text": "Expect the worst.",
+    "scale_code": "HOP",
+    "key": "-"
+  },
+  {
+    "position": 22,
+    "text": "Am not good at figuring out what really matters.",
+    "scale_code": "PER",
+    "key": "-"
+  },
+  {
+    "position": 23,
+    "text": "Believe it is always better to be safe than sorry.",
+    "scale_code": "PRU",
+    "key": "+"
+  },
+  {
+    "position": 24,
+    "text": "Am a spiritual person.",
+    "scale_code": "SPI",
+    "key": "+"
+  },
+  {
+    "position": 25,
+    "text": "Come up with new ways to do things.",
+    "scale_code": "ORI",
+    "key": "+"
+  },
+  {
+    "position": 26,
+    "text": "Do not stand up for my beliefs.",
+    "scale_code": "VAL",
+    "key": "-"
+  },
+  {
+    "position": 27,
+    "text": "Know that there are people in my life who care as much for me as for themselves.",
+    "scale_code": "LOV",
+    "key": "+"
+  },
+  {
+    "position": 28,
+    "text": "Experience deep emotions when I see beautiful things.",
+    "scale_code": "APP",
+    "key": "+"
+  },
+  {
+    "position": 29,
+    "text": "Hold grudges.",
+    "scale_code": "FOR",
+    "key": "-"
+  },
+  {
+    "position": 30,
+    "text": "Am an extremely loyal person.",
+    "scale_code": "TEA",
+    "key": "+"
+  },
+  {
+    "position": 31,
+    "text": "Am excited by many different activities.",
+    "scale_code": "CUR",
+    "key": "+"
+  },
+  {
+    "position": 32,
+    "text": "Don't finish what I start.",
+    "scale_code": "PEV",
+    "key": "-"
+  },
+  {
+    "position": 33,
+    "text": "Am never too busy to help a friend.",
+    "scale_code": "KIN",
+    "key": "+"
+  },
+  {
+    "position": 34,
+    "text": "Am an extremely grateful person.",
+    "scale_code": "GRA",
+    "key": "+"
+  },
+  {
+    "position": 35,
+    "text": "Don't brag about my accomplishments.",
+    "scale_code": "MOD",
+    "key": "+"
+  },
+  {
+    "position": 36,
+    "text": "Take advantage of others.",
+    "scale_code": "EQU",
+    "key": "-"
+  },
+  {
+    "position": 37,
+    "text": "Don't think about different possibilities when making decisions.",
+    "scale_code": "JUD",
+    "key": "-"
+  },
+  {
+    "position": 38,
+    "text": "Have trouble guessing how others will react.",
+    "scale_code": "SIQ",
+    "key": "-"
+  },
+  {
+    "position": 39,
+    "text": "Keep my promises.",
+    "scale_code": "INT",
+    "key": "+"
+  },
+  {
+    "position": 40,
+    "text": "Am good at helping people work well together.",
+    "scale_code": "LEA",
+    "key": "+"
+  },
+  {
+    "position": 41,
+    "text": "Don't read nonfiction books for fun.",
+    "scale_code": "LER",
+    "key": "-"
+  },
+  {
+    "position": 42,
+    "text": "Am described as grumpy.",
+    "scale_code": "ZES",
+    "key": "-"
+  },
+  {
+    "position": 43,
+    "text": "Use laughter to brighten the days of others.",
+    "scale_code": "HUM",
+    "key": "+"
+  },
+  {
+    "position": 44,
+    "text": "Forego things that are bad for me in the long run even if they make me feel good in the short run.",
+    "scale_code": "REG",
+    "key": "+"
+  },
+  {
+    "position": 45,
+    "text": "Can find the positive in what seems negative to others.",
+    "scale_code": "HOP",
+    "key": "+"
+  },
+  {
+    "position": 46,
+    "text": "Have a mature view on life.",
+    "scale_code": "PER",
+    "key": "+"
+  },
+  {
+    "position": 47,
+    "text": "Act before thinking through the consequences.",
+    "scale_code": "PRU",
+    "key": "-"
+  },
+  {
+    "position": 48,
+    "text": "Feel that life has no meaning.",
+    "scale_code": "SPI",
+    "key": "-"
+  },
+  {
+    "position": 49,
+    "text": "Am an original thinker.",
+    "scale_code": "ORI",
+    "key": "+"
+  },
+  {
+    "position": 50,
+    "text": "Don't hesitate to express an unpopular opinion.",
+    "scale_code": "VAL",
+    "key": "+"
+  },
+  {
+    "position": 51,
+    "text": "Can express love to someone else.",
+    "scale_code": "LOV",
+    "key": "+"
+  },
+  {
+    "position": 52,
+    "text": "Fail to notice beauty until others comment on it.",
+    "scale_code": "APP",
+    "key": "-"
+  },
+  {
+    "position": 53,
+    "text": "Allow others to make a fresh start.",
+    "scale_code": "FOR",
+    "key": "+"
+  },
+  {
+    "position": 54,
+    "text": "Support my teammates or fellow group members.",
+    "scale_code": "TEA",
+    "key": "+"
+  },
+  {
+    "position": 55,
+    "text": "Can find something of interest in any situation.",
+    "scale_code": "CUR",
+    "key": "+"
+  },
+  {
+    "position": 56,
+    "text": "Finish things despite obstacles in the way.",
+    "scale_code": "PEV",
+    "key": "+"
+  },
+  {
+    "position": 57,
+    "text": "Go out of my way to cheer up people who appear down.",
+    "scale_code": "KIN",
+    "key": "+"
+  },
+  {
+    "position": 58,
+    "text": "Feel no gratitude to others.",
+    "scale_code": "GRA",
+    "key": "-"
+  },
+  {
+    "position": 59,
+    "text": "Like to talk about myself.",
+    "scale_code": "MOD",
+    "key": "-"
+  },
+  {
+    "position": 60,
+    "text": "Believe that everyone's rights are equally important.",
+    "scale_code": "EQU",
+    "key": "+"
+  },
+  {
+    "position": 61,
+    "text": "Weigh the pros and the cons.",
+    "scale_code": "JUD",
+    "key": "+"
+  },
+  {
+    "position": 62,
+    "text": "Am good at sensing what others are feeling.",
+    "scale_code": "SIQ",
+    "key": "+"
+  },
+  {
+    "position": 63,
+    "text": "Lie to get myself out of trouble.",
+    "scale_code": "INT",
+    "key": "-"
+  },
+  {
+    "position": 64,
+    "text": "Am not good at taking charge of a group.",
+    "scale_code": "LEA",
+    "key": "-"
+  },
+  {
+    "position": 65,
+    "text": "Am a true life-long learner.",
+    "scale_code": "LER",
+    "key": "+"
+  },
+  {
+    "position": 66,
+    "text": "Look forward to each new day.",
+    "scale_code": "ZES",
+    "key": "+"
+  },
+  {
+    "position": 67,
+    "text": "Am not fun to be with.",
+    "scale_code": "HUM",
+    "key": "-"
+  },
+  {
+    "position": 68,
+    "text": "Let myself be taken over by urges to spend or eat too much.",
+    "scale_code": "REG",
+    "key": "-"
+  },
+  {
+    "position": 69,
+    "text": "Remain hopeful despite challenges.",
+    "scale_code": "HOP",
+    "key": "+"
+  },
+  {
+    "position": 70,
+    "text": "Am rarely consulted for advice by others.",
+    "scale_code": "PER",
+    "key": "-"
+  },
+  {
+    "position": 71,
+    "text": "Like taking risks.",
+    "scale_code": "PRU",
+    "key": "-"
+  },
+  {
+    "position": 72,
+    "text": "Believe that each person has a purpose in life.",
+    "scale_code": "SPI",
+    "key": "+"
+  },
+  {
+    "position": 73,
+    "text": "Have no special urge to do something original.",
+    "scale_code": "ORI",
+    "key": "-"
+  },
+  {
+    "position": 74,
+    "text": "Don't speak my mind freely when there might be negative results.",
+    "scale_code": "VAL",
+    "key": "-"
+  },
+  {
+    "position": 75,
+    "text": "Have difficulty accepting love from anyone.",
+    "scale_code": "LOV",
+    "key": "-"
+  },
+  {
+    "position": 76,
+    "text": "Feel it's important to live in a world of beauty.",
+    "scale_code": "APP",
+    "key": "+"
+  },
+  {
+    "position": 77,
+    "text": "Find it hard to forgive others.",
+    "scale_code": "FOR",
+    "key": "-"
+  },
+  {
+    "position": 78,
+    "text": "Prefer to do everything alone.",
+    "scale_code": "TEA",
+    "key": "-"
+  },
+  {
+    "position": 79,
+    "text": "Have few interests.",
+    "scale_code": "CUR",
+    "key": "-"
+  },
+  {
+    "position": 80,
+    "text": "Give up easily.",
+    "scale_code": "PEV",
+    "key": "-"
+  },
+  {
+    "position": 81,
+    "text": "Am only kind to others if they have been kind to me.",
+    "scale_code": "KIN",
+    "key": "-"
+  },
+  {
+    "position": 82,
+    "text": "Find few things in my life to be grateful for.",
+    "scale_code": "GRA",
+    "key": "-"
+  },
+  {
+    "position": 83,
+    "text": "Would never be described as arrogant.",
+    "scale_code": "MOD",
+    "key": "+"
+  },
+  {
+    "position": 84,
+    "text": "Treat others differently if I don't like them.",
+    "scale_code": "EQU",
+    "key": "-"
+  },
+  {
+    "position": 85,
+    "text": "Am valued by my friends for my good judgment.",
+    "scale_code": "JUD",
+    "key": "+"
+  },
+  {
+    "position": 86,
+    "text": "Know what to say to make people feel good.",
+    "scale_code": "SIQ",
+    "key": "+"
+  },
+  {
+    "position": 87,
+    "text": "Cheat on people who have trusted me.",
+    "scale_code": "INT",
+    "key": "-"
+  },
+  {
+    "position": 88,
+    "text": "Am told that I am a strong but fair leader.",
+    "scale_code": "LEA",
+    "key": "+"
+  },
+  {
+    "position": 89,
+    "text": "Am thrilled when I learn something new.",
+    "scale_code": "LER",
+    "key": "+"
+  },
+  {
+    "position": 90,
+    "text": "Don't have much energy.",
+    "scale_code": "ZES",
+    "key": "-"
+  },
+  {
+    "position": 91,
+    "text": "Keep my sense of humor even in gloomy situations.",
+    "scale_code": "HUM",
+    "key": "+"
+  },
+  {
+    "position": 92,
+    "text": "Give in to my urges.",
+    "scale_code": "REG",
+    "key": "-"
+  },
+  {
+    "position": 93,
+    "text": "Often think about the possibility of negative outcomes that are not likely to occur.",
+    "scale_code": "HOP",
+    "key": "-"
+  },
+  {
+    "position": 94,
+    "text": "Am considered to be a wise person.",
+    "scale_code": "PER",
+    "key": "+"
+  },
+  {
+    "position": 95,
+    "text": "Make careful choices.",
+    "scale_code": "PRU",
+    "key": "+"
+  },
+  {
+    "position": 96,
+    "text": "Do not believe in a universal power or a God.",
+    "scale_code": "SPI",
+    "key": "-"
+  }
+]
