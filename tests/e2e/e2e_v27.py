@@ -46,7 +46,16 @@ with sync_playwright() as p:
         a = data(pg)['direction']['answers']; assert a == {'1': 2, '2': 4}, a
         assert pg.locator('[data-pos="2"][data-v="4"]').get_attribute('aria-pressed') == 'true'
         pg.screenshot(path=f'{OUT}/v27-questionnaire-{tag}.png')
-        pg.click('[data-action="sq-next"]'); pg.wait_for_function("document.querySelector('.sq-count').textContent.includes('Page 2')")
+        # the page uses the full column (no clash with the chess square class) and shows its bar
+        bar = pg.evaluate("document.querySelector('.sq-bar').getBoundingClientRect().width")
+        col = pg.evaluate("document.querySelector('.sq-items').getBoundingClientRect().width")
+        assert bar > 300 and abs(bar - col) < 2, (bar, col)
+        # a double tap on Next moves one page only, and never answers on the next page
+        pg.click('[data-action="sq-next"]'); pg.mouse.click(*pg.evaluate("(() => { const r = document.querySelector('[data-action=\"sq-next\"]')?.getBoundingClientRect() || {x:0,y:0,width:0,height:0}; return [r.x + r.width/2, r.y + r.height/2]; })()"))
+        pg.wait_for_function("document.querySelector('.sq-count').textContent.includes('Page 2')")
+        pg.wait_for_timeout(300)
+        assert 'Page 2 of 12' in pg.text_content('.sq-count'), 'a double tap skips no page'
+        assert data(pg)['direction']['answers'] == {'1': 2, '2': 4}
         pg.reload(); pg.wait_for_selector('.sq-item')
         assert 'Page 2 of 12' in pg.text_content('.sq-count'), 'resumes on the same page'
         # Pause goes back, and Life Planning says where he is
@@ -85,6 +94,8 @@ with sync_playwright() as p:
         pg.fill('#st-text', 'Chess for hours')
         pg.click('[data-action="story-prev"]'); pg.click('[data-action="story-next"]')
         assert pg.input_value('#st-text') == 'Chess for hours', 'a draft is kept'
+        pg.reload(); pg.wait_for_selector('#st-text')
+        assert pg.input_value('#st-text') == 'Chess for hours', 'a draft survives a reload'
         pg.click('[data-action="story-next"]')  # skip the second
         pg.click('[data-action="story-next"]')  # skip the third: back to Direction
         pg.wait_for_selector('.dir-list')

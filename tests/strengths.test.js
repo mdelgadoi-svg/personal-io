@@ -239,3 +239,16 @@ test('mergeData keeps Direction work from both devices, and old data without it'
   assert.deepEqual(mergeData(null, l, r).direction.answers, { 1: 4, 2: 5 });
   assert.equal(mergeData(null, { ...blank, savedAt: '2' }, { ...blank, savedAt: '1' }).direction, undefined);
 });
+
+test('review fixes: Direction counts as content, too few answers, odd data, more CV phrasings', async () => {
+  const { hasContent } = await import('../js/rules.js');
+  assert.equal(hasContent({ goals: [{ id: 'life' }], direction: { answers: { 1: 3 } } }), true);
+  assert.equal(hasContent({ goals: [{ id: 'life' }], direction: { answers: {} } }), false);
+  const few = strengthsISee({ answers: { 1: 3, 2: 4 }, doneAt: 'x' });
+  assert.equal(few.tooFew, true);
+  assert.equal(strengthsISee(finished()).tooFew, false);
+  assert.doesNotThrow(() => strengthsISee({ stories: {}, mine: 'x', cv: { items: 'y' } }));
+  assert.doesNotThrow(() => strengthsISee({ stories: [null, { text: 5 }], mine: [null] }));
+  const r = parseCvStrengths('Strength: Humility - quiet leader\nStrength: Perspective (Wisdom): advised founders\nStrength: Appreciation of Beauty and Excellence | design');
+  assert.deepEqual(r.items.map((i) => [i.code, i.why]), [['MOD', 'quiet leader'], ['PER', 'advised founders'], ['APP', 'design']]);
+});

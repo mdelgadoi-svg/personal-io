@@ -248,6 +248,7 @@ function render() {
   flushStrengthTimer();
   if (state.days[todayKey()]) ensureTimes(todayKey());
   const tab = currentTab();
+  if (tab !== 'stories') ui.storyIdx = null; // "Continue" opens the first story not told yet
   // Three sections and the calendar. Today's Planning holds Today, What matters, and what sits behind it.
   const shown = sectionOf(tab);
   document.querySelectorAll('[data-tab]').forEach((a) => {
@@ -1541,6 +1542,7 @@ function toggleMic(btn) {
       else interim += piece;
     }
     box.value = (committed + interim).replace(/\s+$/, single ? '' : ' ');
+    if (box.id === 'st-text') keepStoryDraft(); // a spoken story survives any redraw (v2.7)
   };
   recognizer.onerror = (ev) => { toast(ev.error === 'not-allowed' ? 'Microphone permission was blocked.' : 'Voice stopped. You can keep typing.'); stopMic(); };
   recognizer.onend = () => {
@@ -2245,27 +2247,33 @@ const STORY_HELP = {
 };
 
 // For reading in a screen: never creates anything.
-const dirNow = () => state.direction || {};
+const dirNow = () => (state.direction && typeof state.direction === 'object' ? state.direction : {});
 // For a change: makes the record the first time.
 function dirEdit() {
-  const d = state.direction || (state.direction = {});
-  d.round = d.round || 1;
-  d.answers = d.answers || {};
-  d.pageSecs = d.pageSecs || {};
-  d.page = d.page || 0;
-  d.stories = d.stories || [];
-  d.mine = d.mine || [];
-  d.earlier = d.earlier || [];
+  if (!state.direction || typeof state.direction !== 'object') state.direction = {};
+  const d = state.direction;
+  const obj = (x) => (x && typeof x === 'object' && !Array.isArray(x) ? x : {});
+  const arr = (x) => (Array.isArray(x) ? x.filter((v) => v && typeof v === 'object') : []);
+  d.round = Number.isInteger(d.round) && d.round > 0 ? d.round : 1;
+  d.answers = obj(d.answers);
+  d.pageSecs = obj(d.pageSecs);
+  d.page = Number.isInteger(d.page) ? d.page : 0;
+  d.stories = arr(d.stories);
+  d.stories.forEach((st) => { if (!Array.isArray(st.tags)) st.tags = []; if (typeof st.text !== 'string') st.text = ''; });
+  d.mine = arr(d.mine);
+  d.earlier = arr(d.earlier);
   return d;
 }
 const sqPages = () => R.strengthPages();
-const storyOf = (kind) => (dirNow().stories || []).find((s) => s.kind === kind) || null;
+const storyOf = (kind) => (Array.isArray(dirNow().stories) ? dirNow().stories : []).find((s) => s && s.kind === kind && typeof s.text === 'string') || null;
 const storiesTold = () => R.STORY_KINDS.filter((k) => (storyOf(k.kind)?.text || '').trim()).length;
 const answeredCount = () => Object.keys(R.cleanStrengthAnswers(dirNow().answers)).length;
 
 // Seconds on each page, for the "too fast" note. Counted only while the page is on screen, 5 minutes at most a sitting.
 function flushStrengthTimer() {
   const t = ui.sqTimer;
+  const here = currentTab() === 'strengths' && document.visibilityState === 'visible';
+  if (t && here && t.page === (dirNow().page || 0) && t.round === (dirNow().round || 1)) return; // same sitting
   ui.sqTimer = null;
   if (t && state.direction && (state.direction.round || 1) === t.round) {
     const secs = Math.min((Date.now() - t.since) / 1000, 300);
@@ -2293,7 +2301,10 @@ function circlesSVG(cls = '') {
 function directionCardHTML() {
   const d = dirNow();
   let line; let btn;
-  if (d.doneAt) {
+  if (d.doneAt && R.strengthsISee(d).tooFew) {
+    line = 'A few more answers are needed to see your strengths.';
+    btn = 'Answer more';
+  } else if (d.doneAt) {
     const see = R.strengthsISee(d).strengths.map((x) => x.name);
     line = see.length ? `Strengths I see: ${esc(see.slice(0, 2).join(', '))}${see.length > 2 ? ` and ${see.length - 2} more` : ''}.` : 'Your strengths are ready.';
     btn = 'See them';
@@ -2319,16 +2330,19 @@ function renderDirection() {
   const d = dirNow();
   const pages = sqPages().length;
   const told = storiesTold();
-  const cvCount = (d.cv?.items || []).length;
+  const cvCount = Array.isArray(d.cv?.items) ? d.cv.items.length : 0;
   const step = (n, done, title, text, action) => `<li class="dir-step${done ? ' is-done' : ''}">
       <span class="dir-step-n" aria-hidden="true">${done ? STEP_ICON : n}</span>
       <div class="dir-step-text"><h3>${title}</h3><p>${text}</p></div>
       <div class="dir-step-act">${action}</div>
     </li>`;
-  const quizText = d.doneAt ? 'Done. You can change any answer.'
+  const tooFew = !!d.doneAt && R.strengthsISee(d).tooFew;
+  const quizText = tooFew ? 'A few more answers are needed. Skipped statements are fine, just not most of them.'
+    : d.doneAt ? 'Done. You can change any answer.'
     : d.startedAt || answeredCount() ? `Page ${(d.page || 0) + 1} of ${pages}. Pause any time; it is all saved.`
       : '96 short statements on 12 pages, about 12 minutes. No answer is required.';
-  const quizBtn = d.doneAt ? '<button type="button" class="btn btn-small" data-action="sq-change">Change answers</button>'
+  const quizBtn = tooFew ? '<button type="button" class="btn btn-small btn-dark" data-action="sq-change">Answer more</button>'
+    : d.doneAt ? '<button type="button" class="btn btn-small" data-action="sq-change">Change answers</button>'
     : `<button type="button" class="btn btn-small btn-dark" data-action="sq-start">${d.startedAt || answeredCount() ? 'Continue' : 'Start'}</button>`;
   const storyText = told === 3 ? 'All three told.' : told ? `${told} of 3 told. Say them out loud, the app writes them down.` : 'Three short moments from your life, said out loud. The app writes them down.';
   const cvText = cvCount ? `${cvCount} line${cvCount === 1 ? '' : 's'} from your CV.` : 'Through your own Claude: copy the prompt, paste it there with your CV, then paste its answer here. Your CV is never saved.';
@@ -2346,7 +2360,7 @@ function renderDirection() {
     </figure>
     <p class="dir-lede">Where the three circles meet is a direction. First, your strengths. The other two come later.</p>
     <ol class="dir-steps">
-      ${step(1, !!d.doneAt, 'Questionnaire', quizText, quizBtn)}
+      ${step(1, !!d.doneAt && !tooFew, 'Questionnaire', quizText, quizBtn)}
       ${step(2, told === 3, 'Three stories', storyText, `<a class="btn btn-small" href="#stories">${told === 3 ? 'Edit' : told ? 'Continue' : 'Tell them'}</a>`)}
       ${step(3, cvCount > 0, 'Your CV', cvText, '<button type="button" class="btn btn-small" data-action="copy-cv-prompt">Copy the prompt</button>')}
     </ol>
@@ -2404,13 +2418,13 @@ function directionResultsHTML() {
   return `
     <h2 class="pl-head">Strengths I see</h2>
     ${notes.map((n) => `<p class="dir-note">${n}</p>`).join('')}
-    ${list(see.strengths) || '<p class="dir-note">Finish the questionnaire to see them.</p>'}
+    ${list(see.strengths) || `<p class="dir-note">${see.tooFew ? 'A few more answers are needed to see them.' : 'Finish the questionnaire to see them.'}</p>`}
     ${mineFormHTML('strength', see)}
     <h2 class="pl-head">Weaknesses I see</h2>
     <p class="dir-note">Strengths you use less, for now. They can grow with practice.</p>
     ${list(see.weaknesses)}
     ${mineFormHTML('weakness', see)}
-    ${see.done ? `<details class="dir-all"><summary>All 24 strengths</summary>
+    ${see.done && !see.tooFew ? `<details class="dir-all"><summary>All 24 strengths</summary>
       ${tierHTML('Core', tierOf('top'))}${tierHTML('Supporting', tierOf('middle'))}${tierHTML('Less used', tierOf('bottom'))}
       <p class="dir-note">Groups compare your strengths with each other, not with other people.</p></details>` : ''}
     <div class="dir-foot">
@@ -2435,7 +2449,7 @@ function renderStrengths() {
       <div class="sq-ends" aria-hidden="true"><span>Not at all</span><span>Completely</span></div>
     </li>`;
   }).join('');
-  return `<div class="plan life sq">
+  return `<div class="plan life quiz">
     <div class="sq-top">
       <span class="sq-count">Page ${page + 1} of ${pages.length}</span>
       <a class="btn-link" href="#direction">Stop for now</a>
@@ -2461,11 +2475,11 @@ function renderStories() {
   const k = kinds[i];
   const st = storyOf(k.kind);
   const saved = !!(st?.text || '').trim();
-  const drafts = ui.storyDrafts || {};
+  const drafts = storyDrafts();
   const draft = drafts[k.kind] !== undefined ? drafts[k.kind] : (st?.text || '');
   const result = R.strengthResult(d);
   const top = [...result.top].sort((a, b) => R.STRENGTH_NAMES[a].localeCompare(R.STRENGTH_NAMES[b]));
-  const tags = st?.tags || [];
+  const tags = Array.isArray(st?.tags) ? st.tags : [];
   const last = i === kinds.length - 1;
   const tagHTML = !saved ? '' : top.length
     ? `<div class="st-tags"><h2 class="pl-head" id="st-tags-h">Which strengths does it show?</h2>
@@ -2503,7 +2517,11 @@ function renderStories() {
   </div>`;
 }
 
+// A second tap within 0.7 s after a page change is ignored, so a double tap never skips a page
+// or answers a statement on the next one.
+function sqTooSoon() { return Date.now() - (ui.sqTurnAt || 0) < 700; }
 function goSq(page) {
+  ui.sqTurnAt = Date.now();
   const d = dirEdit();
   d.page = Math.min(Math.max(page, 0), sqPages().length - 1);
   persist();
@@ -2526,6 +2544,7 @@ const DIRECTION_ACTIONS = {
   'sq-change': () => { dirEdit().page = 0; save(state); location.hash = 'strengths'; },
   // One tap saves at once; the same tap again clears it. No redraw, so the page never jumps.
   'sq-answer': (el) => {
+    if (sqTooSoon()) return;
     const d = dirEdit();
     const pos = Number(el.dataset.pos);
     const v = Number(el.dataset.v);
@@ -2535,17 +2554,19 @@ const DIRECTION_ACTIONS = {
     if (!save(state)) toast('Could not save on this device. Download a backup from Settings.');
   },
   'sq-next': () => {
+    if (sqTooSoon()) return;
     const d = dirEdit();
     const lastPage = sqPages().length - 1;
     if ((d.page || 0) < lastPage) { goSq((d.page || 0) + 1); return; }
     const first = !d.doneAt;
     if (first) d.doneAt = new Date().toISOString();
+    ui.sqTurnAt = Date.now();
     d.page = 0;
     ui.storyIdx = null;
     save(state);
     location.hash = first && storiesTold() < R.STORY_KINDS.length ? 'stories' : 'direction';
   },
-  'sq-back': () => goSq((dirNow().page || 0) - 1),
+  'sq-back': () => { if (!sqTooSoon()) goSq((dirNow().page || 0) - 1); },
   'sq-again': () => { ui.dirAgain = true; render(); },
   'sq-again-no': () => { ui.dirAgain = false; render(); },
   'sq-again-yes': () => {
@@ -2570,7 +2591,7 @@ const DIRECTION_ACTIONS = {
     if (!st) { st = { id: newId(), kind, text: '', tags: [], at: now }; d.stories.push(st); }
     st.text = text;
     st.upd = now;
-    if (ui.storyDrafts) delete ui.storyDrafts[kind];
+    setStoryDraft(kind, null);
     persist([text ? 'Saved.' : 'Cleared.']);
   },
   'story-tag': (el) => {
@@ -2610,13 +2631,16 @@ const DIRECTION_ACTIONS = {
       toast('No lines like "Strength: Curiosity | ..." found. Check the answer and paste again.');
       return;
     }
-    dirEdit().cv = { at: new Date().toISOString(), items };
+    const d = dirEdit();
+    const before = Array.isArray(d.cv?.items) ? d.cv.items.filter((o) => !items.some((n) => n.code === o.code && n.side === o.side)) : [];
+    d.cv = { at: new Date().toISOString(), items: [...before, ...items].slice(0, 24) };
     if (box) box.value = '';
     ui.cvOpen = false;
     persist([`Added ${items.length} line${items.length === 1 ? '' : 's'} from your CV.${skipped.length ? ` Not a strength name here: ${skipped.slice(0, 3).join(', ')}.` : ''}`]);
   },
   'cv-open': () => { ui.cvOpen = true; render(); document.getElementById('cv-text')?.focus(); },
-  'cv-clear': () => { dirEdit().cv = null; persist(['CV lines cleared.']); },
+  // Cleared, not deleted, so the other device's older lines do not come back on the next sync.
+  'cv-clear': () => { dirEdit().cv = { at: new Date().toISOString(), items: [] }; persist(['CV lines cleared.']); },
   'mine-open': (el) => { ui.dirAdd = el.dataset.side; render(); const s = document.getElementById('mine-code'); if (s) s.focus(); },
   'mine-cancel': () => { ui.dirAdd = null; render(); },
   'mine-save': (el) => {
@@ -2642,12 +2666,23 @@ const DIRECTION_ACTIONS = {
 };
 
 // What he said or typed in a story is kept through any redraw until he saves it.
+// Also kept on this device (not synced) until he saves, so a reload or a closed tab never loses it.
+const DRAFTS_KEY = 'personal-io:story-drafts';
+function storyDrafts() {
+  if (!ui.storyDrafts) { try { ui.storyDrafts = JSON.parse(localStorage.getItem(DRAFTS_KEY) || '{}') || {}; } catch { ui.storyDrafts = {}; } }
+  return ui.storyDrafts;
+}
+function setStoryDraft(kind, text) {
+  const d = storyDrafts();
+  if (text === null) delete d[kind]; else d[kind] = text;
+  try { localStorage.setItem(DRAFTS_KEY, JSON.stringify(d)); } catch { /* storage blocked */ }
+}
 function keepStoryDraft() {
   const box = document.getElementById('st-text');
-  if (box) (ui.storyDrafts = ui.storyDrafts || {})[box.dataset.kind] = box.value;
+  if (box) setStoryDraft(box.dataset.kind, box.value);
 }
 document.addEventListener('input', (e) => {
-  if (e.target && e.target.id === 'st-text') (ui.storyDrafts = ui.storyDrafts || {})[e.target.dataset.kind] = e.target.value;
+  if (e.target && e.target.id === 'st-text') setStoryDraft(e.target.dataset.kind, e.target.value);
   if (e.target && (e.target.id === 'mine-why' || e.target.id === 'cv-text')) e.target.removeAttribute('aria-invalid');
 });
 

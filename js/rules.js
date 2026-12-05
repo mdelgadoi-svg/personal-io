@@ -854,6 +854,9 @@ export function defaultPlanDay(hour, todayCount, tomorrowCount) {
 export function hasContent(data) {
   if (!data) return false;
   if ((data.tasks || []).length || (data.goals || []).length > 1 || (data.journal || []).length) return true;
+  // v2.7: answers or a story in Direction count too, so a wiped device never trades them for an older copy.
+  const d = data.direction;
+  if (d && ((d.answers && typeof d.answers === 'object' && Object.keys(d.answers).length) || (Array.isArray(d.stories) && d.stories.length))) return true;
   return Object.values(data.days || {}).some((d) => d && (d.taskIds || []).length);
 }
 
@@ -1283,9 +1286,10 @@ export function strengthsISee(direction, config = CONFIG) {
   const done = !!d.doneAt;
   const top = done ? result.top : [];
   const bottom = done ? result.bottom : [];
-  const cvItems = (d.cv && Array.isArray(d.cv.items) ? d.cv.items : []).filter((i) => i && NAMES[i.code]);
-  const mine = (d.mine || []).filter((m) => m && !m.gone && NAMES[m.code] && (m.side === 'strength' || m.side === 'weakness'));
-  const stories = (d.stories || []).filter((s) => s && (s.text || '').trim());
+  const arr = (x) => (Array.isArray(x) ? x : []);
+  const cvItems = arr(d.cv && d.cv.items).filter((i) => i && NAMES[i.code]);
+  const mine = arr(d.mine).filter((m) => m && !m.gone && NAMES[m.code] && (m.side === 'strength' || m.side === 'weakness'));
+  const stories = arr(d.stories).filter((s) => s && typeof s.text === 'string' && s.text.trim()).map((s) => ({ ...s, tags: arr(s.tags) }));
 
   const build = (side, base, opposite) => {
     const codes = new Set(base);
@@ -1308,6 +1312,8 @@ export function strengthsISee(direction, config = CONFIG) {
   const shown = new Set([...strengths, ...weaknesses].map((x) => x.code));
   return {
     result, done, strengths, weaknesses,
+    // Done, but too few answers to say anything yet (fewer than 3 for every strength).
+    tooFew: done && !result.top.length,
     mineLeft: {
       strength: Math.max(0, MINE_MAX - mine.filter((m) => m.side === 'strength').length),
       weakness: Math.max(0, MINE_MAX - mine.filter((m) => m.side === 'weakness').length),
@@ -1353,12 +1359,21 @@ const STRENGTH_ALIASES = (() => {
     const bare = name.replace(/\(([^)]*)\)/g, (_, inner) => `/${inner}`);
     bare.split(/[/&]/).map((p) => norm(p)).filter((p) => p.length >= 3).forEach((p) => { if (!map[p]) map[p] = code; });
   });
-  map.selfcontrol = 'REG'; map.bravery = 'VAL'; map.honesty = 'INT'; map.loveoflearning = 'LER';
+  Object.entries(NAMES).forEach(([code, name]) => { const k = norm(name.replace(/&/g, 'and')); if (!map[k]) map[k] = code; });
+  Object.assign(map, {
+    selfcontrol: 'REG', bravery: 'VAL', honesty: 'INT', loveoflearning: 'LER', humility: 'MOD', persistence: 'PEV',
+    wisdom: 'PER', fairness: 'EQU', citizenship: 'TEA', creativity: 'ORI', vitality: 'ZES', enthusiasm: 'ZES',
+    socialintelligence: 'SIQ', selfregulation: 'REG', industry: 'PEV', spirituality: 'SPI', beauty: 'APP',
+  });
   return { norm, map };
 })();
 
 export function strengthCode(name) {
-  return STRENGTH_ALIASES.map[STRENGTH_ALIASES.norm(name)] || null;
+  const { map, norm } = STRENGTH_ALIASES;
+  const s = String(name || '');
+  const tries = [s, s.replace(/\([^)]*\)/g, ''), ...(s.match(/\(([^)]*)\)/) || []).slice(1), ...s.split(/[/&]/)];
+  for (const t of tries) { const c = map[norm(t)]; if (c) return c; }
+  return null;
 }
 
 // Reads the lines his Claude sends back. Plain rules: "Strength: <name> | <why>", bullets and case ignored.
@@ -1371,7 +1386,10 @@ export function parseCvStrengths(text) {
     const m = clean.match(/^(strength|strengths|weakness|weaknesses|fortaleza|debilidad)\s*[:.-]\s*(.+)$/i);
     if (!m) return;
     const side = /^(strength|fortaleza)/i.test(m[1]) ? 'strength' : 'weakness';
-    const [namePart, ...rest] = m[2].split('|');
+    // "<name> | <why>", or "<name>: <why>" or "<name> - <why>" when there is no bar.
+    let namePart; let rest;
+    if (m[2].includes('|')) [namePart, ...rest] = m[2].split('|');
+    else { const cut = m[2].match(/^(.+?)(?:\s+[-\u2013]\s+|:\s*)(.*)$/); [namePart, rest] = cut ? [cut[1], [cut[2]]] : [m[2], []]; }
     const code = strengthCode(namePart.trim());
     if (!code) { skipped.push(namePart.trim()); return; }
     if (items.some((i) => i.code === code && i.side === side)) return;
