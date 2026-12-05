@@ -1,0 +1,98 @@
+{
+  "APP": {
+    "display_name": "Appreciation of Beauty & Excellence",
+    "short_description": ""
+  },
+  "CUR": {
+    "display_name": "Curiosity",
+    "short_description": ""
+  },
+  "EQU": {
+    "display_name": "Equity / Fairness",
+    "short_description": ""
+  },
+  "FOR": {
+    "display_name": "Forgiveness",
+    "short_description": ""
+  },
+  "GRA": {
+    "display_name": "Gratitude",
+    "short_description": ""
+  },
+  "HOP": {
+    "display_name": "Hope",
+    "short_description": ""
+  },
+  "HUM": {
+    "display_name": "Humor",
+    "short_description": ""
+  },
+  "INT": {
+    "display_name": "Integrity / Honesty",
+    "short_description": ""
+  },
+  "JUD": {
+    "display_name": "Judgment",
+    "short_description": ""
+  },
+  "KIN": {
+    "display_name": "Kindness",
+    "short_description": ""
+  },
+  "LEA": {
+    "display_name": "Leadership",
+    "short_description": ""
+  },
+  "LOV": {
+    "display_name": "Love (capacity to love and be loved)",
+    "short_description": ""
+  },
+  "LER": {
+    "display_name": "Love of Learning",
+    "short_description": ""
+  },
+  "MOD": {
+    "display_name": "Modesty",
+    "short_description": ""
+  },
+  "ORI": {
+    "display_name": "Originality / Creativity",
+    "short_description": ""
+  },
+  "PEV": {
+    "display_name": "Perseverance (Industry)",
+    "short_description": ""
+  },
+  "PER": {
+    "display_name": "Perspective",
+    "short_description": ""
+  },
+  "PRU": {
+    "display_name": "Prudence",
+    "short_description": ""
+  },
+  "REG": {
+    "display_name": "Self-Regulation (Self-Control)",
+    "short_description": ""
+  },
+  "SIQ": {
+    "display_name": "Social Intelligence",
+    "short_description": ""
+  },
+  "SPI": {
+    "display_name": "Spirituality / Religiousness",
+    "short_description": ""
+  },
+  "TEA": {
+    "display_name": "Teamwork (Citizenship)",
+    "short_description": ""
+  },
+  "VAL": {
+    "display_name": "Valor / Bravery",
+    "short_description": ""
+  },
+  "ZES": {
+    "display_name": "Zest / Vitality",
+    "short_description": ""
+  }
+}

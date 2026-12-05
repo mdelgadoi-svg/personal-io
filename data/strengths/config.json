@@ -1,0 +1,26 @@
+{
+  "missing_limit": 10,
+  "low_effort": { "same_value_share": 0.9, "min_sd": 0.5 },
+  "ars": { "yes_saying": 3.75, "no_saying": 2.25 },
+  "min_seconds_per_item": 1.5,
+  "min_answers_per_strength": 3,
+  "tier": { "size": 5, "tie_window": 0.25, "max_size": 7 },
+  "levels": [
+    { "min": 4.5, "id": "very_characteristic" },
+    { "min": 3.75, "id": "characteristic" },
+    { "min": 3.0, "id": "moderate" },
+    { "min": 2.25, "id": "less_characteristic" },
+    { "min": 1.0, "id": "rarely_characteristic" }
+  ],
+  "low_modesty_threshold": 3.75,
+  "min_retest_days": 14,
+  "items_per_page": [11, 11, 11, 11, 11, 11, 10, 10, 10],
+  "attention_checks": {
+    "enabled": true,
+    "checks": [
+      { "id": "attn1", "page": 3, "expected": 4 },
+      { "id": "attn2", "page": 7, "expected": 4 }
+    ]
+  },
+  "collect_identity": true
+}

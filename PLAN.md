@@ -1,4 +1,4 @@
-# Personal IO: the plan (Nov 17, 2026)
+# Personal IO: the plan (Nov 17, 2026; Direction added Dec 5)
 
 Marcelo's decisions, written so every build session starts from the same page. Read `CLAUDE.md` first, then this file. Build one phase at a time, smallest version first, and stop after each phase for his review (screenshots on phone and computer, then he merges).
 
@@ -6,13 +6,17 @@ Marcelo's decisions, written so every build session starts from the same page. R
 
 People with ADHD will procrastinate. Give that time a calm place inside the app (games that are active and end), and an agent that watches the whole day and walks the person back to the plan, kindly, before play turns into hours.
 
+## Nov 25 update: the order changed (his decision)
+
+Life Planning comes first: plan where he is going, connect calendar and email, see what he is doing for each goal. Today's Planning comes after and always follows the goals chosen in Life Planning. Procrastination is frozen: no more work there. Email comes in through his own Claude (connected to Gmail and Calendar), not through the app. v2.6 made the first step: Life Planning is the first page, and one morning question replaced the welcome window. Next candidates, for his vote: the weekly loop (1 to 3 weekly actions under the goals, each with an if-then plan, and a 5-minute review), then Phase B.
+
 ## The three sections (the new top level)
 
 | Section | What is in it |
 |---|---|
 | **Procrastination** | Chess and Sudoku. Nothing else. |
 | **Today's Planning** | Today (the next thing, the day's list, the day's calendar) and the "What matters" list (what is now the Plan tab). |
-| **Life Planning** | The 90-day plan with his triangle (strengths, what you love, context), the scorecard, and Goals. |
+| **Life Planning** | Direction (the three circles, from v2.7) and Goals. |
 
 The tab names are his: "Procrastination", "Today's Planning", "Life Planning". The app still opens on Today's Planning. The Calendar tab stays (he wants the week view to see what is coming and move things).
 
@@ -54,13 +58,19 @@ One agent, always in the loop, across all three sections. Version 1 is plain rul
 - **The Today harness** (no key): the app gives a prompt and a small file (today's calendar, what matters, how soon). He pastes both into his own AI (connected to his email). His AI returns a `.md` file in a fixed format (tasks, how soon, first step). He uploads it and the cards appear, unticked, for him to keep.
 - A short setup guide so his fiancee and his friend can connect their own Google account.
 
-### Phase C: Life Planning agent (90-day planner)
-- A guided page with the triangle: strengths, what you love, context (his market notes go into context every 2 weeks).
-- A personal scorecard with four sides (to confirm with him which four).
-- **The 90-day harness** (no key): prompt plus file out, plan file back. The plan returns 3 to 5 goals with a why, one strength to keep, one behavior to change, and where to put the hours. Uploading it sets Goals, which already order "What matters" and Today.
+### Phase C: Direction (Life Planning), his brief of Dec 5, 2026
+For him first, later for other people. The three circles replace the triangle: **my strengths**, **what I care about**, and **what the world needs and will pay for** (one circle for now). Where they meet is a direction. The point is task initiation: the cascade always ends in a next step small enough to start. Options, never verdicts: he can edit everything. His answers and stories live only in his data (browser and Drive), never in the repo, which is public.
+
+1. **Strengths (built in v2.7, Dec 5).** The 96-statement questionnaire (IPIP-VIA-R, public domain, files in `data/strengths/`), scored by plain rules and shown as tiers, never ranks. Three stories said out loud (at my best, lost track of time, people came to me for help), each tagged with the strengths it shows. His CV goes through his own Claude: the app copies a prompt, he pastes it there with the CV and brings back short lines; the CV itself is never saved. Then "Strengths I see", each with its evidence, and he can add up to 2 of his own with a reason. Only strengths: the lower scores are one quiet line, "not weaknesses, something to keep in mind before you choose a direction" (v2.7.1).
+2. **What I care about** (next, not built).
+3. **What the world needs** (not built): built from his profile (experience, education, network). Every assumption shows as an editable line he can correct before any research.
+4. **Directions and the cascade** (not built): 2 to 3 directions with reasons; he picks one. Then purpose (5 to 10 years), up to 3 mid-term goals (1 to 2 years), this quarter, this week, and micro-goals of 15 minutes or less. Goals go into the Goals list with the why filled in; micro-goals go into each task's first steps, so the start screen uses them.
+
+Phases 3 and 4 need research and writing: either his own Claude (prompt out, file back, like the CV step) or a decision on a Claude key. Decide before building them.
 
 ### Phase D: later
 - Real agents with an AI key (only if the tests work and he decides), the Follower as a plugin, information and advice (the third part of the original idea).
+- Open idea from the old Phase C: a personal scorecard with four sides (not confirmed).
 
 ## What gets measured (each phase is used for about a week)
 - Start delay (already logged since v2.2).
