@@ -1,12 +1,13 @@
 // Lets Personal IO open even without internet, and install like an app.
 // Bump VERSION whenever app files change so devices pick up the update.
-const VERSION = 'io-v40';
+const VERSION = 'io-v41';
 const FILES = [
   './',
   './index.html',
   './css/app.css',
   './js/app.js',
   './js/rules.js',
+  './js/strengths-data.js',
   './js/games.js',
   './js/play.js',
   './js/bot-worker.js',

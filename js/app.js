@@ -226,7 +226,7 @@ function itemTitle(item) {
 
 function sectionOf(tab) {
   if (tab === 'play') return 'play';
-  if (tab === 'goals') return 'life';
+  if (tab === 'goals' || DIRECTION_TABS.includes(tab)) return 'life';
   if (tab === 'calendar') return 'calendar';
   return 'today';
 }
@@ -245,6 +245,7 @@ function currentTab() {
 
 function render() {
   relevel();
+  flushStrengthTimer();
   if (state.days[todayKey()]) ensureTimes(todayKey());
   const tab = currentTab();
   // Three sections and the calendar. Today's Planning holds Today, What matters, and what sits behind it.
@@ -256,7 +257,7 @@ function render() {
   followTick(shown);
   renderNowPill();
   renderSyncPill();
-  if (tab !== 'goals') loadGoogleAhead();
+  if (sectionOf(tab) !== 'life') loadGoogleAhead();
   afterRender = [];
   const cap = document.getElementById('cap-text');
   const typed = cap ? cap.value : '';
@@ -270,6 +271,9 @@ function render() {
   if (tab === 'today') view.innerHTML = renderToday();
   else if (tab === 'calendar') view.innerHTML = renderCalendar();
   else if (tab === 'goals') view.innerHTML = renderGoals();
+  else if (tab === 'direction') view.innerHTML = renderDirection();
+  else if (tab === 'strengths') view.innerHTML = renderStrengths();
+  else if (tab === 'stories') view.innerHTML = renderStories();
   else if (tab === 'backlog') view.innerHTML = renderBacklog();
   else if (tab === 'plan') view.innerHTML = renderPlan();
   else if (tab === 'play') view.innerHTML = Play.render();
@@ -1787,7 +1791,8 @@ function followTick(section = follow.section) {
     if (visible || delta < 2000) {
       follow.sitMs += delta;
       // Life Planning is the home page now: a tab left open there is not planning. Count it only within 2 min of a tap or key.
-      if (follow.section !== 'life' || now - follow.lastInput < 120000) follow.sinceStartMs += delta;
+      // Answering the strengths questions or telling a story is not over-planning (v2.7).
+      if ((follow.section !== 'life' || now - follow.lastInput < 120000) && !['strengths', 'stories'].includes(currentTab())) follow.sinceStartMs += delta;
     }
   }
   follow.last = now;
@@ -2215,6 +2220,7 @@ function renderGoals() {
     <p class="lp-help">Paste it into Claude with Gmail and Google Calendar on. It reads your week, suggests 1 to 3 actions for your goals, and puts the ones you choose on your calendar${calOn ? '. They show up in Today' : ', which shows them in Today once it is connected'}.</p>`;
   return `<div class="plan life">
     <h1 class="plan-title">Life Planning</h1>
+    ${directionCardHTML()}
     <h2 class="pl-head">Where I'm going</h2>
     ${real.length ? `<ol class="lp-goals">${real.map(goalCard).join('')}</ol>`
       : '<p class="pl-empty">Start with one goal you can reach in 1 to 3 years, and why it matters to you.</p>'}
@@ -2224,6 +2230,426 @@ function renderGoals() {
     ${life ? `<h2 class="pl-head">Everyday things</h2><ul class="lp-goals">${goalCard(life, 0)}</ul>` : ''}
   </div>`;
 }
+
+// ----- v2.7: Direction, step 1: strengths (Life Planning) -----
+// Three circles: what he is good at, what he cares about, what the world needs. Only the first is built.
+// The questionnaire (96 statements, 12 pages), three spoken stories, and his CV through his own Claude.
+// Results are tiers, never ranks; his answers and stories live only in his data.
+
+const DIRECTION_TABS = ['direction', 'strengths', 'stories'];
+const SCALE_WORDS = ['Not at all', 'Slightly', 'Moderately', 'Mostly', 'Completely'];
+const STORY_HELP = {
+  best: 'What were you doing, who was there, and what did you do well?',
+  flow: 'What were you doing? What made the hours go by?',
+  help: 'What did they come to you for, and what did you do?',
+};
+
+// For reading in a screen: never creates anything.
+const dirNow = () => state.direction || {};
+// For a change: makes the record the first time.
+function dirEdit() {
+  const d = state.direction || (state.direction = {});
+  d.round = d.round || 1;
+  d.answers = d.answers || {};
+  d.pageSecs = d.pageSecs || {};
+  d.page = d.page || 0;
+  d.stories = d.stories || [];
+  d.mine = d.mine || [];
+  d.earlier = d.earlier || [];
+  return d;
+}
+const sqPages = () => R.strengthPages();
+const storyOf = (kind) => (dirNow().stories || []).find((s) => s.kind === kind) || null;
+const storiesTold = () => R.STORY_KINDS.filter((k) => (storyOf(k.kind)?.text || '').trim()).length;
+const answeredCount = () => Object.keys(R.cleanStrengthAnswers(dirNow().answers)).length;
+
+// Seconds on each page, for the "too fast" note. Counted only while the page is on screen, 5 minutes at most a sitting.
+function flushStrengthTimer() {
+  const t = ui.sqTimer;
+  ui.sqTimer = null;
+  if (t && state.direction && (state.direction.round || 1) === t.round) {
+    const secs = Math.min((Date.now() - t.since) / 1000, 300);
+    if (secs >= 1) {
+      const d = dirEdit();
+      d.pageSecs[t.page] = Math.round(((d.pageSecs[t.page] || 0) + secs) * 10) / 10;
+      save(state, { quiet: true });
+    }
+  }
+  if (currentTab() === 'strengths' && document.visibilityState === 'visible') {
+    ui.sqTimer = { page: dirNow().page || 0, round: dirNow().round || 1, since: Date.now() };
+  }
+}
+
+// Three circles: strengths filled, the two still to come drawn as a quiet dashed line.
+function circlesSVG(cls = '') {
+  return `<svg class="dir-svg ${cls}" viewBox="0 0 120 106" aria-hidden="true" focusable="false">
+    <circle class="c-later" cx="78" cy="38" r="30"></circle>
+    <circle class="c-later" cx="60" cy="68" r="30"></circle>
+    <circle class="c-on" cx="42" cy="38" r="30"></circle>
+  </svg>`;
+}
+
+// The one line about Direction on the Life Planning page.
+function directionCardHTML() {
+  const d = dirNow();
+  let line; let btn;
+  if (d.doneAt) {
+    const see = R.strengthsISee(d).strengths.map((x) => x.name);
+    line = see.length ? `Strengths I see: ${esc(see.slice(0, 2).join(', '))}${see.length > 2 ? ` and ${see.length - 2} more` : ''}.` : 'Your strengths are ready.';
+    btn = 'See them';
+  } else if (d.startedAt || answeredCount()) {
+    line = `Your strengths: page ${(d.page || 0) + 1} of ${sqPages().length}. Everything you answered is saved.`;
+    btn = 'Continue';
+  } else {
+    line = 'What you are good at, what you care about, what the world needs. It starts with your strengths, about 12 minutes.';
+    btn = 'Start';
+  }
+  return `<h2 class="pl-head">Direction</h2>
+    <a class="dir-card" href="#direction">
+      ${circlesSVG('dir-svg-small')}
+      <span class="dir-card-text">${line}</span>
+      <span class="btn btn-small">${btn}</span>
+    </a>`;
+}
+
+const STEP_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>';
+const BACK_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>';
+
+function renderDirection() {
+  const d = dirNow();
+  const pages = sqPages().length;
+  const told = storiesTold();
+  const cvCount = (d.cv?.items || []).length;
+  const step = (n, done, title, text, action) => `<li class="dir-step${done ? ' is-done' : ''}">
+      <span class="dir-step-n" aria-hidden="true">${done ? STEP_ICON : n}</span>
+      <div class="dir-step-text"><h3>${title}</h3><p>${text}</p></div>
+      <div class="dir-step-act">${action}</div>
+    </li>`;
+  const quizText = d.doneAt ? 'Done. You can change any answer.'
+    : d.startedAt || answeredCount() ? `Page ${(d.page || 0) + 1} of ${pages}. Pause any time; it is all saved.`
+      : '96 short statements on 12 pages, about 12 minutes. No answer is required.';
+  const quizBtn = d.doneAt ? '<button type="button" class="btn btn-small" data-action="sq-change">Change answers</button>'
+    : `<button type="button" class="btn btn-small btn-dark" data-action="sq-start">${d.startedAt || answeredCount() ? 'Continue' : 'Start'}</button>`;
+  const storyText = told === 3 ? 'All three told.' : told ? `${told} of 3 told. Say them out loud, the app writes them down.` : 'Three short moments from your life, said out loud. The app writes them down.';
+  const cvText = cvCount ? `${cvCount} line${cvCount === 1 ? '' : 's'} from your CV.` : 'Through your own Claude: copy the prompt, paste it there with your CV, then paste its answer here. Your CV is never saved.';
+  const cvBox = !ui.cvOpen ? '' : `<div class="dir-cv">
+      <label class="field-label" for="cv-text">Paste the answer from your Claude</label>
+      <textarea class="input" id="cv-text" rows="4" placeholder="Strength: Curiosity | ..."></textarea>
+      <div class="dir-row"><button type="button" class="btn btn-small" data-action="cv-add">Add these lines</button>${cvCount ? '<button type="button" class="btn-link" data-action="cv-clear">Clear the CV lines</button>' : ''}</div>
+    </div>`;
+  return `<div class="plan life dir">
+    <a class="dir-back btn-link" href="#goals">${BACK_ICON}<span>Life Planning</span></a>
+    <h1 class="plan-title">Direction</h1>
+    <figure class="dir-figure">
+      ${circlesSVG('dir-svg-big')}
+      <figcaption><span class="on">Strengths</span><span>What I care about</span><span>What the world needs</span></figcaption>
+    </figure>
+    <p class="dir-lede">Where the three circles meet is a direction. First, your strengths. The other two come later.</p>
+    <ol class="dir-steps">
+      ${step(1, !!d.doneAt, 'Questionnaire', quizText, quizBtn)}
+      ${step(2, told === 3, 'Three stories', storyText, `<a class="btn btn-small" href="#stories">${told === 3 ? 'Edit' : told ? 'Continue' : 'Tell them'}</a>`)}
+      ${step(3, cvCount > 0, 'Your CV', cvText, '<button type="button" class="btn btn-small" data-action="copy-cv-prompt">Copy the prompt</button>')}
+    </ol>
+    ${cvBox || `<button type="button" class="btn-link dir-cv-open" data-action="cv-open">Paste its answer</button>`}
+    ${directionResultsHTML()}
+  </div>`;
+}
+
+function evidenceHTML(x) {
+  const lines = [];
+  if (x.quiz) lines.push(['Questionnaire', esc(R.STRENGTH_LEVEL_WORDS[x.level] || '')]);
+  x.stories.forEach((s) => {
+    const st = storyOf(s.kind);
+    const text = (st?.text || '').trim();
+    lines.push(['Story', `<q>${esc(text.length > 140 ? `${text.slice(0, 137).trim()}...` : text)}</q>`]);
+  });
+  if (x.cv) lines.push(['CV', esc(x.cv)]);
+  if (x.mine) lines.push(['You', `${esc(x.mine)} <button type="button" class="btn-link dir-remove" data-action="mine-remove" data-id="${esc(x.mineId)}" aria-label="Remove ${esc(x.name)}, added by you">Remove</button>`]);
+  return lines.map(([src, text]) => `<p class="dir-ev"><span class="dir-src">${src}</span><span>${text}</span></p>`).join('');
+}
+
+function mineFormHTML(side, see) {
+  if (ui.dirAdd !== side) {
+    const left = see.mineLeft[side];
+    return left > 0 ? `<button type="button" class="btn-link" data-action="mine-open" data-side="${side}">+ Add one of mine${left === 1 ? ' (1 left)' : ''}</button>` : '';
+  }
+  const opts = see.addable.map((c) => `<option value="${c}">${esc(R.STRENGTH_NAMES[c])}</option>`).join('');
+  return `<div class="dir-add" data-side="${side}">
+      <label class="field-label" for="mine-code">Which ${side}?</label>
+      <select class="input" id="mine-code">${opts}</select>
+      <label class="field-label" for="mine-why">Why do you see it?</label>
+      <textarea class="input" id="mine-why" rows="2" placeholder="One line is enough"></textarea>
+      <div class="dir-row"><button type="button" class="btn btn-small btn-dark" data-action="mine-save" data-side="${side}">Add</button><button type="button" class="btn-link" data-action="mine-cancel">Cancel</button></div>
+    </div>`;
+}
+
+function directionResultsHTML() {
+  const d = dirNow();
+  const see = R.strengthsISee(d);
+  if (!see.done && !see.strengths.length && !see.weaknesses.length) return '';
+  const list = (xs) => (xs.length ? `<ul class="dir-list">${xs.map((x) => `<li><h3>${esc(x.name)}</h3>${evidenceHTML(x)}</li>`).join('')}</ul>` : '');
+  const r = see.result;
+  const flagged = see.done && r.flags.some((f) => ['incomplete', 'low_effort', 'yes_saying', 'no_saying', 'too_fast'].includes(f));
+  const notes = [
+    flagged ? 'Some answers suggest the questionnaire may not have caught you well this time (many answers alike, many skipped, or very fast). Read this with care, and take it again whenever you like.' : '',
+    see.done && r.low_modesty_note ? 'You describe your strengths modestly, so read these as a comparison between your own strengths.' : '',
+  ].filter(Boolean);
+  const tierOf = (tier) => Object.entries(r.strengths).filter(([, v]) => v.tier === tier)
+    .map(([c, v]) => [R.STRENGTH_NAMES[c], R.STRENGTH_LEVEL_WORDS[v.level]]).sort((a, b) => a[0].localeCompare(b[0]));
+  const tierHTML = (title, rows) => (rows.length ? `<h4>${title}</h4><ul>${rows.map(([n, l]) => `<li><span>${esc(n)}</span><span class="dir-level">${esc(l)}</span></li>`).join('')}</ul>` : '');
+  const again = ui.dirAgain
+    ? `<div class="dir-again"><p>Start the questionnaire fresh? Your stories, CV lines and your own picks stay.</p>
+        <div class="dir-row"><button type="button" class="btn btn-small btn-dark" data-action="sq-again-yes">Start fresh</button><button type="button" class="btn-link" data-action="sq-again-no">Keep these answers</button></div></div>`
+    : '<button type="button" class="btn-link" data-action="sq-again">Take it again</button>';
+  return `
+    <h2 class="pl-head">Strengths I see</h2>
+    ${notes.map((n) => `<p class="dir-note">${n}</p>`).join('')}
+    ${list(see.strengths) || '<p class="dir-note">Finish the questionnaire to see them.</p>'}
+    ${mineFormHTML('strength', see)}
+    <h2 class="pl-head">Weaknesses I see</h2>
+    <p class="dir-note">Strengths you use less, for now. They can grow with practice.</p>
+    ${list(see.weaknesses)}
+    ${mineFormHTML('weakness', see)}
+    ${see.done ? `<details class="dir-all"><summary>All 24 strengths</summary>
+      ${tierHTML('Core', tierOf('top'))}${tierHTML('Supporting', tierOf('middle'))}${tierHTML('Less used', tierOf('bottom'))}
+      <p class="dir-note">Groups compare your strengths with each other, not with other people.</p></details>` : ''}
+    <div class="dir-foot">
+      ${see.done ? again : ''}
+      <p>How you see yourself today, not a verdict. Strengths grow with practice.</p>
+    </div>`;
+}
+
+function renderStrengths() {
+  const d = dirNow();
+  const pages = sqPages();
+  const page = Math.min(Math.max(d.page || 0, 0), pages.length - 1);
+  const answers = R.cleanStrengthAnswers(d.answers);
+  const items = new Map(R.STRENGTH_ITEMS.map((i) => [i.p, i]));
+  const last = page === pages.length - 1;
+  const rows = pages[page].map((p) => {
+    const text = R.strengthItemText(items.get(p).t);
+    const btns = SCALE_WORDS.map((w, i) => `<button type="button" class="sq-dot" data-action="sq-answer" data-pos="${p}" data-v="${i + 1}" aria-pressed="${answers[p] === i + 1}" aria-label="${i + 1}, ${w}">${i + 1}</button>`).join('');
+    return `<li class="sq-item">
+      <p class="sq-text" id="sq-${p}">${esc(text)}</p>
+      <div class="sq-scale" role="group" aria-labelledby="sq-${p}">${btns}</div>
+      <div class="sq-ends" aria-hidden="true"><span>Not at all</span><span>Completely</span></div>
+    </li>`;
+  }).join('');
+  return `<div class="plan life sq">
+    <div class="sq-top">
+      <span class="sq-count">Page ${page + 1} of ${pages.length}</span>
+      <a class="btn-link" href="#direction">Stop for now</a>
+    </div>
+    <div class="sq-bar" role="progressbar" aria-label="Questionnaire" aria-valuemin="1" aria-valuemax="${pages.length}" aria-valuenow="${page + 1}"><span style="width:${((page + 1) / pages.length) * 100}%"></span></div>
+    ${page === 0 ? '<p class="sq-how">How well does each one describe you as you are now, not as you wish to be? Go with your first answer. Skip any you like.</p>' : ''}
+    <ol class="sq-items">${rows}</ol>
+    <div class="sq-nav">
+      ${page > 0 ? '<button type="button" class="btn" data-action="sq-back">Back</button>' : '<span></span>'}
+      <button type="button" class="btn btn-dark" data-action="sq-next">${last ? (d.doneAt ? 'Done' : 'See my strengths') : 'Next'}</button>
+    </div>
+  </div>`;
+}
+
+function renderStories() {
+  const d = dirNow();
+  const kinds = R.STORY_KINDS;
+  if (ui.storyIdx === undefined || ui.storyIdx === null) {
+    const firstOpen = kinds.findIndex((k) => !(storyOf(k.kind)?.text || '').trim());
+    ui.storyIdx = firstOpen < 0 ? 0 : firstOpen;
+  }
+  const i = Math.min(Math.max(ui.storyIdx, 0), kinds.length - 1);
+  const k = kinds[i];
+  const st = storyOf(k.kind);
+  const saved = !!(st?.text || '').trim();
+  const drafts = ui.storyDrafts || {};
+  const draft = drafts[k.kind] !== undefined ? drafts[k.kind] : (st?.text || '');
+  const result = R.strengthResult(d);
+  const top = [...result.top].sort((a, b) => R.STRENGTH_NAMES[a].localeCompare(R.STRENGTH_NAMES[b]));
+  const tags = st?.tags || [];
+  const last = i === kinds.length - 1;
+  const tagHTML = !saved ? '' : top.length
+    ? `<div class="st-tags"><h2 class="pl-head" id="st-tags-h">Which strengths does it show?</h2>
+        <div class="st-tag-row" role="group" aria-labelledby="st-tags-h">${top.map((c) => `<button type="button" class="btn btn-small" data-action="story-tag" data-code="${c}" aria-pressed="${tags.includes(c)}">${esc(R.STRENGTH_NAMES[c])}</button>`).join('')}</div></div>`
+    : '<p class="dir-note">Once the questionnaire is done, you can tag which strengths this story shows.</p>';
+  afterRender.push(() => {
+    const box = document.getElementById('st-text');
+    if (box && ui.storyFocus) { box.focus(); ui.storyFocus = false; }
+  });
+  return `<div class="plan life st">
+    <div class="sq-top">
+      <span class="sq-count">Story ${i + 1} of ${kinds.length}</span>
+      <a class="btn-link" href="#direction">${storiesTold() === kinds.length ? 'Done' : 'Stop for now'}</a>
+    </div>
+    <h1 class="st-q">${esc(k.title)}</h1>
+    <p class="st-help">${esc(STORY_HELP[k.kind])} Say it out loud, like telling a friend.</p>
+    <div class="st-field">
+      <label class="visually-hidden" for="st-text">${esc(k.title)}</label>
+      <textarea class="input" id="st-text" rows="7" data-kind="${k.kind}" placeholder="Tap the mic and talk, or type.">${esc(draft)}</textarea>
+      ${SpeechRec ? `<div class="st-mic">
+        <label class="visually-hidden" for="st-lang">Language</label>
+        <select class="input st-lang" id="st-lang"><option value="en-US">English</option><option value="es-PE" ${voiceLang() === 'es-PE' ? 'selected' : ''}>Español</option></select>
+        <button type="button" class="btn btn-small mic" data-action="mic" data-target="st-text" data-lang="st-lang" aria-pressed="false">${MIC_ICON}<span>Start talking</span></button>
+      </div>` : ''}
+    </div>
+    <div class="dir-row st-actions">
+      <button type="button" class="btn btn-small ${saved ? '' : 'btn-dark'}" data-action="story-save">${saved ? 'Save changes' : 'Save'}</button>
+      ${!saved ? `<button type="button" class="btn-link" data-action="story-next">Skip this one</button>` : ''}
+    </div>
+    ${tagHTML}
+    <div class="sq-nav">
+      ${i > 0 ? '<button type="button" class="btn" data-action="story-prev">Back</button>' : '<span></span>'}
+      ${saved || i > 0 ? `<button type="button" class="btn ${saved ? 'btn-dark' : ''}" data-action="story-next">${last ? 'See my strengths' : 'Next story'}</button>` : ''}
+    </div>
+  </div>`;
+}
+
+function goSq(page) {
+  const d = dirEdit();
+  d.page = Math.min(Math.max(page, 0), sqPages().length - 1);
+  persist();
+  window.scrollTo(0, 0);
+}
+
+function storyText() {
+  const box = document.getElementById('st-text');
+  return box ? box.value : '';
+}
+
+// Joined into the one actions table below.
+const DIRECTION_ACTIONS = {
+  'sq-start': () => {
+    const d = dirEdit();
+    if (!d.startedAt) d.startedAt = new Date().toISOString();
+    save(state);
+    location.hash = 'strengths';
+  },
+  'sq-change': () => { dirEdit().page = 0; save(state); location.hash = 'strengths'; },
+  // One tap saves at once; the same tap again clears it. No redraw, so the page never jumps.
+  'sq-answer': (el) => {
+    const d = dirEdit();
+    const pos = Number(el.dataset.pos);
+    const v = Number(el.dataset.v);
+    if (!d.startedAt) d.startedAt = new Date().toISOString();
+    if (d.answers[pos] === v) delete d.answers[pos]; else d.answers[pos] = v;
+    el.parentElement.querySelectorAll('.sq-dot').forEach((b) => b.setAttribute('aria-pressed', String(d.answers[pos] === Number(b.dataset.v))));
+    if (!save(state)) toast('Could not save on this device. Download a backup from Settings.');
+  },
+  'sq-next': () => {
+    const d = dirEdit();
+    const lastPage = sqPages().length - 1;
+    if ((d.page || 0) < lastPage) { goSq((d.page || 0) + 1); return; }
+    const first = !d.doneAt;
+    if (first) d.doneAt = new Date().toISOString();
+    d.page = 0;
+    ui.storyIdx = null;
+    save(state);
+    location.hash = first && storiesTold() < R.STORY_KINDS.length ? 'stories' : 'direction';
+  },
+  'sq-back': () => goSq((dirNow().page || 0) - 1),
+  'sq-again': () => { ui.dirAgain = true; render(); },
+  'sq-again-no': () => { ui.dirAgain = false; render(); },
+  'sq-again-yes': () => {
+    const d = dirEdit();
+    const r = R.strengthResult(d);
+    if (d.doneAt) d.earlier.push({ round: d.round, doneAt: d.doneAt, top: r.top, bottom: r.bottom });
+    Object.assign(d, { round: d.round + 1, answers: {}, pageSecs: {}, page: 0, startedAt: new Date().toISOString(), doneAt: null });
+    ui.dirAgain = false;
+    save(state);
+    location.hash = 'strengths';
+  },
+  'story-save': () => {
+    const box = document.getElementById('st-text');
+    if (!box) return;
+    stopMic();
+    const text = box.value.trim();
+    const kind = box.dataset.kind;
+    const d = dirEdit();
+    let st = d.stories.find((s) => s.kind === kind);
+    if (!text && !st) { toast('Say or type a few words first.'); return; }
+    const now = new Date().toISOString();
+    if (!st) { st = { id: newId(), kind, text: '', tags: [], at: now }; d.stories.push(st); }
+    st.text = text;
+    st.upd = now;
+    if (ui.storyDrafts) delete ui.storyDrafts[kind];
+    persist([text ? 'Saved.' : 'Cleared.']);
+  },
+  'story-tag': (el) => {
+    const st = (dirEdit().stories || []).find((s) => s.kind === R.STORY_KINDS[ui.storyIdx || 0].kind);
+    if (!st) return;
+    const code = el.dataset.code;
+    st.tags = st.tags.includes(code) ? st.tags.filter((c) => c !== code) : [...st.tags, code];
+    st.upd = new Date().toISOString();
+    persist();
+  },
+  'story-next': () => {
+    stopMic();
+    keepStoryDraft();
+    if ((ui.storyIdx || 0) >= R.STORY_KINDS.length - 1) { ui.storyIdx = null; location.hash = 'direction'; return; }
+    ui.storyIdx = (ui.storyIdx || 0) + 1;
+    render();
+    window.scrollTo(0, 0);
+  },
+  'story-prev': () => {
+    stopMic();
+    keepStoryDraft();
+    ui.storyIdx = Math.max((ui.storyIdx || 0) - 1, 0);
+    render();
+    window.scrollTo(0, 0);
+  },
+  'copy-cv-prompt': async () => {
+    try { await navigator.clipboard.writeText(R.cvPrompt(dirNow())); toast('Copied. Paste it into your Claude, then paste your CV under it.'); }
+    catch { toast('Could not copy here. Try on the computer.'); }
+    ui.cvOpen = true;
+    renderWhenFree();
+  },
+  'cv-add': () => {
+    const box = document.getElementById('cv-text');
+    const { items, skipped } = R.parseCvStrengths(box ? box.value : '');
+    if (!items.length) {
+      if (box) box.setAttribute('aria-invalid', 'true');
+      toast('No lines like "Strength: Curiosity | ..." found. Check the answer and paste again.');
+      return;
+    }
+    dirEdit().cv = { at: new Date().toISOString(), items };
+    if (box) box.value = '';
+    ui.cvOpen = false;
+    persist([`Added ${items.length} line${items.length === 1 ? '' : 's'} from your CV.${skipped.length ? ` Not a strength name here: ${skipped.slice(0, 3).join(', ')}.` : ''}`]);
+  },
+  'cv-open': () => { ui.cvOpen = true; render(); document.getElementById('cv-text')?.focus(); },
+  'cv-clear': () => { dirEdit().cv = null; persist(['CV lines cleared.']); },
+  'mine-open': (el) => { ui.dirAdd = el.dataset.side; render(); const s = document.getElementById('mine-code'); if (s) s.focus(); },
+  'mine-cancel': () => { ui.dirAdd = null; render(); },
+  'mine-save': (el) => {
+    const side = el.dataset.side;
+    const code = document.getElementById('mine-code')?.value;
+    const whyBox = document.getElementById('mine-why');
+    const why = (whyBox?.value || '').trim();
+    if (!why) { whyBox?.setAttribute('aria-invalid', 'true'); whyBox?.focus(); toast('Add one line on why you see it.'); return; }
+    const d = dirEdit();
+    if (!R.STRENGTH_NAMES[code] || R.strengthsISee(d).mineLeft[side] <= 0) return;
+    const now = new Date().toISOString();
+    d.mine.push({ id: newId(), code, side, why: why.slice(0, 300), at: now, upd: now });
+    ui.dirAdd = null;
+    persist();
+  },
+  'mine-remove': (el) => {
+    const m = dirEdit().mine.find((x) => x.id === el.dataset.id);
+    if (!m) return;
+    m.gone = true;
+    m.upd = new Date().toISOString();
+    persist();
+  },
+};
+
+// What he said or typed in a story is kept through any redraw until he saves it.
+function keepStoryDraft() {
+  const box = document.getElementById('st-text');
+  if (box) (ui.storyDrafts = ui.storyDrafts || {})[box.dataset.kind] = box.value;
+}
+document.addEventListener('input', (e) => {
+  if (e.target && e.target.id === 'st-text') (ui.storyDrafts = ui.storyDrafts || {})[e.target.dataset.kind] = e.target.value;
+  if (e.target && (e.target.id === 'mine-why' || e.target.id === 'cv-text')) e.target.removeAttribute('aria-invalid');
+});
 
 // ----- backlog -----
 
@@ -3514,6 +3940,7 @@ const actions = {
   'open-settings': () => openModal(settingsHTML()),
   'export': () => exportBackup(state),
   'close-modal': () => closeModal(),
+  ...DIRECTION_ACTIONS,
 };
 
 document.addEventListener('click', (e) => {
@@ -3995,6 +4422,7 @@ window.addEventListener('storage', (e) => {
 });
 document.addEventListener('visibilitychange', () => {
   followTick();
+  flushStrengthTimer(); // page time counts only while the page is on screen
   if (document.visibilityState === 'hidden') { endVisit(); follow.sitMs = 0; follow.sinceStartMs = 0; follow.said = false; Play.leave(); }
   if (document.visibilityState === 'visible') {
     openedAt = Date.now();

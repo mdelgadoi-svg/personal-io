@@ -2,6 +2,8 @@
 // Everything here is plain logic with no screens and no storage,
 // so it can be tested on its own (see tests/rules.test.js).
 
+import { ITEMS, NAMES, CONFIG } from './strengths-data.js';
+
 export const PRIORITIES = {
   both:      { label: 'Important + urgent', mark: '★!', cap: 2 },
   important: { label: 'Important',          mark: '★',  cap: 3 },
@@ -973,6 +975,8 @@ export function mergeData(base, local, remote) {
     moments: union('moments').sort((a, z) => (a.at || '').localeCompare(z.at || '')),
     lastOpenDate: later(local.lastOpenDate, remote.lastOpenDate),
     lastDailyCheck: later(local.lastDailyCheck, remote.lastDailyCheck),
+    // v2.7: answers, stories and his own picks join one by one (see mergeDirection).
+    ...(local.direction || remote.direction ? { direction: mergeDirection(b.direction, local.direction, remote.direction, localNewer) } : {}),
   };
 }
 
@@ -1084,4 +1088,360 @@ Please:
 6. Never send, reply to or delete any email.
 
 Keep it short, warm and plain. No guilt, no lists of what I did not do.`;
+}
+
+// ---------- v2.7: Direction, step 1: strengths ----------
+// A port of data/strengths/reference/scoring.py (the Fit MVP), following
+// data/strengths/fit-strengths-scoring-and-analysis.md. Results are tiers, never ranks:
+// the authors say the scale is not reliable enough to diagnose one person.
+
+export { ITEMS as STRENGTH_ITEMS, NAMES as STRENGTH_NAMES, CONFIG as STRENGTH_CONFIG };
+
+const hundredths = (x) => Math.round(x * 100);
+
+// Python's round(x, 2): correct rounding of the float, and half to even on an exact tie.
+// An exact tie in a float can only be a value of k/8 with k odd (like 3.125).
+function pyRound2(x) {
+  if (Number.isInteger(x * 8) && !Number.isInteger(x * 4)) {
+    const h = Math.floor(x * 100);
+    return (h % 2 === 0 ? h : h + 1) / 100;
+  }
+  return Number(x.toFixed(2));
+}
+
+// {code: {plus: [positions], minus: [positions]}}
+export function strengthKey(items = ITEMS) {
+  const key = {};
+  items.forEach((i) => {
+    key[i.c] = key[i.c] || { plus: [], minus: [] };
+    key[i.c][i.k === '+' ? 'plus' : 'minus'].push(i.p);
+  });
+  return key;
+}
+
+export function strengthLevel(score, config = CONFIG) {
+  if (score === null || score === undefined) return null;
+  const h = hundredths(score);
+  const found = config.levels.find((l) => h >= hundredths(l.min));
+  return (found || config.levels[config.levels.length - 1]).id;
+}
+
+export const STRENGTH_LEVEL_WORDS = {
+  very_characteristic: 'Very characteristic',
+  characteristic: 'Characteristic',
+  moderate: 'Moderate',
+  less_characteristic: 'Less characteristic',
+  rarely_characteristic: 'Rarely characteristic',
+};
+
+function strengthTier(ordered, hund, size, window, maxSize) {
+  if (ordered.length <= size) return [...ordered];
+  const cutoff = hund[ordered[size - 1]];
+  const tier = ordered.slice(0, size);
+  for (const code of ordered.slice(size, maxSize)) {
+    if (Math.abs(hund[code] - cutoff) <= window) tier.push(code);
+    else break;
+  }
+  return tier;
+}
+
+// Seconds per item: each page's time divided by its number of items. Pages never timed are skipped.
+export function itemSecondsFromPages(pageSeconds, itemsPerPage) {
+  const out = [];
+  itemsPerPage.forEach((n, i) => {
+    const secs = pageSeconds[i];
+    if (secs === null || secs === undefined) return;
+    for (let k = 0; k < n; k++) out.push(secs / n);
+  });
+  return out;
+}
+
+const medianOf = (xs) => {
+  const s = [...xs].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+
+// answers: {position 1-96: raw answer 1-5, or null}. Throws on anything else, like the Python.
+export function scoreStrengths(answers, { itemSeconds = null, attention = null, config = CONFIG, items = ITEMS } = {}) {
+  const key = strengthKey(items);
+  Object.entries(answers || {}).forEach(([pos, v]) => {
+    const p = Number(pos);
+    if (!Number.isInteger(p) || p < 1 || p > 96 || String(p) !== String(pos)) throw new Error(`bad item position: ${pos}`);
+    if (v !== null && v !== undefined && (!Number.isInteger(v) || v < 1 || v > 5)) throw new Error(`item ${pos} must be 1 to 5`);
+  });
+  const raw = {};
+  for (let p = 1; p <= 96; p++) raw[p] = answers && answers[p] !== undefined ? answers[p] : null;
+  const given = Object.values(raw).filter((v) => v !== null);
+
+  // Quality checks flag a profile; they never block it.
+  const flags = [];
+  const missing = 96 - given.length;
+  if (missing > config.missing_limit) flags.push('incomplete');
+  let arsIndex = null;
+  if (given.length) {
+    const counts = {};
+    given.forEach((v) => { counts[v] = (counts[v] || 0) + 1; });
+    const topShare = Math.max(...Object.values(counts)) / given.length;
+    const n = given.length;
+    const sum = given.reduce((a, b) => a + b, 0);
+    const sumSq = given.reduce((a, b) => a + b * b, 0);
+    const minSd = config.low_effort.min_sd;
+    // Population SD below min_sd, compared exactly: variance = (n*sumSq - sum^2) / n^2.
+    const lowSd = (n * sumSq - sum * sum) < minSd * minSd * n * n;
+    if (topShare >= config.low_effort.same_value_share || lowSd) flags.push('low_effort');
+    arsIndex = pyRound2(sum / n);
+    if (arsIndex >= config.ars.yes_saying) flags.push('yes_saying');
+    else if (arsIndex <= config.ars.no_saying) flags.push('no_saying');
+  }
+  if (itemSeconds && itemSeconds.length && medianOf(itemSeconds) < config.min_seconds_per_item) flags.push('too_fast');
+
+  let attnPassed = null;
+  if (attention && config.attention_checks.enabled) {
+    attnPassed = config.attention_checks.checks.every((c) => attention[c.id] === c.expected);
+    if (!attnPassed) flags.push('failed_attention');
+  }
+
+  // Reverse the "-" items (6 minus the answer), then average each strength.
+  const scores = {};
+  Object.entries(key).forEach(([code, k]) => {
+    const vals = [...k.plus.map((p) => raw[p]).filter((v) => v !== null), ...k.minus.map((p) => raw[p]).filter((v) => v !== null).map((v) => 6 - v)];
+    scores[code] = vals.length >= config.min_answers_per_strength ? pyRound2(vals.reduce((a, b) => a + b, 0) / vals.length) : null;
+  });
+
+  const valid = Object.keys(scores).filter((c) => scores[c] !== null);
+  const hund = {};
+  valid.forEach((c) => { hund[c] = hundredths(scores[c]); });
+  const ordered = [...valid].sort((a, b) => hund[b] - hund[a] || (a < b ? -1 : a > b ? 1 : 0));
+  const t = config.tier;
+  const window = hundredths(t.tie_window);
+  const top = strengthTier(ordered, hund, t.size, window, t.max_size);
+  const bottom = strengthTier([...ordered].reverse(), hund, t.size, window, t.max_size).filter((c) => !top.includes(c));
+
+  const strengths = {};
+  Object.keys(key).forEach((code) => {
+    const tier = top.includes(code) ? 'top' : bottom.includes(code) ? 'bottom' : 'middle';
+    strengths[code] = { score: scores[code], level: strengthLevel(scores[code], config), tier: scores[code] !== null ? tier : null };
+  });
+  return {
+    strengths, top, bottom, ars_index: arsIndex, missing, flags,
+    attn_passed: attnPassed,
+    low_modesty_note: top.length > 0 && top.every((c) => hund[c] < hundredths(config.low_modesty_threshold)),
+  };
+}
+
+// The authors write "Am excited by...". On screen: "I am excited by...".
+export function strengthItemText(text) {
+  const s = String(text || '').trim();
+  if (!s) return s;
+  if (/^I\b/.test(s)) return s;
+  return `I ${s[0].toLowerCase()}${s.slice(1)}`;
+}
+
+// The item positions on each page: 12 pages of 8, in the authors' order.
+export function strengthPages(config = CONFIG, items = ITEMS) {
+  const ordered = [...items].sort((a, b) => a.p - b.p).map((i) => i.p);
+  const pages = [];
+  let at = 0;
+  config.items_per_page.forEach((n) => { pages.push(ordered.slice(at, at + n)); at += n; });
+  return pages;
+}
+
+// Only clean answers reach the scoring: anything odd from an old or broken copy is left out.
+export function cleanStrengthAnswers(answers) {
+  const out = {};
+  Object.entries(answers || {}).forEach(([pos, v]) => {
+    const p = Number(pos);
+    if (Number.isInteger(p) && p >= 1 && p <= 96 && Number.isInteger(v) && v >= 1 && v <= 5) out[p] = v;
+  });
+  return out;
+}
+
+// The result of the questionnaire as it stands now (also while it is half done).
+export function strengthResult(direction, config = CONFIG) {
+  const d = direction || {};
+  const secs = d.pageSecs || {};
+  const pageSecs = config.items_per_page.map((_, i) => (typeof secs[i] === 'number' && secs[i] > 0 ? secs[i] : null));
+  // Too fast is only judged on pages he spent time on.
+  const itemSeconds = d.doneAt ? itemSecondsFromPages(pageSecs, config.items_per_page) : null;
+  return scoreStrengths(cleanStrengthAnswers(d.answers), { itemSeconds, config });
+}
+
+export const STORY_KINDS = [
+  { kind: 'best', title: 'A time I was at my best' },
+  { kind: 'flow', title: 'A time I lost track of time doing something' },
+  { kind: 'help', title: 'A time people came to me for help' },
+];
+
+export const MINE_MAX = 2;
+
+// "The strengths I see" and "the weaknesses I see": the questionnaire's tiers, what his own Claude
+// found in his CV, and at most 2 of his own on each side, each with its reason. A to Z, never a rank.
+export function strengthsISee(direction, config = CONFIG) {
+  const d = direction || {};
+  const result = strengthResult(d, config);
+  const done = !!d.doneAt;
+  const top = done ? result.top : [];
+  const bottom = done ? result.bottom : [];
+  const cvItems = (d.cv && Array.isArray(d.cv.items) ? d.cv.items : []).filter((i) => i && NAMES[i.code]);
+  const mine = (d.mine || []).filter((m) => m && !m.gone && NAMES[m.code] && (m.side === 'strength' || m.side === 'weakness'));
+  const stories = (d.stories || []).filter((s) => s && (s.text || '').trim());
+
+  const build = (side, base, opposite) => {
+    const codes = new Set(base);
+    cvItems.filter((i) => i.side === side && !opposite.includes(i.code)).forEach((i) => codes.add(i.code));
+    const ownMine = mine.filter((m) => m.side === side).slice(0, MINE_MAX);
+    ownMine.forEach((m) => codes.add(m.code));
+    return [...codes].map((code) => ({
+      code,
+      name: NAMES[code],
+      quiz: base.includes(code),
+      level: result.strengths[code] ? result.strengths[code].level : null,
+      stories: side === 'strength' ? stories.filter((s) => (s.tags || []).includes(code)).map((s) => ({ id: s.id, kind: s.kind })) : [],
+      cv: (cvItems.find((i) => i.side === side && i.code === code) || {}).why || null,
+      mine: (ownMine.find((m) => m.code === code) || {}).why || null,
+      mineId: (ownMine.find((m) => m.code === code) || {}).id || null,
+    })).sort((a, b) => a.name.localeCompare(b.name));
+  };
+  const strengths = build('strength', top, bottom);
+  const weaknesses = build('weakness', bottom, top);
+  const shown = new Set([...strengths, ...weaknesses].map((x) => x.code));
+  return {
+    result, done, strengths, weaknesses,
+    mineLeft: {
+      strength: Math.max(0, MINE_MAX - mine.filter((m) => m.side === 'strength').length),
+      weakness: Math.max(0, MINE_MAX - mine.filter((m) => m.side === 'weakness').length),
+    },
+    // What he can still add: any strength not already on either list.
+    addable: Object.keys(NAMES).filter((c) => !shown.has(c)).sort((a, b) => NAMES[a].localeCompare(NAMES[b])),
+  };
+}
+
+// The prompt for his own Claude, pasted together with his CV. Only short lines come back.
+export function cvPrompt(direction) {
+  const r = strengthResult(direction);
+  const done = !!(direction && direction.doneAt);
+  const names = Object.keys(NAMES).map((c) => NAMES[c]).sort((a, b) => a.localeCompare(b));
+  const list = (codes) => codes.map((c) => NAMES[c]).sort((a, b) => a.localeCompare(b)).join(', ');
+  return `I am pasting my CV below. Please read it and tell me which strengths it shows.
+
+Use only these 24 strength names, written exactly like this:
+${names.join('\n')}
+${done ? `
+A questionnaire says my core strengths are: ${list(r.top)}.
+And the ones I use less: ${list(r.bottom)}.
+Do not just agree with it. Look at what I actually did.
+` : ''}
+Answer with nothing else than these lines:
+Strength: <name> | <one short line from my CV that shows it>
+Weakness: <name> | <one short line on why>
+
+Give 3 to 6 Strength lines and at most 3 Weakness lines. Keep each line under 20 words. No headings, no other text.
+
+My CV:
+`;
+}
+
+// Strength names he or his Claude may write: the code, the full name, or a part of it
+// ("Creativity", "Fairness", "Perseverance").
+const STRENGTH_ALIASES = (() => {
+  const norm = (s) => String(s).toLowerCase().replace(/[^a-z]/g, '');
+  const map = {};
+  Object.entries(NAMES).forEach(([code, name]) => {
+    map[norm(code)] = code;
+    map[norm(name)] = code;
+    const bare = name.replace(/\(([^)]*)\)/g, (_, inner) => `/${inner}`);
+    bare.split(/[/&]/).map((p) => norm(p)).filter((p) => p.length >= 3).forEach((p) => { if (!map[p]) map[p] = code; });
+  });
+  map.selfcontrol = 'REG'; map.bravery = 'VAL'; map.honesty = 'INT'; map.loveoflearning = 'LER';
+  return { norm, map };
+})();
+
+export function strengthCode(name) {
+  return STRENGTH_ALIASES.map[STRENGTH_ALIASES.norm(name)] || null;
+}
+
+// Reads the lines his Claude sends back. Plain rules: "Strength: <name> | <why>", bullets and case ignored.
+export function parseCvStrengths(text) {
+  const items = [];
+  const skipped = [];
+  String(text || '').split(/\r?\n/).forEach((line) => {
+    const clean = line.replace(/[*_`]+/g, '').replace(/^\s*(?:[-•>]|\d+[.)])\s*/, '').trim();
+    if (!clean) return;
+    const m = clean.match(/^(strength|strengths|weakness|weaknesses|fortaleza|debilidad)\s*[:.-]\s*(.+)$/i);
+    if (!m) return;
+    const side = /^(strength|fortaleza)/i.test(m[1]) ? 'strength' : 'weakness';
+    const [namePart, ...rest] = m[2].split('|');
+    const code = strengthCode(namePart.trim());
+    if (!code) { skipped.push(namePart.trim()); return; }
+    if (items.some((i) => i.code === code && i.side === side)) return;
+    items.push({ code, side, why: rest.join('|').trim().slice(0, 200) });
+  });
+  return { items: items.slice(0, 12), skipped };
+}
+
+// Joining two copies of his Direction work (two devices). Answers join one by one within a round;
+// a new round ("Take it again") wins the answers outright. Stories and his own picks join by id.
+export function mergeDirection(base, local, remote, localNewer = true) {
+  if (!local && !remote) return undefined;
+  if (!local) return remote;
+  if (!remote) return local;
+  const b = base || {};
+  const [rl, rr] = [local.round || 1, remote.round || 1];
+  const mergeKeys = (x, l, r) => {
+    const out = {};
+    new Set([...Object.keys(l || {}), ...Object.keys(r || {})]).forEach((k) => {
+      const [bv, lv, rv] = [(x || {})[k], (l || {})[k], (r || {})[k]];
+      let v;
+      if (lv === rv) v = lv;
+      else if (base && bv === lv) v = rv;
+      else if (base && bv === rv) v = lv;
+      else if (lv === undefined) v = rv;
+      else if (rv === undefined) v = lv;
+      else v = localNewer ? lv : rv;
+      if (v !== undefined) out[k] = v;
+    });
+    return out;
+  };
+  const byId = (l, r) => {
+    const map = new Map();
+    [...(l || []), ...(r || [])].forEach((v) => {
+      if (!v || !v.id) return;
+      const had = map.get(v.id);
+      if (!had || (v.upd || v.at || '') > (had.upd || had.at || '')) map.set(v.id, v);
+    });
+    return [...map.values()].sort((a, z) => (a.at || '').localeCompare(z.at || ''));
+  };
+  const newer = localNewer ? local : remote;
+  let round;
+  if (rl !== rr) {
+    const win = rl > rr ? local : remote;
+    round = { round: win.round, answers: win.answers || {}, pageSecs: win.pageSecs || {}, page: win.page || 0, startedAt: win.startedAt || null, doneAt: win.doneAt || null };
+  } else {
+    const sameBase = (b.round || 1) === rl ? b : {};
+    const firstOf = (x, y) => (x && y ? (x < y ? x : y) : x || y || null);
+    round = {
+      round: rl,
+      answers: mergeKeys(sameBase.answers, local.answers, remote.answers),
+      pageSecs: mergeKeys(sameBase.pageSecs, local.pageSecs, remote.pageSecs),
+      page: newer.page || 0,
+      startedAt: firstOf(local.startedAt, remote.startedAt),
+      doneAt: firstOf(local.doneAt, remote.doneAt),
+    };
+  }
+  const cvOf = (x) => (x && x.cv) || null;
+  const cv = (cvOf(local) && cvOf(remote)) ? ((cvOf(local).at || '') >= (cvOf(remote).at || '') ? cvOf(local) : cvOf(remote)) : cvOf(local) || cvOf(remote);
+  const earlier = [];
+  const seen = new Set();
+  [...(local.earlier || []), ...(remote.earlier || [])].forEach((e) => {
+    const k = `${e && e.round}|${e && e.doneAt}`;
+    if (e && !seen.has(k)) { seen.add(k); earlier.push(e); }
+  });
+  return {
+    ...round,
+    stories: byId(local.stories, remote.stories),
+    mine: byId(local.mine, remote.mine),
+    cv,
+    earlier,
+  };
 }
