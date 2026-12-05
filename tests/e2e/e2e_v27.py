@@ -101,15 +101,17 @@ with sync_playwright() as p:
         pg.wait_for_selector('.dir-list')
         v = pg.inner_text('#view')
         assert 'STRENGTHS I SEE' in v.upper() and 'Curiosity' in v and 'climate fund model' in v, v[:600]
-        assert 'WEAKNESSES I SEE' in v.upper() and 'Spirituality' in v
+        assert 'WEAKNESSES I SEE' not in v.upper(), 'only strengths: no weaknesses section'
+        less = pg.inner_text('.dir-less')
+        assert less.startswith('Less used for now:') and 'Spirituality' in less and 'Not weaknesses' in less, less
         assert '1 of 24' not in v and '#1' not in v, 'never a rank'
         # the CV lines from his own Claude
         pg.click('[data-action="copy-cv-prompt"]')
         prompt = pg.evaluate('navigator.clipboard.readText()')
         assert 'Strength: <name> |' in prompt and 'Curiosity' in prompt
-        pg.wait_for_selector('#cv-text'); pg.fill('#cv-text', '- Strength: Leadership | Led a team of 6 at the fund\nWeakness: Self-Control | Late on filings\nStrength: Wizardry | no')
+        pg.wait_for_selector('#cv-text'); pg.fill('#cv-text', '- Strength: Leadership | Led a team of 6 at the fund\nStrength: Wizardry | no')
         pg.click('[data-action="cv-add"]'); pg.wait_for_selector('text=Led a team of 6')
-        assert len(data(pg)['direction']['cv']['items']) == 2
+        assert len(data(pg)['direction']['cv']['items']) == 1
         # his own: two at most, each with a why
         for code in ['KIN', 'GRA']:
             pg.click('[data-action="mine-open"][data-side="strength"]'); pg.select_option('#mine-code', code)
@@ -118,7 +120,7 @@ with sync_playwright() as p:
             pg.fill('#mine-why', 'Friends say so'); pg.click('[data-action="mine-save"]')
             pg.wait_for_selector('.dir-ev:has-text("Friends say so")')
         assert pg.locator('[data-action="mine-open"][data-side="strength"]').count() == 0, 'no third one'
-        assert pg.locator('[data-action="mine-open"][data-side="weakness"]').count() == 1
+        assert pg.locator('[data-side="weakness"]').count() == 0, 'no adding weaknesses'
         no_sideways(pg, 'results')
         pg.screenshot(path=f'{OUT}/v27-results-{tag}.png', full_page=True)
         pg.goto(BASE + '#goals'); pg.wait_for_selector('.dir-card')

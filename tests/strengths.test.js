@@ -173,6 +173,11 @@ test('strengths I see: the top tier with stories, the CV and up to 2 of his own'
   assert.ok(weak.includes('REG') && weak.includes('JUD') && weak.includes('ZES'));
   assert.equal(s.mineLeft.strength, 0); assert.equal(s.mineLeft.weakness, MINE_MAX - 1);
   assert.ok(!s.addable.includes('CUR') && !s.addable.includes('REG'));
+  // the lower scores, A to Z, shown as one quiet line
+  assert.equal(s.lessUsed.length, s.result.bottom.length);
+  assert.ok(s.lessUsed.length >= 5 && s.lessUsed.includes('Zest / Vitality'));
+  assert.deepEqual(s.lessUsed, [...s.lessUsed].sort((a, b) => a.localeCompare(b)), 'A to Z');
+  assert.deepEqual(strengthsISee({ answers: { 1: 3 }, doneAt: 'x' }).lessUsed, []);
 });
 
 test('before the questionnaire is done nothing comes from it', () => {
@@ -193,6 +198,7 @@ test('the CV prompt names all 24 strengths and the answer format, and nothing of
   const p = cvPrompt(finished());
   Object.values(STRENGTH_NAMES).forEach((n) => assert.ok(p.includes(n), n));
   assert.ok(p.includes('Strength: <name> |'));
+  assert.ok(!/Weakness/i.test(p), 'strengths only (Dec 5)');
   assert.ok(!/—/.test(p), 'no em dashes');
   assert.ok(cvPrompt({}).length > 100);
 });

@@ -2420,10 +2420,7 @@ function directionResultsHTML() {
     ${notes.map((n) => `<p class="dir-note">${n}</p>`).join('')}
     ${list(see.strengths) || `<p class="dir-note">${see.tooFew ? 'A few more answers are needed to see them.' : 'Finish the questionnaire to see them.'}</p>`}
     ${mineFormHTML('strength', see)}
-    <h2 class="pl-head">Weaknesses I see</h2>
-    <p class="dir-note">Strengths you use less, for now. They can grow with practice.</p>
-    ${list(see.weaknesses)}
-    ${mineFormHTML('weakness', see)}
+    ${see.lessUsed.length ? `<p class="dir-note dir-less">Less used for now: ${esc(see.lessUsed.join(', '))}. Not weaknesses. Something to keep in mind before you choose a direction.</p>` : ''}
     ${see.done && !see.tooFew ? `<details class="dir-all"><summary>All 24 strengths</summary>
       ${tierHTML('Core', tierOf('top'))}${tierHTML('Supporting', tierOf('middle'))}${tierHTML('Less used', tierOf('bottom'))}
       <p class="dir-note">Groups compare your strengths with each other, not with other people.</p></details>` : ''}

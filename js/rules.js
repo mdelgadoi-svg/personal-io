@@ -1314,6 +1314,8 @@ export function strengthsISee(direction, config = CONFIG) {
     result, done, strengths, weaknesses,
     // Done, but too few answers to say anything yet (fewer than 3 for every strength).
     tooFew: done && !result.top.length,
+    // The lower scores, named once and quietly: not weaknesses, something to keep in mind (his words, Dec 5).
+    lessUsed: done && result.top.length ? [...bottom].map((c) => NAMES[c]).sort((a, b) => a.localeCompare(b)) : [],
     mineLeft: {
       strength: Math.max(0, MINE_MAX - mine.filter((m) => m.side === 'strength').length),
       weakness: Math.max(0, MINE_MAX - mine.filter((m) => m.side === 'weakness').length),
@@ -1335,14 +1337,12 @@ Use only these 24 strength names, written exactly like this:
 ${names.join('\n')}
 ${done ? `
 A questionnaire says my core strengths are: ${list(r.top)}.
-And the ones I use less: ${list(r.bottom)}.
 Do not just agree with it. Look at what I actually did.
 ` : ''}
 Answer with nothing else than these lines:
 Strength: <name> | <one short line from my CV that shows it>
-Weakness: <name> | <one short line on why>
 
-Give 3 to 6 Strength lines and at most 3 Weakness lines. Keep each line under 20 words. No headings, no other text.
+Give 3 to 6 Strength lines. Keep each line under 20 words. No headings, no other text.
 
 My CV:
 `;
