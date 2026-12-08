@@ -2305,8 +2305,8 @@ function directionCardHTML() {
     line = 'A few more answers are needed to see your strengths.';
     btn = 'Answer more';
   } else if (d.doneAt) {
-    const see = R.strengthsISee(d).strengths.map((x) => x.name);
-    line = see.length ? `Strengths I see: ${esc(see.slice(0, 2).join(', '))}${see.length > 2 ? ` and ${see.length - 2} more` : ''}.` : 'Your strengths are ready.';
+    const names = R.strengthSummary(d).list.map((x) => x.name);
+    line = names.length ? `Your strongest strengths: ${esc(names.slice(0, 2).join(', '))}${names.length > 2 ? ` and ${names.length - 2} more` : ''}.` : 'Your strengths are ready.';
     btn = 'See them';
   } else if (d.startedAt || answeredCount()) {
     line = `Your strengths: page ${(d.page || 0) + 1} of ${sqPages().length}. Everything you answered is saved.`;
@@ -2326,11 +2326,26 @@ function directionCardHTML() {
 const STEP_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>';
 const BACK_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>';
 
+// The box where he pastes what his Claude answered. What he pasted is kept through any redraw.
+function summaryBoxHTML() {
+  if (!ui.sumOpen) return '<button type="button" class="btn-link dir-cv-open" data-action="sum-open">Paste its answer</button>';
+  const cvCount = Array.isArray(dirNow().cv?.items) ? dirNow().cv.items.filter((i) => i && i.side === 'strength').length : 0;
+  return `<div class="dir-cv" id="sum-box">
+      <label class="field-label" for="sum-text">Paste the answer from your Claude</label>
+      <textarea class="input" id="sum-text" rows="5" placeholder="=== PERSONAL IO START: SUMMARY ===">${esc(ui.sumDraft || '')}</textarea>
+      <p class="dir-paste-msg" id="sum-msg" role="alert" hidden></p>
+      <div class="dir-row">
+        <button type="button" class="btn btn-small btn-dark" data-action="sum-read">Read it</button>
+        <button type="button" class="btn-link" data-action="copy-fix-note" id="sum-fix" hidden>Copy a note for your Claude</button>
+        ${cvCount ? '<button type="button" class="btn-link" data-action="cv-clear">Clear the CV lines</button>' : ''}
+      </div>
+    </div>`;
+}
+
 function renderDirection() {
   const d = dirNow();
   const pages = sqPages().length;
   const told = storiesTold();
-  const cvCount = Array.isArray(d.cv?.items) ? d.cv.items.length : 0;
   const step = (n, done, title, text, action) => `<li class="dir-step${done ? ' is-done' : ''}">
       <span class="dir-step-n" aria-hidden="true">${done ? STEP_ICON : n}</span>
       <div class="dir-step-text"><h3>${title}</h3><p>${text}</p></div>
@@ -2345,12 +2360,9 @@ function renderDirection() {
     : d.doneAt ? '<button type="button" class="btn btn-small" data-action="sq-change">Change answers</button>'
     : `<button type="button" class="btn btn-small btn-dark" data-action="sq-start">${d.startedAt || answeredCount() ? 'Continue' : 'Start'}</button>`;
   const storyText = told === 3 ? 'All three told.' : told ? `${told} of 3 told. Say them out loud, the app writes them down.` : 'Three short moments from your life, said out loud. The app writes them down.';
-  const cvText = cvCount ? `${cvCount} line${cvCount === 1 ? '' : 's'} from your CV.` : 'Through your own Claude: copy the prompt, paste it there with your CV, then paste its answer here. Your CV is never saved.';
-  const cvBox = !ui.cvOpen ? '' : `<div class="dir-cv">
-      <label class="field-label" for="cv-text">Paste the answer from your Claude</label>
-      <textarea class="input" id="cv-text" rows="4" placeholder="Strength: Curiosity | ..."></textarea>
-      <div class="dir-row"><button type="button" class="btn btn-small" data-action="cv-add">Add these lines</button>${cvCount ? '<button type="button" class="btn-link" data-action="cv-clear">Clear the CV lines</button>' : ''}</div>
-    </div>`;
+  const hasSummary = !!(d.summary && typeof d.summary === 'object' && d.summary.at);
+  const sumText = hasSummary ? 'Ready. You can make it again any time.'
+    : 'Through your own Claude: copy the prompt, paste it there with your CV under it, then paste its answer here. Your CV is never saved.';
   return `<div class="plan life dir">
     <a class="dir-back btn-link" href="#goals">${BACK_ICON}<span>Life Planning</span></a>
     <h1 class="plan-title">Direction</h1>
@@ -2362,32 +2374,34 @@ function renderDirection() {
     <ol class="dir-steps">
       ${step(1, !!d.doneAt && !tooFew, 'Questionnaire', quizText, quizBtn)}
       ${step(2, told === 3, 'Three stories', storyText, `<a class="btn btn-small" href="#stories">${told === 3 ? 'Edit' : told ? 'Continue' : 'Tell them'}</a>`)}
-      ${step(3, cvCount > 0, 'Your CV', cvText, '<button type="button" class="btn btn-small" data-action="copy-cv-prompt">Copy the prompt</button>')}
+      ${step(3, hasSummary, 'Make my summary', sumText, '<button type="button" class="btn btn-small" data-action="copy-summary-prompt">Copy the prompt</button>')}
     </ol>
-    ${cvBox || `<button type="button" class="btn-link dir-cv-open" data-action="cv-open">Paste its answer</button>`}
+    ${summaryBoxHTML()}
     ${directionResultsHTML()}
   </div>`;
 }
 
-function evidenceHTML(x) {
+const shortStory = (text) => (text.length > 140 ? `${text.slice(0, 137).trim()}...` : text);
+
+// "Where this comes from" for one strength: never a score.
+function evidenceHTML(e) {
   const lines = [];
-  if (x.quiz) lines.push(['Questionnaire', esc(R.STRENGTH_LEVEL_WORDS[x.level] || '')]);
-  x.stories.forEach((s) => {
-    const st = storyOf(s.kind);
-    const text = (st?.text || '').trim();
-    lines.push(['Story', `<q>${esc(text.length > 140 ? `${text.slice(0, 137).trim()}...` : text)}</q>`]);
+  if (e.level) lines.push(['Questionnaire', esc(e.level)]);
+  e.stories.forEach((s) => {
+    const text = s.quote || shortStory((storyOf(s.kind)?.text || '').trim());
+    if (text) lines.push(['Story', `<q>${esc(text)}</q>`]);
   });
-  if (x.cv) lines.push(['CV', esc(x.cv)]);
-  if (x.mine) lines.push(['You', `${esc(x.mine)} <button type="button" class="btn-link dir-remove" data-action="mine-remove" data-id="${esc(x.mineId)}" aria-label="Remove ${esc(x.name)}, added by you">Remove</button>`]);
+  if (e.cv) lines.push(['CV', esc(e.cv)]);
+  if (e.mine !== null) lines.push(['You', `${esc(e.mine)} <button type="button" class="btn-link dir-remove" data-action="mine-remove" data-id="${esc(e.mineId)}" aria-label="Remove ${esc(e.name)}, added by you">Remove</button>`]);
   return lines.map(([src, text]) => `<p class="dir-ev"><span class="dir-src">${src}</span><span>${text}</span></p>`).join('');
 }
 
-function mineFormHTML(side, see) {
+function mineFormHTML(side, see, skip = []) {
   if (ui.dirAdd !== side) {
     const left = see.mineLeft[side];
     return left > 0 ? `<button type="button" class="btn-link" data-action="mine-open" data-side="${side}">+ Add one of mine${left === 1 ? ' (1 left)' : ''}</button>` : '';
   }
-  const opts = see.addable.map((c) => `<option value="${c}">${esc(R.STRENGTH_NAMES[c])}</option>`).join('');
+  const opts = see.addable.filter((c) => !skip.includes(c)).map((c) => `<option value="${c}">${esc(R.STRENGTH_NAMES[c])}</option>`).join('');
   return `<div class="dir-add" data-side="${side}">
       <label class="field-label" for="mine-code">Which ${side}?</label>
       <select class="input" id="mine-code">${opts}</select>
@@ -2397,11 +2411,61 @@ function mineFormHTML(side, see) {
     </div>`;
 }
 
+const andList = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+const ABOUT_PARTS = [['what', 'What it is'], ['life', 'In your life'], ['good', 'Why it helps'], ['watch', 'When it can play against you']];
+
+// Circle 1, the summary (his brief, Dec 8): the strongest strengths by how many sources agree,
+// the story his Claude wrote, each strength folded, hard skills beside it, the CV alert, and the notice.
+function summaryHTML(d, s) {
+  const sum = d.summary && typeof d.summary === 'object' && d.summary.at ? d.summary : null;
+  const names = `<p class="dir-sum-lead">Based on what we could review, these are your strongest strengths:</p>
+    <ul class="dir-names">${s.list.map((x) => `<li>${esc(x.name)}</li>`).join('')}</ul>`;
+  const notice = `<p class="dir-notice">${esc(s.notice)}</p>`;
+  if (!sum) {
+    return `<section class="dir-sum">
+      <div class="dir-sum-main">
+        ${names}
+        <div class="dir-make">
+          <p>Your Claude can turn these into a short story about you.</p>
+          <button type="button" class="btn btn-small btn-dark" data-action="copy-summary-prompt">Make my summary</button>
+        </div>
+        ${notice}
+      </div>
+    </section>`;
+  }
+  const ones = s.list.filter((x) => x.about).map((x) => `<details class="dir-one"><summary>${esc(x.name)}</summary><dl>
+      ${ABOUT_PARTS.filter(([k]) => x.about[k]).map(([k, label]) => `<dt>${label}</dt><dd>${esc(x.about[k])}</dd>`).join('')}
+    </dl></details>`).join('');
+  const wide = window.matchMedia('(min-width: 1280px)').matches;
+  const hard = s.hard.length ? `<details class="dir-hard"${wide ? ' open' : ''}><summary>Hard skills that connect with your strengths</summary>
+      <ul>${s.hard.map((h) => `<li><span class="dir-hard-skill">${esc(h.skill)}</span><span class="dir-src">${esc(h.name)}</span>${h.line ? `<span class="dir-hard-line">${esc(h.line)}</span>` : ''}</li>`).join('')}</ul>
+    </details>` : '';
+  const gaps = s.cvGaps;
+  const gapDetails = gaps.filter((g) => g.detail);
+  const alert = gaps.length ? `<div class="dir-alert">
+      <p>Your CV does not show ${esc(andList(gaps.map((g) => g.name)))}. You may not be selling yourself well here.</p>
+      ${gapDetails.length ? `<details><summary>What your stories show</summary>${gapDetails.map((g) => `<p class="dir-ev"><span class="dir-src">${esc(g.name)}</span><span>${esc(g.detail)}</span></p>`).join('')}</details>` : ''}
+    </div>` : '';
+  const when = fmtDay(R.toDateKey(new Date(sum.at)), { month: 'short', day: 'numeric', year: 'numeric' });
+  return `<section class="dir-sum has-text${hard ? ' has-hard' : ''}">
+    <div class="dir-sum-main">
+      ${names}
+      ${s.paragraph ? `<p class="dir-par">${esc(s.paragraph)}</p>` : ''}
+      ${ones ? `<div class="dir-ones">${ones}</div>` : ''}
+      ${s.personality ? `<p class="dir-par">${esc(s.personality)}</p>` : ''}
+      ${alert}
+      <p class="dir-when">From your Claude, ${esc(when)}.</p>
+      ${notice}
+    </div>
+    ${hard ? `<aside class="dir-side">${hard}</aside>` : ''}
+  </section>`;
+}
+
 function directionResultsHTML() {
   const d = dirNow();
   const see = R.strengthsISee(d);
   if (!see.done && !see.strengths.length && !see.weaknesses.length) return '';
-  const list = (xs) => (xs.length ? `<ul class="dir-list">${xs.map((x) => `<li><h3>${esc(x.name)}</h3>${evidenceHTML(x)}</li>`).join('')}</ul>` : '');
+  const s = R.strengthSummary(d);
   const r = see.result;
   const flagged = see.done && r.flags.some((f) => ['incomplete', 'low_effort', 'yes_saying', 'no_saying', 'too_fast'].includes(f));
   const notes = [
@@ -2412,14 +2476,19 @@ function directionResultsHTML() {
     .map(([c, v]) => [R.STRENGTH_NAMES[c], R.STRENGTH_LEVEL_WORDS[v.level]]).sort((a, b) => a[0].localeCompare(b[0]));
   const tierHTML = (title, rows) => (rows.length ? `<h4>${title}</h4><ul>${rows.map(([n, l]) => `<li><span>${esc(n)}</span><span class="dir-level">${esc(l)}</span></li>`).join('')}</ul>` : '');
   const again = ui.dirAgain
-    ? `<div class="dir-again"><p>Start the questionnaire fresh? Your stories, CV lines and your own picks stay.</p>
+    ? `<div class="dir-again"><p>Start the questionnaire fresh? Your stories, your summary and your own picks stay.</p>
         <div class="dir-row"><button type="button" class="btn btn-small btn-dark" data-action="sq-again-yes">Start fresh</button><button type="button" class="btn-link" data-action="sq-again-no">Keep these answers</button></div></div>`
     : '<button type="button" class="btn-link" data-action="sq-again">Take it again</button>';
+  const codes = s.list.map((x) => x.code);
+  const from = s.ready ? `<details class="dir-from"${ui.dirAdd || ui.dirFromOpen ? ' open' : ''}><summary>Where this comes from</summary>
+      <ul class="dir-list">${s.list.map((x) => `<li><h3>${esc(x.name)}</h3>${evidenceHTML(R.summaryEvidence(d, x.code))}</li>`).join('')}</ul>
+      ${mineFormHTML('strength', see, codes)}
+    </details>` : '';
   return `
-    <h2 class="pl-head">Strengths I see</h2>
+    <h2 class="pl-head">Your strengths</h2>
     ${notes.map((n) => `<p class="dir-note">${n}</p>`).join('')}
-    ${list(see.strengths) || `<p class="dir-note">${see.tooFew ? 'A few more answers are needed to see them.' : 'Finish the questionnaire to see them.'}</p>`}
-    ${mineFormHTML('strength', see)}
+    ${s.ready ? summaryHTML(d, s) : `<p class="dir-note">${see.tooFew ? 'A few more answers are needed to see them.' : 'Finish the questionnaire to see them.'}</p><p class="dir-notice">${esc(s.notice)}</p>`}
+    ${from}
     ${see.lessUsed.length ? `<p class="dir-note dir-less">Less used for now: ${esc(see.lessUsed.join(', '))}. Not weaknesses. Something to keep in mind before you choose a direction.</p>` : ''}
     ${see.done && !see.tooFew ? `<details class="dir-all"><summary>All 24 strengths</summary>
       ${tierHTML('Core', tierOf('top'))}${tierHTML('Supporting', tierOf('middle'))}${tierHTML('Less used', tierOf('bottom'))}
@@ -2614,28 +2683,42 @@ const DIRECTION_ACTIONS = {
     render();
     window.scrollTo(0, 0);
   },
-  'copy-cv-prompt': async () => {
-    try { await navigator.clipboard.writeText(R.cvPrompt(dirNow())); toast('Copied. Paste it into your Claude, then paste your CV under it.'); }
+  'copy-summary-prompt': async () => {
+    try { await navigator.clipboard.writeText(R.summaryPrompt(dirNow())); toast('Copied. Paste it into your Claude, then paste your CV under it.'); }
     catch { toast('Could not copy here. Try on the computer.'); }
-    ui.cvOpen = true;
+    ui.sumOpen = true;
     renderWhenFree();
+    document.getElementById('sum-box')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   },
-  'cv-add': () => {
-    const box = document.getElementById('cv-text');
-    const { items, skipped } = R.parseCvStrengths(box ? box.value : '');
-    if (!items.length) {
-      if (box) box.setAttribute('aria-invalid', 'true');
-      toast('No lines like "Strength: Curiosity | ..." found. Check the answer and paste again.');
+  'sum-open': () => { ui.sumOpen = true; render(); document.getElementById('sum-text')?.focus(); },
+  // Reads what his Claude answered. A broken answer saves nothing: the text stays and a message says why.
+  'sum-read': () => {
+    const box = document.getElementById('sum-text');
+    const r = R.readReply(box ? box.value : '', { expect: 'summary', direction: dirNow() });
+    if (!r.ok) {
+      ui.sumFix = r.fix || '';
+      const msg = document.getElementById('sum-msg');
+      if (msg) { msg.textContent = r.message; msg.hidden = false; }
+      const fix = document.getElementById('sum-fix');
+      if (fix) fix.hidden = !ui.sumFix;
+      if (box) { box.setAttribute('aria-invalid', 'true'); box.focus(); }
       return;
     }
     const d = dirEdit();
-    const before = Array.isArray(d.cv?.items) ? d.cv.items.filter((o) => !items.some((n) => n.code === o.code && n.side === o.side)) : [];
-    d.cv = { at: new Date().toISOString(), items: [...before, ...items].slice(0, 24) };
-    if (box) box.value = '';
-    ui.cvOpen = false;
-    persist([`Added ${items.length} line${items.length === 1 ? '' : 's'} from your CV.${skipped.length ? ` Not a strength name here: ${skipped.slice(0, 3).join(', ')}.` : ''}`]);
+    if (r.kind === 'summary') state.direction = R.withSummary(d, r.data);
+    else if (r.kind === 'direction') d.analysis = r.data;
+    else if (r.kind === 'world') d.world = r.data;
+    ui.sumDraft = '';
+    ui.sumFix = '';
+    ui.sumOpen = false;
+    const said = r.kind === 'summary' ? 'Your summary is ready.' : `This is the answer for "${R.REPLY_KINDS[r.kind].title}". It is saved for that step.`;
+    const left = r.kind === 'summary' && r.note ? ` ${r.note}` : '';
+    persist([`${said}${left}`]);
   },
-  'cv-open': () => { ui.cvOpen = true; render(); document.getElementById('cv-text')?.focus(); },
+  'copy-fix-note': async () => {
+    try { await navigator.clipboard.writeText(ui.sumFix || R.fixNote('summary')); toast('Copied. Paste it into your Claude, then paste its new answer here.'); }
+    catch { toast('Could not copy here. Try on the computer.'); }
+  },
   // Cleared, not deleted, so the other device's older lines do not come back on the next sync.
   'cv-clear': () => { dirEdit().cv = { at: new Date().toISOString(), items: [] }; persist(['CV lines cleared.']); },
   'mine-open': (el) => { ui.dirAdd = el.dataset.side; render(); const s = document.getElementById('mine-code'); if (s) s.focus(); },
@@ -2678,9 +2761,14 @@ function keepStoryDraft() {
   const box = document.getElementById('st-text');
   if (box) setStoryDraft(box.dataset.kind, box.value);
 }
+// "Where this comes from" stays open through a redraw (adding or removing one of his own).
+document.addEventListener('toggle', (e) => {
+  if (e.target && e.target.classList && e.target.classList.contains('dir-from')) ui.dirFromOpen = e.target.open;
+}, true);
 document.addEventListener('input', (e) => {
   if (e.target && e.target.id === 'st-text') setStoryDraft(e.target.dataset.kind, e.target.value);
-  if (e.target && (e.target.id === 'mine-why' || e.target.id === 'cv-text')) e.target.removeAttribute('aria-invalid');
+  if (e.target && e.target.id === 'sum-text') ui.sumDraft = e.target.value;
+  if (e.target && (e.target.id === 'mine-why' || e.target.id === 'sum-text')) e.target.removeAttribute('aria-invalid');
 });
 
 // ----- backlog -----

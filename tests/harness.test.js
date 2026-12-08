@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import {
   readReply, readBlock, parseFrom, cleanText, verifyQuote, withSummary, strengthSummary, nowView, nowExtra,
-  summaryPrompt, directionPrompt, worldPrompt, mergeDirection, strengthResult, latestStory, strengthsISee,
+  summaryPrompt, directionPrompt, worldPrompt, mergeDirection, strengthResult, latestStory, strengthsISee, summaryEvidence,
   ESTIMATE_NOTICE, PASTE_AGAIN, PROMPT_INPUTS, FUTURE_KINDS, FUTURE_WORDS, SUMMARY_MIN, SUMMARY_MAX,
   STRENGTH_NAMES, STORY_KINDS, SOURCE_CODES,
 } from '../js/rules.js';
@@ -728,4 +728,25 @@ test('mergeDirection with no copy in common keeps a field filled on one device o
   const m = mergeDirection(null, { round: 1, now: { live: 'Arequipa', upd: '2026-12-03T00:00:00.000Z' } }, { round: 1, now: { doing: 'Shop', upd: '2026-12-02T00:00:00.000Z' } }, true);
   assert.equal(m.now.live, 'Arequipa');
   assert.equal(m.now.doing, 'Shop');
+});
+
+// ---------- v2.9: "Where this comes from" ----------
+
+test('summaryEvidence: the level word, the stories (tag or checked quote), the CV line and his own reason; never a score', () => {
+  const d = filled('c');
+  const hum = summaryEvidence(d, 'HUM');
+  assert.equal(hum.name, 'Humor');
+  assert.ok(hum.level, 'core strength: its level word');
+  assert.ok(hum.stories.some((s) => s.kind === 'flow' && /printer/.test(s.quote)), 'the checked quote');
+  assert.equal(hum.cv, null, 'her CV does not show it');
+  assert.ok(!JSON.stringify(hum).match(/\d\.\d/), 'no score');
+  const tea = summaryEvidence(d, 'TEA');
+  assert.match(tea.cv, /team of 15/);
+  // A quote that is no longer in the story (he rewrote it) is not shown.
+  const rewritten = { ...d, stories: d.stories.map((s) => (s.kind === 'flow' ? { ...s, text: 'I wrote a short note.', tags: [] } : s)) };
+  assert.ok(!summaryEvidence(rewritten, 'HUM').stories.some((s) => s.kind === 'flow'));
+  const own = { ...d, mine: [{ id: 'm9', code: 'ZES', side: 'strength', why: 'I bring energy', at: AT, upd: AT }] };
+  assert.equal(summaryEvidence(own, 'ZES').mine, 'I bring energy');
+  assert.equal(summaryEvidence(own, 'ZES').mineId, 'm9');
+  assert.equal(summaryEvidence(own, 'ZES').level, '', 'not in her core list: no level word');
 });

@@ -1326,29 +1326,6 @@ export function strengthsISee(direction, config = CONFIG) {
   };
 }
 
-// The prompt for his own Claude, pasted together with his CV. Only short lines come back.
-export function cvPrompt(direction) {
-  const r = strengthResult(direction);
-  const done = !!(direction && direction.doneAt);
-  const names = Object.keys(NAMES).map((c) => NAMES[c]).sort((a, b) => a.localeCompare(b));
-  const list = (codes) => codes.map((c) => NAMES[c]).sort((a, b) => a.localeCompare(b)).join(', ');
-  return `I am pasting my CV below. Please read it and tell me which strengths it shows.
-
-Use only these 24 strength names, written exactly like this:
-${names.join('\n')}
-${done ? `
-A questionnaire says my core strengths are: ${list(r.top)}.
-Do not just agree with it. Look at what I actually did.
-` : ''}
-Answer with nothing else than these lines:
-Strength: <name> | <one short line from my CV that shows it>
-
-Give 3 to 6 Strength lines. Keep each line under 20 words. No headings, no other text.
-
-My CV:
-`;
-}
-
 // Strength names he or his Claude may write: the code, the full name, or a part of it
 // ("Creativity", "Fairness", "Perseverance").
 const STRENGTH_ALIASES = (() => {
@@ -1375,28 +1352,6 @@ export function strengthCode(name) {
   const tries = [s, s.replace(/\([^)]*\)/g, ''), ...(s.match(/\(([^)]*)\)/) || []).slice(1), ...s.split(/[/&]/)];
   for (const t of tries) { const c = map[norm(t)]; if (c) return c; }
   return null;
-}
-
-// Reads the lines his Claude sends back. Plain rules: "Strength: <name> | <why>", bullets and case ignored.
-export function parseCvStrengths(text) {
-  const items = [];
-  const skipped = [];
-  String(text || '').split(/\r?\n/).forEach((line) => {
-    const clean = line.replace(/[*_`]+/g, '').replace(/^\s*(?:[-•>]|\d+[.)])\s*/, '').trim();
-    if (!clean) return;
-    const m = clean.match(/^(strength|strengths|weakness|weaknesses|fortaleza|debilidad)\s*[:.-]\s*(.+)$/i);
-    if (!m) return;
-    const side = /^(strength|fortaleza)/i.test(m[1]) ? 'strength' : 'weakness';
-    // "<name> | <why>", or "<name>: <why>" or "<name> - <why>" when there is no bar.
-    let namePart; let rest;
-    if (m[2].includes('|')) [namePart, ...rest] = m[2].split('|');
-    else { const cut = m[2].match(/^(.+?)(?:\s+[-\u2013]\s+|:\s*)(.*)$/); [namePart, rest] = cut ? [cut[1], [cut[2]]] : [m[2], []]; }
-    const code = strengthCode(namePart.trim());
-    if (!code) { skipped.push(namePart.trim()); return; }
-    if (items.some((i) => i.code === code && i.side === side)) return;
-    items.push({ code, side, why: rest.join('|').trim().slice(0, 200) });
-  });
-  return { items: items.slice(0, 12), skipped };
 }
 
 // Joining two copies of his Direction work (two devices). Answers join one by one within a round;
@@ -1864,9 +1819,10 @@ function summaryFrom(block, direction, at) {
       case 'strength': {
         // "<name> | <line>", or the v2.7 forms "<name>: <line>" and "<name> - <line>".
         let name = l.parts[0] || ''; let rest = l.parts.slice(1).join(' ');
-        if (!strengthCode(name) && l.parts.length === 1) {
+        if (l.parts.length === 1) {
+          // "Perspective (Wisdom): advised founders": the name ends at the first colon or spaced dash.
           const cut = name.match(/^(.+?)(?:\s+[-\u2013]\s+|:\s*)(.*)$/);
-          if (cut) [name, rest] = [cut[1], cut[2]];
+          if (cut && strengthCode(cut[1])) [name, rest] = [cut[1], cut[2]];
         }
         const code = nameCode(name);
         if (!code) { dropped += 1; break; }
@@ -2208,6 +2164,36 @@ export function strengthSummary(direction, config = CONFIG) {
     hard: arr(sum && sum.hard).filter((h) => h && h.skill && NAMES[h.code] && list.includes(h.code)).map((h) => ({ ...h, name: NAMES[h.code] })),
     paragraph: (sum && sum.paragraph) || '',
     personality: (sum && sum.personality) || '',
+  };
+}
+
+// "Where this comes from", for one strength of the summary: the questionnaire's level word (only for
+// its core list), the stories that show it (his tags, or a quote his Claude found that is still in the
+// story), the CV line, and his own reason. Never a score.
+export function summaryEvidence(direction, code) {
+  const d = direction || {};
+  const arr = (x) => (Array.isArray(x) ? x : []);
+  const r = strengthResult(d);
+  const top = d.doneAt ? r.top : [];
+  const sum = d.summary && typeof d.summary === 'object' ? d.summary : null;
+  const stories = [];
+  STRENGTH_STORY_KINDS.forEach((k) => {
+    const s = latestStory(d.stories, k);
+    if (!s || !s.text.trim()) return;
+    const found = arr(sum && sum.storyStrengths).find((x) => x && x.code === code && x.kind === k && verifyQuote(s.text, x.quote));
+    if (found) stories.push({ kind: k, quote: found.quote, tagged: arr(s.tags).includes(code) });
+    else if (arr(s.tags).includes(code)) stories.push({ kind: k, quote: '', tagged: true });
+  });
+  const cv = arr(d.cv && d.cv.items).find((i) => i && i.side === 'strength' && i.code === code);
+  const mine = arr(d.mine).filter((m) => m && !m.gone && m.side === 'strength').slice(0, MINE_MAX).find((m) => m.code === code);
+  return {
+    code,
+    name: NAMES[code] || '',
+    level: top.includes(code) && r.strengths[code] ? STRENGTH_LEVEL_WORDS[r.strengths[code].level] || '' : '',
+    stories,
+    cv: cv ? cv.why || '' : null,
+    mine: mine ? mine.why || '' : null,
+    mineId: mine ? mine.id : null,
   };
 }
 

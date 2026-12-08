@@ -98,21 +98,24 @@ with sync_playwright() as p:
         assert pg.input_value('#st-text') == 'Chess for hours', 'a draft survives a reload'
         pg.click('[data-action="story-next"]')  # skip the second
         pg.click('[data-action="story-next"]')  # skip the third: back to Direction
-        pg.wait_for_selector('.dir-list')
+        pg.wait_for_selector('.dir-sum')
+        pg.click('.dir-from > summary'); pg.wait_for_selector('.dir-list')
         v = pg.inner_text('#view')
-        assert 'STRENGTHS I SEE' in v.upper() and 'Curiosity' in v and 'climate fund model' in v, v[:600]
+        assert 'YOUR STRENGTHS' in v.upper() and 'Curiosity' in v and 'climate fund model' in v, v[:600]
         assert 'WEAKNESSES I SEE' not in v.upper(), 'only strengths: no weaknesses section'
         less = pg.inner_text('.dir-less')
         assert less.startswith('Less used for now:') and 'Spirituality' in less and 'Not weaknesses' in less, less
         assert '1 of 24' not in v and '#1' not in v, 'never a rank'
-        # the CV lines from his own Claude
-        pg.click('[data-action="copy-cv-prompt"]')
+        # v2.9: the CV lines come back inside "Make my summary"
+        pg.click('[data-action="copy-summary-prompt"] >> nth=0')
         prompt = pg.evaluate('navigator.clipboard.readText()')
         assert 'Strength: <name> |' in prompt and 'Curiosity' in prompt
-        pg.wait_for_selector('#cv-text'); pg.fill('#cv-text', '- Strength: Leadership | Led a team of 6 at the fund\nStrength: Wizardry | no')
-        pg.click('[data-action="cv-add"]'); pg.wait_for_selector('text=Led a team of 6')
+        pg.wait_for_selector('#sum-text')
+        pg.fill('#sum-text', '=== PERSONAL IO START: SUMMARY ===\nCV: read\n- Strength: Leadership | Led a team of 6 at the fund\nStrength: Wizardry | no\nParagraph: You keep asking why.\nAbout: Curiosity | what: Wanting to know | life: The model | good: New ideas | watch: Rabbit holes | from: quiz\n=== PERSONAL IO END ===')
+        pg.click('[data-action="sum-read"]'); pg.wait_for_selector('.dir-par')
         assert len(data(pg)['direction']['cv']['items']) == 1
         # his own: two at most, each with a why
+        if pg.locator('.dir-from[open]').count() == 0: pg.click('.dir-from > summary')
         for code in ['KIN', 'GRA']:
             pg.click('[data-action="mine-open"][data-side="strength"]'); pg.select_option('#mine-code', code)
             pg.click('[data-action="mine-save"]')
@@ -124,7 +127,7 @@ with sync_playwright() as p:
         no_sideways(pg, 'results')
         pg.screenshot(path=f'{OUT}/v27-results-{tag}.png', full_page=True)
         pg.goto(BASE + '#goals'); pg.wait_for_selector('.dir-card')
-        assert 'Strengths I see' in pg.inner_text('.dir-card')
+        assert 'Your strongest strengths' in pg.inner_text('.dir-card')
         # take it again: answers start fresh, stories stay
         pg.goto(BASE + '#direction'); pg.wait_for_selector('[data-action="sq-again"]')
         pg.click('[data-action="sq-again"]'); pg.click('[data-action="sq-again-yes"]'); pg.wait_for_selector('.sq-item')
