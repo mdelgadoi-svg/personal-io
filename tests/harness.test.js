@@ -63,7 +63,7 @@ test('broken answers are turned down with a kind message, and bring no data', ()
     assert.equal(r.ok, false, `${file} should be turned down`);
     assert.equal(r.data, undefined, `${file} must not bring data`);
     assert.ok(r.message.includes(says), `${file}: ${r.message}`);
-    assert.ok(/paste it here/.test(r.message), `${file}: the message says to paste again`);
+    assert.ok(/paste (it|its new answer) here/.test(r.message), `${file}: the message says what to paste`);
     assert.match(r.fix, /=== PERSONAL IO START/, `${file}: a note for his Claude, in case pasting again does not help`);
     assert.ok(!/[\u2014\u2015]/.test(r.message + r.fix));
   });
@@ -608,4 +608,124 @@ test('the prompts keep the keys in English, carry no private words, and the dire
   });
   assert.ok(PROMPT_INPUTS.direction.includes('cv'));
   assert.match(directionPrompt(filled('a')), /from: <now, cv, extra/);
+});
+
+// ---------- Fixes from the second review ----------
+
+test('"CV: read" in other words, also in Spanish, counts as read', () => {
+  const top = STRENGTH_NAMES[A_TOP()[0]];
+  const ans = (cv) => readReply(block('SUMMARY', [
+    `CV: ${cv}`, `Strength: ${top} | Led a project`, 'Paragraph: You learn fast.',
+    `About: ${top} | what: x | life: y | good: z | watch: w | from: quiz`,
+  ]), { direction: PEOPLE.a.direction, at: AT }).data;
+  ['read', 'Read.', 'I read it', 'CV read', 'Yes', 'leído', 'sí', 'recibido', 'Pasted below'].forEach((v) => {
+    assert.equal(ans(v).cvRead, true, v);
+    assert.equal(ans(v).cvItems.length, 1, v);
+  });
+  ['none', 'No', 'sin CV', 'no lo recibí', 'not read', 'I did not get it'].forEach((v) => assert.equal(ans(v).cvRead, false, v));
+});
+
+test('real sources are kept, empty ones are left out, a link in <...> is a link', () => {
+  const facts = (src) => readReply(block('WORLD', [
+    'Sector: Health data | place: Valencia',
+    `Now: A fact | source: ${src} | date: 2026-10`,
+    'Now: Another fact | source: Example report | date: 2026-10',
+  ]), { direction: PEOPLE.a.direction, at: AT }).data.facts;
+  ['Personal Consumption Expenditures (FRED)', 'Personal Income and Outlays, BEA', 'General Social Survey', 'Estimates of the BLS', 'National Accounts, INE'].forEach((s) => assert.equal(facts(s).length, 2, s));
+  ['N.A.', 'NA', 'TBD', 'unverified', 'no reliable source', 'None', 'my estimate', 'from my training data'].forEach((s) => assert.equal(facts(s).length, 1, s));
+  assert.equal(facts('<https://fred.stlouisfed.org/series/PCE>')[0].source, 'https://fred.stlouisfed.org/series/PCE');
+});
+
+test('a line still holding a "<...>" of the prompt is counted as left out', () => {
+  const r = readReply(block('WORLD', [
+    'Sector: Health data | place: Valencia',
+    'Now: A fact | source: Example report | date: 2026-10',
+    'Test: <one small step to test the sector>',
+  ]), { direction: PEOPLE.a.direction, at: AT });
+  assert.equal(r.ok, true, r.message);
+  assert.equal(r.dropped, 1);
+});
+
+test('story-style sources in the direction step point to the horizon', () => {
+  assert.deepEqual(parseFrom('y10 story, y3 (story)'), ['y10', 'y3']);
+  assert.deepEqual(parseFrom('my 5 to 10 years story; my answers in this chat'), ['y10', 'chat']);
+  assert.deepEqual(parseFrom('my 3 to 6 months story'), ['m6']);
+  const text = reply('a-direction-good').replace(/(Ultimate goal: [^|\n]+)\|[^\n]*/, '$1| from: my 5 to 10 years story, the chat');
+  const r = readReply(text, { direction: PEOPLE.a.direction, at: AT });
+  assert.equal(r.ok, true, r.message);
+  assert.deepEqual(r.data.ultimate.from, ['y10', 'chat']);
+});
+
+test('other ways of writing the end mark are read', () => {
+  const full = reply('a-direction-good');
+  ['=== END PERSONAL IO ===', '=== END ===', '**=== PERSONAL IO END ===**'].forEach((end) => {
+    const r = readReply(full.replace('=== PERSONAL IO END ===', end), { direction: PEOPLE.a.direction, at: AT });
+    assert.equal(r.ok, true, `${end}: ${r.message}`);
+  });
+});
+
+test('lists with "*", bold headings and "Step 1:" lines', () => {
+  const r = readReply(block('WORLD', [
+    'Sector: Health data | place: Valencia',
+    'Now: A fact | source: Example report | date: 2026-10',
+    '**This week**',
+    'Week: Test the dashboard | goal: Lead a team | steps:',
+    '* Write the questions (10 min)',
+    '- Step 2: Send the message (5 min)',
+    '**Open questions**',
+    'Test: Ask two people',
+  ]), { direction: PEOPLE.a.direction, at: AT });
+  assert.equal(r.ok, true, r.message);
+  assert.equal(r.data.week[0].text, 'Test the dashboard');
+  assert.deepEqual(r.data.week[0].steps.map((s) => [s.text, s.min]), [['Write the questions', 10], ['Send the message', 5]]);
+  assert.deepEqual(r.data.test, ['Ask two people']);
+});
+
+test('steps: ranges take the longer end, Spanish units, commas between steps', () => {
+  const r = readReply(block('WORLD', [
+    'Sector: Health data | place: Valencia',
+    'Now: A fact | source: Example report | date: 2026-10',
+    'Week: Prepare | goal: Lead a team | steps: Write the questions (10-15 min), Send it (5 minutos); Read (10 to 20 min)',
+  ]), { direction: PEOPLE.a.direction, at: AT });
+  assert.deepEqual(r.data.week[0].steps.map((s) => [s.text, s.min]), [['Write the questions', 15], ['Send it', 5]]);
+  assert.equal(r.data.stepsOut, 1);
+});
+
+test('"Resolved: none" is no item', () => {
+  const text = reply('a-direction-good').replace('=== PERSONAL IO END ===', 'Resolved: none | from: chat\nOpen: n/a | from: chat\n=== PERSONAL IO END ===');
+  const r = readReply(text, { direction: PEOPLE.a.direction, at: AT });
+  assert.equal(r.ok, true, r.message);
+  assert.ok(!r.data.resolved.some((x) => /none/i.test(x.text)));
+  assert.ok(!r.data.open.some((x) => /n\/a/i.test(x.text)));
+});
+
+test('his own pick stays in the summary even when 7 others have more sources', () => {
+  const d = filled('a');
+  const { top, bottom } = strengthResult(d);
+  const mid = Object.keys(STRENGTH_NAMES).filter((c) => !top.includes(c) && !bottom.includes(c));
+  const pick = mid[0];
+  // Eight strengths with two sources each (CV and his stories), and his pick with one.
+  const others = [...top, ...mid.slice(1)].slice(0, 8);
+  const many = {
+    ...d,
+    cv: { at: AT, items: others.map((c) => ({ code: c, side: 'strength', why: 'x' })) },
+    stories: d.stories.map((s) => (s.kind === 'best' ? { ...s, tags: others } : s)),
+    mine: [{ id: 'm1', code: pick, side: 'strength', why: 'I keep going', at: AT, upd: AT }],
+  };
+  const list = strengthSummary(many).list.map((x) => x.code);
+  assert.equal(list.length, SUMMARY_MAX);
+  assert.ok(list.includes(pick));
+});
+
+test('a new summary keeps the old CV weakness lines in his data', () => {
+  const d = { ...PEOPLE.c.direction, cv: { at: '2026-12-01T00:00:00.000Z', items: [{ code: 'PRU', side: 'weakness', why: 'old line' }] } };
+  const next = withSummary(d, ask('c', 'summary-good').data);
+  assert.ok(next.cv.items.some((i) => i.side === 'weakness' && i.why === 'old line'));
+  assert.ok(next.cv.items.some((i) => i.side === 'strength'));
+});
+
+test('mergeDirection with no copy in common keeps a field filled on one device only', () => {
+  const m = mergeDirection(null, { round: 1, now: { live: 'Arequipa', upd: '2026-12-03T00:00:00.000Z' } }, { round: 1, now: { doing: 'Shop', upd: '2026-12-02T00:00:00.000Z' } }, true);
+  assert.equal(m.now.live, 'Arequipa');
+  assert.equal(m.now.doing, 'Shop');
 });
