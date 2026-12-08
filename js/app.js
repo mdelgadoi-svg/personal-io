@@ -2265,7 +2265,7 @@ function dirEdit() {
   return d;
 }
 const sqPages = () => R.strengthPages();
-const storyOf = (kind) => (Array.isArray(dirNow().stories) ? dirNow().stories : []).find((s) => s && s.kind === kind && typeof s.text === 'string') || null;
+const storyOf = (kind) => R.latestStory(dirNow().stories, kind);
 const storiesTold = () => R.STORY_KINDS.filter((k) => (storyOf(k.kind)?.text || '').trim()).length;
 const answeredCount = () => Object.keys(R.cleanStrengthAnswers(dirNow().answers)).length;
 
@@ -2582,7 +2582,7 @@ const DIRECTION_ACTIONS = {
     const text = box.value.trim();
     const kind = box.dataset.kind;
     const d = dirEdit();
-    let st = d.stories.find((s) => s.kind === kind);
+    let st = R.latestStory(d.stories, kind);
     if (!text && !st) { toast('Say or type a few words first.'); return; }
     const now = new Date().toISOString();
     if (!st) { st = { id: newId(), kind, text: '', tags: [], at: now }; d.stories.push(st); }
@@ -2592,7 +2592,7 @@ const DIRECTION_ACTIONS = {
     persist([text ? 'Saved.' : 'Cleared.']);
   },
   'story-tag': (el) => {
-    const st = (dirEdit().stories || []).find((s) => s.kind === R.STORY_KINDS[ui.storyIdx || 0].kind);
+    const st = R.latestStory(dirEdit().stories, R.STORY_KINDS[ui.storyIdx || 0].kind);
     if (!st) return;
     const code = el.dataset.code;
     st.tags = st.tags.includes(code) ? st.tags.filter((c) => c !== code) : [...st.tags, code];

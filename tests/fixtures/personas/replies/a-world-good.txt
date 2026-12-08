@@ -1,0 +1,21 @@
+I searched FRED, the Federal Reserve and public health sources. Here is the block.
+
+=== PERSONAL IO START: WORLD ===
+Sector: Public health data and analytics | place: Valencia, Spain
+Now: Example fact for a test: hospitals in the region are hiring data roles | source: https://fred.stlouisfed.org/ (test fixture) | date: 2026-10
+Now: Example fact for a test: health spending keeps rising in Spain | source: Example public report (test fixture) | date: 2026-09
+Easy: Example reason: hospitals need people who know both the ward and the data | source: Example report (test fixture) | date: 2026-08
+Hard: Example reason: public hiring is slow | source: Example report (test fixture) | date: 2026-07
+Recommendation: niche | Waiting time and patient flow analytics
+Recommendation: place | A regional health service with a central data team
+Recommendation: sector | Health insurers, who need the same patient flow skills
+Test: Ask two people in the regional data team what a normal week looks like
+Test: Rebuild one public waiting time chart from open data
+Library search: patient flow analytics AND nurse-led
+Library search: hospital waiting times dashboard evaluation
+Goal: Finish a certificate in health data science | why: It opens the senior roles | need: High, the regional team asks for it | from: y3, ultimate, web
+Need: Lead a health data team | It is the ultimate goal itself
+Quarter: Ship the waiting time dashboard and present it to management | goal: Lead a health data team
+Week: Test the dashboard with the night nurses | goal: Lead a health data team | steps: Write the 3 questions to ask (10 min); Send the message to the night head nurse (5 min); Book the room for the test (45 min)
+Week: Practise the March presentation | goal: Lead a health data team | steps: Write the 3 numbers on one card (15 min)
+=== PERSONAL IO END ===

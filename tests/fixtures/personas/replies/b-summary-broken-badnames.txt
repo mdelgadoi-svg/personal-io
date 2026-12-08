@@ -1,0 +1,7 @@
+=== PERSONAL IO START: SUMMARY ===
+CV: read
+Strength: Grit | Leads a team of 4 sellers
+Strength: Resilience | Runs the stand at fairs
+About: Charisma | what: People like you | life: The fair | good: Sales | watch: Too much | from: quiz
+About: Grit | what: Not giving up | life: The shop | good: Work | watch: Rest | from: cv
+=== PERSONAL IO END ===

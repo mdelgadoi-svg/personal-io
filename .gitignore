@@ -2,3 +2,4 @@ node_modules/
 .DS_Store
 tests/e2e/out/
 __pycache__/
+tests/fixtures/.private-words

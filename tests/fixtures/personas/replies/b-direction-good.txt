@@ -1,0 +1,13 @@
+Thanks for answering all five rounds. Here is the block.
+
+=== PERSONAL IO START: DIRECTION ===
+Connection: Your energy with people and your sales team connect the shop today with the team you want to lead | from: now, y3
+Connection: You want to help small businesses with AI, and you know a small business from the inside | from: now, y10
+Open: You want to work at Anthropic in 5 to 10 years, but your next 3 to 6 months and your next 2 to 3 years are about the shop, with no technology, no study and no applications. These are the points where what you say doesn't match what you want. Is there something you are not saying? | from: y10, y3, m6
+Open: You want to speak English every day, but nothing in the next months practises it. When could you start? | from: y10, m6
+Resolved: You worried that leaving the shop would hurt your parents; you said your cousins could run it with a clear plan | from: y10, chat
+In 5 to 10 years: I help small businesses use AI, working at Anthropic, and the family shop runs well with my cousins.
+In 2 to 3 years: We open a second shop in Cusco and I manage six people.
+In 3 to 6 months: I sell more at the local fairs, hire one more seller and organize the stock.
+Ultimate goal: Help small businesses like my family's use AI | from: y10, chat
+=== PERSONAL IO END ===
