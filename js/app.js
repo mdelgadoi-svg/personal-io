@@ -2378,6 +2378,8 @@ function renderDirection() {
       <div class="dir-step-act">${action}</div>
     </li>`;
   const s = R.strengthSummary(d);
+  const res = R.strengthResults(d);
+  const cvDone = s.made && res.cv.read && !res.cv.old;
   const tooFew = !!d.doneAt && !s.ready;
   const quizText = tooFew ? 'A few more answers are needed. Skipped statements are fine, just not most of them.'
     : d.doneAt ? 'Done. You can change any answer.'
@@ -2388,8 +2390,9 @@ function renderDirection() {
     : `<button type="button" class="btn btn-small btn-dark" data-action="sq-start">${d.startedAt || answeredCount() ? 'Continue' : 'Start'}</button>`;
   const storyText = told === 3 ? 'All three told.' : told ? `${told} of 3 told. Say them out loud, the app writes them down.` : 'Three short moments from your life, said out loud. The app writes them down.';
   const cvText = !s.ready ? 'After the questionnaire. Your own Claude reads your CV, and only short lines come back.'
-    : s.made ? 'Done. You can do it again any time.'
     : s.stale ? 'You took the questionnaire again. Do it again so your results match.'
+    : cvDone ? 'Done. You can do it again any time.'
+    : s.made ? 'No CV came through. Copy the prompt again and paste your CV under it in your Claude.'
     : 'Through your own Claude: copy the prompt, paste it there with your CV under it, then paste its answer here. Your CV is never saved.';
   const cvBtn = s.ready ? '<button type="button" class="btn btn-small" data-action="copy-summary-prompt">Copy the prompt</button>' : '';
   return `<div class="plan life dir">
@@ -2400,11 +2403,11 @@ function renderDirection() {
     <ol class="dir-steps">
       ${step(1, !!d.doneAt && !tooFew, 'Questionnaire', quizText, quizBtn)}
       ${step(2, told === 3, 'Three stories', storyText, `<a class="btn btn-small" href="#stories">${told === 3 ? 'Edit' : told ? 'Continue' : 'Tell them'}</a>`)}
-      ${step(3, s.made, 'Your CV', cvText, cvBtn)}
+      ${step(3, cvDone, 'Your CV', cvText, cvBtn)}
     </ol>
     ${s.ready ? summaryBoxHTML() : ''}
     ${s.ready ? '<div class="dir-go"><a class="btn btn-dark" href="#results">See my results</a></div>'
-      : `<p class="dir-note dir-go">${tooFew ? 'A few more answers are needed to see your results.' : 'Your results show here after the questionnaire.'}</p>`}
+      : `<p class="dir-note dir-go">${tooFew ? 'A few more answers are needed to see your results.' : 'Your results come after the questionnaire.'}</p>`}
   </div>`;
 }
 
@@ -2435,6 +2438,7 @@ function renderCircleLater(hash) {
     <p class="circ-soon">${c.soon}</p>
     <h2 class="pl-head">What you will do here</h2>
     <ol class="dir-steps">${c.steps.map(([t, p], i) => `<li class="dir-step"><span class="dir-step-n" aria-hidden="true">${i + 1}</span><div class="dir-step-text"><h3>${t}</h3><p>${p}</p></div></li>`).join('')}</ol>
+    <div class="dir-go"><a class="btn btn-small" href="#direction">${dirNow().doneAt ? 'Back to My strengths' : 'Start with My strengths'}</a></div>
   </div>`;
 }
 
@@ -2483,7 +2487,8 @@ function renderResults() {
   const back = `<a class="dir-back btn-link" href="#direction">${BACK_ICON}<span>My strengths</span></a>`;
   if (!r.ready) {
     return `<div class="plan life dir">${back}<h1 class="plan-title">Your results</h1>
-      <p class="dir-note">${d.doneAt ? 'A few more answers are needed to see them.' : 'Finish the questionnaire to see them.'}</p></div>`;
+      <p class="dir-note">${d.doneAt ? 'A few more answers are needed to see them.' : 'Finish the questionnaire to see them.'}</p>
+      <div class="dir-go"><button type="button" class="btn btn-dark" data-action="${d.doneAt ? 'sq-change' : 'sq-start'}">${d.doneAt ? 'Answer more' : 'Continue the questionnaire'}</button></div></div>`;
   }
   const res = see.result;
   const flagged = res.flags.some((f) => ['incomplete', 'low_effort', 'yes_saying', 'no_saying', 'too_fast'].includes(f));
@@ -2512,10 +2517,12 @@ function renderResults() {
       <ul class="res-list">${cv.shows.map((x) => row(x.name, x.line)).join('')}</ul>
       ${cv.missing.length ? `<h3 class="res-sub">What your CV does not show</h3>
         <p class="res-alert">Your CV does not show ${esc(andList(cv.missing.map((x) => x.name)))}. You may not be selling yourself well here.</p>
-        <ul class="res-list">${cv.missing.map((x) => row(x.name, x.why || 'The questionnaire shows it. Your CV does not say it yet.')).join('')}</ul>` : ''}
+        ${cv.missing.some((x) => x.why) ? `<ul class="res-list">${cv.missing.filter((x) => x.why).map((x) => (cv.missing.length === 1 ? `<li><span class="res-line">${esc(x.why)}</span></li>` : row(x.name, x.why))).join('')}</ul>` : ''}` : ''}
+      ${cv.old ? `<p class="dir-note">These lines are from an earlier step. To see what your CV does not show, and your hard and soft skills, do step 3 again.</p>
+        <div><button type="button" class="btn btn-small" data-action="cv-go">Copy the prompt for my CV</button></div>` : ''}
       ${cv.hard.length ? `<h3 class="res-sub">Hard skills</h3><ul class="res-list">${cv.hard.map(skill).join('')}</ul>` : ''}
       ${cv.soft.length ? `<h3 class="res-sub">Soft skills</h3><ul class="res-list">${cv.soft.map(skill).join('')}</ul>` : ''}`
-    : `<p class="dir-note">Your CV has not been read yet. Your own Claude reads it, and only short lines come back. Your CV is never saved.</p>
+    : `<p class="dir-note">No CV here yet. Your own Claude reads it, and only short lines come back. Your CV is never saved.</p>
       <div><button type="button" class="btn btn-small" data-action="cv-go">Add my CV</button></div>`;
 
   // 3. More, folded.
@@ -2696,7 +2703,7 @@ const DIRECTION_ACTIONS = {
     d.page = 0;
     ui.storyIdx = null;
     save(state);
-    location.hash = first && storiesTold() < R.STORY_KINDS.length ? 'stories' : 'direction';
+    location.hash = first && storiesTold() < R.STORY_KINDS.length ? 'stories' : R.strengthResults(dirNow()).ready ? 'results' : 'direction';
   },
   'sq-back': () => { if (!sqTooSoon()) goSq((dirNow().page || 0) - 1); },
   'sq-again': () => { ui.dirAgain = true; render(); },
@@ -2737,7 +2744,7 @@ const DIRECTION_ACTIONS = {
   'story-next': () => {
     stopMic();
     keepStoryDraft();
-    if ((ui.storyIdx || 0) >= R.STORY_KINDS.length - 1) { ui.storyIdx = null; location.hash = 'direction'; return; }
+    if ((ui.storyIdx || 0) >= R.STORY_KINDS.length - 1) { ui.storyIdx = null; location.hash = R.strengthResults(dirNow()).ready ? 'results' : 'direction'; return; }
     ui.storyIdx = (ui.storyIdx || 0) + 1;
     render();
     window.scrollTo(0, 0);
@@ -2757,7 +2764,13 @@ const DIRECTION_ACTIONS = {
     document.getElementById('sum-box')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   },
   'sum-open': () => { ui.sumOpen = true; render(); document.getElementById('sum-text')?.focus(); },
-  'cv-go': () => { ui.sumOpen = true; ui.scrollTo = 'sum-box'; location.hash = 'direction'; },
+  'cv-go': async () => {
+    try { await navigator.clipboard.writeText(R.summaryPrompt(dirNow())); toast('Copied. Paste it into your Claude with your CV under it, then paste its answer here.'); }
+    catch { toast('Could not copy here. Try on the computer.'); }
+    ui.sumOpen = true;
+    ui.scrollTo = 'sum-box';
+    location.hash = 'direction';
+  },
   'sum-close': () => { ui.sumOpen = false; ui.sumMsg = ''; ui.sumFix = ''; render(); },
   // Reads what his Claude answered. A broken answer saves nothing: the text stays and a message says why.
   'sum-read': () => {
@@ -2783,8 +2796,10 @@ const DIRECTION_ACTIONS = {
     ui.sumFix = '';
     // An answer for a later step is kept for then; the box stays open for the summary answer.
     ui.sumOpen = r.kind !== 'summary';
-    const said = r.kind === 'summary' ? 'Your results are ready.' : `This answer is for a later step, "${R.REPLY_KINDS[r.kind].title}", so it is kept for then. Paste the answer for your CV here.`;
-    const left = r.kind === 'summary' && r.note ? ` ${r.note}` : '';
+    const noCv = r.kind === 'summary' && r.data.cvRead === false;
+    const said = r.kind !== 'summary' ? `This answer is for a later step, "${R.REPLY_KINDS[r.kind].title}", so it is kept for then. Paste the answer for your CV here.`
+      : noCv ? 'Your results are ready. No CV came through: to add it, copy the prompt again and paste your CV under it.' : 'Your results are ready.';
+    const left = r.kind === 'summary' && r.note && !noCv ? ` ${r.note}` : '';
     persist([`${said}${left}`]);
     if (r.kind === 'summary') location.hash = 'results';
   },

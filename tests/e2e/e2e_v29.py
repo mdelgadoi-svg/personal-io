@@ -24,6 +24,14 @@ data = lambda pg: json.loads(pg.evaluate("localStorage.getItem('personal-io:v1')
 # A redraw, like the minute clock or a sync does.
 redraw = lambda pg: pg.evaluate("window.dispatchEvent(new HashChangeEvent('hashchange'))")
 
+NO_CV = '''=== PERSONAL IO START: SUMMARY ===
+CV: none
+Paragraph: You keep asking why, and people come to you when things get hard. | from: quiz, best story
+Personality: Curious and steady. | from: quiz
+About: Curiosity | what: Wanting to know more | life: Asks why at work | good: Finds new ideas | watch: Rabbit holes | from: quiz
+=== PERSONAL IO END ==='''
+
+
 def no_sideways(pg, where):
     sw = pg.evaluate('document.documentElement.scrollWidth'); cw = pg.evaluate('document.documentElement.clientWidth')
     assert sw <= cw, f'{where}: scrolls sideways ({sw} > {cw})'
@@ -70,6 +78,7 @@ with sync_playwright() as p:
         assert pg.inner_text('.plan-title') == "Where I'm going"
         assert pg.inner_text('.circ-soon').upper() == 'COMING NEXT'
         assert pg.locator('.dir-step').count() == 3 and pg.locator('.dir-step button, .dir-step a').count() == 0, 'nothing to press yet'
+        assert pg.inner_text('.dir-go a[href="#direction"]') == 'Back to My strengths', 'one way on, no dead end'
         nav = '.tabs a' if w > 800 else '.bottom-nav a'
         assert 'LIFE' in pg.locator(f'{nav}[aria-current="page"]').inner_text().upper(), 'a circle lights up Life Planning'
         no_sideways(pg, 'circle 2')
@@ -96,8 +105,11 @@ with sync_playwright() as p:
         assert all(t.strip() for t in pg.locator('.res-mean').all_inner_texts()), 'what each one means'
         assert pg.locator('.res-life').count() == 0
         assert pg.locator('.dir-notice').count() == 0, 'no AI notice before anything came from his Claude'
+        pg.evaluate("navigator.clipboard.writeText('')")
         pg.click('[data-action="cv-go"]'); pg.wait_for_selector('#sum-text')
         assert pg.evaluate('location.hash') == '#direction'
+        assert 'PERSONAL IO START: SUMMARY' in pg.evaluate('navigator.clipboard.readText()'), 'Add my CV copies the prompt too'
+        assert pg.locator('.dir-step.is-done').count() == 2, 'step 3 waits for an answer'
 
         # Copy the prompt (step 3): it asks for hard and soft skills.
         pg.click('[data-action="copy-summary-prompt"]')
@@ -172,6 +184,9 @@ with sync_playwright() as p:
         # A reload keeps it all.
         pg.reload(); pg.wait_for_selector('.res-life')
         assert pg.locator('.res-item h3').all_inner_texts() == TOP
+        pg.goto(BASE + '#direction'); pg.wait_for_selector('.dir-steps')
+        assert pg.locator('.dir-step.is-done').count() == 3, 'his Claude read the CV: step 3 is done'
+        pg.goto(BASE + '#results'); pg.wait_for_selector('.res-life')
 
         # Taken again after the answer: what came from the questionnaire's side waits; the CV part stays.
         pg.evaluate('''() => { const s = JSON.parse(localStorage.getItem('personal-io:v1'));
@@ -184,6 +199,19 @@ with sync_playwright() as p:
         pg.goto(BASE + '#direction'); pg.wait_for_selector('.dir-steps')
         assert 'took the questionnaire again' in pg.inner_text('.dir-steps')
         assert pg.locator('.dir-step.is-done').count() == 2
+
+        # An answer made without a CV: the results come, and step 3 says no CV came through.
+        pg.evaluate('''() => { const s = JSON.parse(localStorage.getItem('personal-io:v1'));
+          delete s.direction.summary; s.direction.doneAt = new Date(Date.now() - 3600000).toISOString(); s.direction.cv = { at: s.direction.doneAt, items: [] };
+          localStorage.setItem('personal-io:v1', JSON.stringify(s)); }''')
+        pg.reload(); pg.wait_for_selector('.dir-steps')
+        pg.click('[data-action="copy-summary-prompt"]'); pg.wait_for_selector('#sum-text')
+        paste(pg, NO_CV)
+        pg.wait_for_selector('.toast:has-text("No CV came through")')
+        assert pg.evaluate('location.hash') == '#results'
+        assert 'No CV here yet' in pg.inner_text('#view') and pg.locator('.res-alert').count() == 0
+        pg.goto(BASE + '#direction'); pg.wait_for_selector('.dir-steps')
+        assert pg.locator('.dir-step.is-done').count() == 2 and 'No CV came through' in pg.inner_text('.dir-steps'), pg.inner_text('.dir-steps')
         c.close()
     b.close()
 print('errors', errors)

@@ -97,9 +97,9 @@ with sync_playwright() as p:
         pg.reload(); pg.wait_for_selector('#st-text')
         assert pg.input_value('#st-text') == 'Chess for hours', 'a draft survives a reload'
         pg.click('[data-action="story-next"]')  # skip the second
-        pg.click('[data-action="story-next"]')  # skip the third: back to My strengths
-        pg.wait_for_selector('.dir-steps')
-        pg.click('a[href="#results"]'); pg.wait_for_selector('.res-top')
+        pg.click('[data-action="story-next"]')  # skip the third: the results
+        pg.wait_for_selector('.res-top')
+        assert pg.evaluate('location.hash') == '#results', 'the last story opens the results'
         pg.click('[data-fold="from"] > summary'); pg.wait_for_selector('.dir-list')
         v = pg.inner_text('#view')
         assert 'YOUR TOP STRENGTHS' in v.upper() and 'Curiosity' in v and 'climate fund model' in v, v[:600]

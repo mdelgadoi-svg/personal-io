@@ -1316,7 +1316,7 @@ export function strengthsISee(direction, config = CONFIG) {
     // Done, but too few answers to say anything yet (fewer than 3 for every strength).
     tooFew: done && !result.top.length,
     // The lower scores, named once and quietly: not weaknesses, something to keep in mind (his words, Dec 5).
-    lessUsed: done && result.top.length ? [...bottom].map((c) => NAMES[c]).sort((a, b) => a.localeCompare(b)) : [],
+    lessUsed: done && result.top.length ? [...bottom].filter((c) => !mine.some((m) => m.side === 'strength' && m.code === c)).map((c) => NAMES[c]).sort((a, b) => a.localeCompare(b)) : [],
     mineLeft: {
       strength: Math.max(0, MINE_MAX - mine.filter((m) => m.side === 'strength').length),
       weakness: Math.max(0, MINE_MAX - mine.filter((m) => m.side === 'weakness').length),
@@ -2122,7 +2122,7 @@ export function strengthSummary(direction, config = CONFIG) {
   const d = direction || {};
   const see = strengthsISee(d, config);
   const sum = d.summary && typeof d.summary === 'object' ? d.summary : null;
-  const out = { ready: false, made: false, stale: false, list: [], cvGaps: [], hard: [], addable: [], paragraph: '', personality: '', at: sum ? sum.at || null : null, notice: ESTIMATE_NOTICE };
+  const out = { ready: false, made: false, stale: false, list: [], cvGaps: [], hard: [], paragraph: '', personality: '', at: sum ? sum.at || null : null, notice: ESTIMATE_NOTICE };
   if (!see.done || see.tooFew) return out;
   const { top, bottom } = see.result;
   const stories = storyTexts(d);
@@ -2173,9 +2173,6 @@ export function strengthSummary(direction, config = CONFIG) {
     hard: made ? arr(sum.hard).filter((h) => h && h.skill && NAMES[h.code] && list.includes(h.code)).map((h) => ({ ...h, name: NAMES[h.code] })) : [],
     paragraph: (made && sum.paragraph) || '',
     personality: (made && sum.personality) || '',
-    // What he can still add as his own: any strength not in the summary (a core one it left out,
-    // or a less used one he sees in himself).
-    addable: Object.keys(NAMES).filter((c) => !list.includes(c) && !mine.has(c)).sort(byName),
   };
 }
 
@@ -2194,7 +2191,7 @@ export function strengthResults(direction, config = CONFIG) {
   const byName = (a, b) => NAMES[a].localeCompare(NAMES[b]);
   const out = {
     ready: s.ready, made: s.made, stale: s.stale, at: s.at, notice: s.notice, paragraph: s.paragraph, personality: s.personality,
-    top: [], cv: { read: false, shows: [], missing: [], hard: [], soft: [] }, evidence: [], addable: [], lessUsed: see.lessUsed,
+    top: [], cv: { read: false, old: false, shows: [], missing: [], hard: [], soft: [] }, evidence: [], addable: [], lessUsed: see.lessUsed,
   };
   if (!s.ready) return out;
   const { top } = see.result;
@@ -2209,9 +2206,12 @@ export function strengthResults(direction, config = CONFIG) {
     const skills = (list) => arr(list).filter((h) => h && h.skill && NAMES[h.code]).map((h) => ({ skill: h.skill, code: h.code, name: NAMES[h.code], line: h.line || '' }));
     out.cv = {
       read: true,
+      // Lines from the v2.7 CV step only: his Claude never checked the CV against his strengths.
+      old: !facts,
       shows: cvItems.map((i) => ({ code: i.code, name: NAMES[i.code], line: i.why || '', core: top.includes(i.code) }))
         .sort((a, b) => (b.core ? 1 : 0) - (a.core ? 1 : 0) || a.name.localeCompare(b.name)),
-      missing: [...top].filter((c) => !cvCodes.has(c)).sort(byName).map((c) => ({ code: c, name: NAMES[c], why: misses[c] || '' })),
+      // Only the strengths his Claude named after reading the CV, never a guess from a missing line.
+      missing: Object.keys(misses).filter((c) => NAMES[c] && !cvCodes.has(c)).sort(byName).map((c) => ({ code: c, name: NAMES[c], why: misses[c] || '' })),
       hard: skills(facts && facts.hard),
       soft: skills(facts && facts.soft),
     };
@@ -2320,8 +2320,8 @@ Personality: <one line, like "You have these characteristics, and you work very 
 === PERSONAL IO END ===
 
 How many lines:
-- Strength: 3 to 6. Story strength: 1 or 2 per story. Hard skill: 2 to 5. Soft skill: 2 to 5. CV misses: one for each core strength my CV does not show.
-- About: one for each of my core strengths, and one for each strength I added myself. At most 9.
+- Strength: one for each core strength my CV shows, plus up to 3 more. Story strength: 1 or 2 per story. Hard skill: 2 to 5. Soft skill: 2 to 5. CV misses: one for each core strength my CV does not show.
+- About: one for each of my core strengths.
 - If there is no CV below, write "CV: none" and leave out the Strength, Hard skill, Soft skill, CV misses, Lives in, Does now and Did before lines.
 - Keep each line under 40 words.
 

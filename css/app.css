@@ -991,7 +991,7 @@ select.pl-pill { appearance: none; -webkit-appearance: none; padding-right: 12px
 .res-item h3 { margin: 0; font-size: 19px; font-weight: 400; overflow-wrap: anywhere; }
 .res-mean { margin: 4px 0 0; font-size: 16px; line-height: 1.5; text-wrap: pretty; overflow-wrap: anywhere; }
 .res-life { margin-top: 2px; }
-.res-life > summary { font-size: 15px; color: var(--primary); min-height: 40px; }
+.res-life > summary { font-size: 15px; color: var(--primary); min-height: 44px; }
 .res-life dl { margin: 0 0 6px; display: grid; gap: 4px; }
 .res-life dt { font-size: 12px; letter-spacing: var(--track); text-transform: uppercase; color: var(--ink-2); margin-top: 8px; }
 .res-life dd { margin: 0; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }

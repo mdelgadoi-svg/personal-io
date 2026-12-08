@@ -766,18 +766,19 @@ test('what he adds never pushes another strength out; equal ones stay A to Z', (
   assert.deepEqual(after, [...after].sort((a, b) => a.localeCompare(b)), 'one source each: A to Z');
 });
 
-test('he can add any strength the summary left out, a core one or a less used one', () => {
+test('he can add any strength the results do not list yet, a less used one too, and only once', () => {
   const base = { ...PEOPLE.a.direction, cv: { at: AT, items: [] }, summary: undefined, mine: [], stories: PEOPLE.a.direction.stories.map((s) => ({ ...s, tags: [] })) };
   const { top, bottom } = strengthResult(base);
-  const s = strengthSummary(base);
-  const shown = s.list.map((x) => x.code);
-  const leftOut = top.filter((c) => !shown.includes(c));
-  assert.ok(leftOut.length, 'her core list is longer than the summary');
-  leftOut.forEach((c) => assert.ok(s.addable.includes(c), `${c} can be added`));
-  assert.ok(s.addable.includes(bottom[0]), 'a less used one can be added');
-  shown.forEach((c) => assert.ok(!s.addable.includes(c)));
-  const own = { ...base, mine: [{ id: 'm1', code: leftOut[0], side: 'strength', why: 'I see it', at: AT, upd: AT }] };
-  assert.ok(!strengthSummary(own).addable.includes(leftOut[0]), 'not twice');
+  const r = strengthResults(base);
+  top.forEach((c) => assert.ok(r.evidence.includes(c) && !r.addable.includes(c), `${c} is already listed`));
+  assert.ok(r.addable.includes(bottom[0]), 'a less used one can be added');
+  assert.equal(r.addable.length + r.evidence.length, 24);
+  const own = { ...base, mine: [{ id: 'm1', code: bottom[0], side: 'strength', why: 'I see it', at: AT, upd: AT }] };
+  const after = strengthResults(own);
+  assert.ok(!after.addable.includes(bottom[0]), 'not twice');
+  assert.ok(after.evidence.includes(bottom[0]));
+  assert.ok(r.lessUsed.includes(STRENGTH_NAMES[bottom[0]]));
+  assert.ok(!after.lessUsed.includes(STRENGTH_NAMES[bottom[0]]), 'what he added is not called less used');
 });
 
 test('a summary made before the questionnaire was taken again is stale: names stay, its words go', () => {
