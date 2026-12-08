@@ -2,7 +2,7 @@
 // Everything here is plain logic with no screens and no storage,
 // so it can be tested on its own (see tests/rules.test.js).
 
-import { ITEMS, NAMES, CONFIG } from './strengths-data.js';
+import { ITEMS, NAMES, CONFIG, MEANINGS } from './strengths-data.js';
 
 export const PRIORITIES = {
   both:      { label: 'Important + urgent', mark: '★!', cap: 2 },
@@ -1098,7 +1098,7 @@ Keep it short, warm and plain. No guilt, no lists of what I did not do.`;
 // data/strengths/fit-strengths-scoring-and-analysis.md. Results are tiers, never ranks:
 // the authors say the scale is not reliable enough to diagnose one person.
 
-export { ITEMS as STRENGTH_ITEMS, NAMES as STRENGTH_NAMES, CONFIG as STRENGTH_CONFIG };
+export { ITEMS as STRENGTH_ITEMS, NAMES as STRENGTH_NAMES, CONFIG as STRENGTH_CONFIG, MEANINGS as STRENGTH_MEANINGS };
 
 const hundredths = (x) => Math.round(x * 100);
 
@@ -1597,6 +1597,7 @@ const BLOCK_KEYS = {
   strength: ['strength', 'strengths', 'cvstrength', 'fortaleza'],
   storystrength: ['storystrength', 'storystrengths'],
   hardskill: ['hardskill', 'hardskills'],
+  softskill: ['softskill', 'softskills'],
   cvmisses: ['cvmisses', 'cvmiss', 'cvmissing', 'cvdoesnotshow', 'missingfromcv'],
   cvread: ['cv', 'cvread'],
   live: ['livesin', 'whereilive', 'live'],
@@ -1628,7 +1629,7 @@ const KEY_OF = {};
 Object.entries(BLOCK_KEYS).forEach(([id, names]) => names.forEach((n) => { KEY_OF[n] = id; }));
 const FIELD_LABELS = ['from', 'source', 'date', 'why', 'need', 'goal', 'steps', 'place', 'what', 'life', 'good', 'watch', 'quote', 'strength', 'link'];
 const KIND_KEYS = {
-  summary: ['paragraph', 'about', 'storystrength', 'hardskill', 'personality', 'strength', 'cvmisses', 'live', 'doing', 'before'],
+  summary: ['paragraph', 'about', 'storystrength', 'hardskill', 'softskill', 'personality', 'strength', 'cvmisses', 'live', 'doing', 'before'],
   direction: ['ultimate', 'y10', 'y3', 'm6', 'connection', 'open', 'resolved'],
   world: ['sector', 'fact', 'easy', 'hard', 'rec', 'test', 'library', 'goal', 'need', 'quarter', 'week'],
 };
@@ -1805,7 +1806,7 @@ function summaryFrom(block, direction, at) {
   const stories = storyTexts(d);
   const data = {
     at, v: PROMPT_V, estimate: true, inputs: PROMPT_INPUTS.summary,
-    paragraph: '', personality: '', cvRead: null, cvItems: [], storyStrengths: [], about: {}, hard: [], misses: {}, now: {},
+    paragraph: '', personality: '', cvRead: null, cvItems: [], storyStrengths: [], about: {}, hard: [], soft: [], misses: {}, now: {},
   };
   let dropped = 0;
   const abouts = [];
@@ -1843,13 +1844,14 @@ function summaryFrom(block, direction, at) {
         if (!data.storyStrengths.some((x) => x.code === code && x.kind === kind)) data.storyStrengths.push({ code, kind, quote: cleanText(quote, 240) });
         break;
       }
-      case 'hardskill': {
+      case 'hardskill': case 'softskill': {
         const skill = cleanText(l.parts[0], 80);
         const labeled = l.fields.strength !== undefined;
         const code = nameCode(labeled ? l.fields.strength : l.parts[1]);
         const line = cleanText((labeled ? l.parts[1] : l.parts[2]) || l.fields.link || '', 240);
         if (!skill || !code) { dropped += 1; break; }
-        if (data.hard.length < 6) data.hard.push({ skill, code, line });
+        const list = l.key === 'hardskill' ? data.hard : data.soft;
+        if (list.length < 6) list.push({ skill, code, line });
         break;
       }
       case 'cvmisses': {
@@ -1862,11 +1864,11 @@ function summaryFrom(block, direction, at) {
       default: break;
     }
   });
-  if (data.cvRead === null && (data.cvItems.length || data.hard.length || Object.keys(data.now).length)) data.cvRead = true;
+  if (data.cvRead === null && (data.cvItems.length || data.hard.length || data.soft.length || Object.keys(data.now).length)) data.cvRead = true;
   // "CV: none": whatever looks like it came from a CV did not, so it is left out.
   if (data.cvRead === false) {
-    dropped += data.cvItems.length + data.hard.length + Object.keys(data.misses).length + Object.keys(data.now).length;
-    Object.assign(data, { cvItems: [], hard: [], misses: {}, now: {} });
+    dropped += data.cvItems.length + data.hard.length + data.soft.length + Object.keys(data.misses).length + Object.keys(data.now).length;
+    Object.assign(data, { cvItems: [], hard: [], soft: [], misses: {}, now: {} });
   }
   // Each source an About line claims is checked against his data; claims that do not hold are removed.
   const top = d.doneAt ? strengthResult(d).top : [];
@@ -2085,7 +2087,7 @@ export function withSummary(direction, data) {
   const old = d.summary && typeof d.summary === 'object' ? d.summary : null;
   const oldCvAt = old ? old.cvAt || (old.cvRead ? old.at : null) : null;
   if (summary.cvRead) summary.cvAt = summary.at;
-  else if (oldCvAt) Object.assign(summary, { cvAt: oldCvAt, now: old.now || {}, hard: old.hard || [], misses: old.misses || {} });
+  else if (oldCvAt) Object.assign(summary, { cvAt: oldCvAt, now: old.now || {}, hard: old.hard || [], soft: old.soft || [], misses: old.misses || {} });
   d.summary = summary;
   // The v2.7 CV weakness lines stay in his data (never shown).
   const weak = (Array.isArray(d.cv && d.cv.items) ? d.cv.items : []).filter((i) => i && i.side === 'weakness');
@@ -2177,6 +2179,50 @@ export function strengthSummary(direction, config = CONFIG) {
   };
 }
 
+// The results of circle 1 (his review of v2.9, Dec 8), in three parts:
+// 1. His top strengths from the questionnaire (its core list, A to Z, never a rank), each with what it
+//    means and, once his Claude wrote it, how it shows in his life.
+// 2. His CV and his strengths: what it shows (with the CV line), what it does not (and why that matters),
+//    and the hard and soft skills, each tied to a strength. Only while CV lines are there.
+// 3. More: what his Claude sees in him, where each strength shows up, and his own picks.
+export function strengthResults(direction, config = CONFIG) {
+  const d = direction || {};
+  const see = strengthsISee(d, config);
+  const s = strengthSummary(d, config);
+  const sum = d.summary && typeof d.summary === 'object' ? d.summary : null;
+  const arr = (x) => (Array.isArray(x) ? x : []);
+  const byName = (a, b) => NAMES[a].localeCompare(NAMES[b]);
+  const out = {
+    ready: s.ready, made: s.made, stale: s.stale, at: s.at, notice: s.notice, paragraph: s.paragraph, personality: s.personality,
+    top: [], cv: { read: false, shows: [], missing: [], hard: [], soft: [] }, evidence: [], addable: [], lessUsed: see.lessUsed,
+  };
+  if (!s.ready) return out;
+  const { top } = see.result;
+  const about = (s.made && sum.about) || {};
+  out.top = [...top].sort(byName).map((c) => ({ code: c, name: NAMES[c], meaning: MEANINGS[c] || '', about: about[c] || null }));
+  // The CV lines (from the last summary that read a CV, or the v2.7 CV step). Cleared lines mean no CV.
+  const cvItems = arr(d.cv && d.cv.items).filter((i) => i && i.side === 'strength' && NAMES[i.code]);
+  if (cvItems.length) {
+    const cvCodes = new Set(cvItems.map((i) => i.code));
+    const facts = sum && sum.cvAt ? sum : null;
+    const misses = (facts && facts.misses) || {};
+    const skills = (list) => arr(list).filter((h) => h && h.skill && NAMES[h.code]).map((h) => ({ skill: h.skill, code: h.code, name: NAMES[h.code], line: h.line || '' }));
+    out.cv = {
+      read: true,
+      shows: cvItems.map((i) => ({ code: i.code, name: NAMES[i.code], line: i.why || '', core: top.includes(i.code) }))
+        .sort((a, b) => (b.core ? 1 : 0) - (a.core ? 1 : 0) || a.name.localeCompare(b.name)),
+      missing: [...top].filter((c) => !cvCodes.has(c)).sort(byName).map((c) => ({ code: c, name: NAMES[c], why: misses[c] || '' })),
+      hard: skills(facts && facts.hard),
+      soft: skills(facts && facts.soft),
+    };
+  }
+  // "Where each one shows up": the core list and every strength the other sources agree on or he added.
+  const mine = new Set(arr(d.mine).filter((m) => m && !m.gone && m.side === 'strength' && NAMES[m.code]).map((m) => m.code));
+  out.evidence = [...new Set([...top, ...s.list.map((x) => x.code), ...mine])].sort(byName);
+  out.addable = Object.keys(NAMES).filter((c) => !out.evidence.includes(c)).sort(byName);
+  return out;
+}
+
 // True when the summary was made before the questionnaire was last finished ("Take it again"),
 // so it no longer matches his answers. A date that cannot be read never counts as stale.
 export function summaryStale(direction) {
@@ -2263,7 +2309,8 @@ CV: read
 Strength: <name> | <one short line from my CV that shows it>
 Story strength: <name> | from: story:<best, flow or help> | quote: "<a few words copied from that story>"
 Hard skill: <a hard skill from my CV> | strength: <name> | <how the skill and the strength connect, one line>
-CV misses: <name> | <what my stories show that my CV does not say>
+Soft skill: <a soft skill my CV shows> | strength: <name> | <where my CV shows it, one line>
+CV misses: <name> | <why it matters: what my stories or the questionnaire show that my CV does not say>
 Lives in: <only if my CV says it>
 Does now: <only if my CV says it>
 Did before: <my earlier experience, only from my CV, one line>
@@ -2273,9 +2320,9 @@ Personality: <one line, like "You have these characteristics, and you work very 
 === PERSONAL IO END ===
 
 How many lines:
-- Strength: 3 to 6. Story strength: 1 or 2 per story. Hard skill: 2 to 5. CV misses: only for strong strengths my CV does not show.
-- About: one for each strength that shows up in at least two of these: the questionnaire's core list, my stories, my CV, the ones I added. If fewer than 3 do, add core strengths until there are 3. At most 7.
-- If there is no CV below, write "CV: none" and leave out the Strength, Hard skill, CV misses, Lives in, Does now and Did before lines.
+- Strength: 3 to 6. Story strength: 1 or 2 per story. Hard skill: 2 to 5. Soft skill: 2 to 5. CV misses: one for each core strength my CV does not show.
+- About: one for each of my core strengths, and one for each strength I added myself. At most 9.
+- If there is no CV below, write "CV: none" and leave out the Strength, Hard skill, Soft skill, CV misses, Lives in, Does now and Did before lines.
 - Keep each line under 40 words.
 
 My CV:

@@ -275,6 +275,8 @@ function render() {
   else if (tab === 'direction') view.innerHTML = renderDirection();
   else if (tab === 'strengths') view.innerHTML = renderStrengths();
   else if (tab === 'stories') view.innerHTML = renderStories();
+  else if (tab === 'results') view.innerHTML = renderResults();
+  else if (tab === 'going' || tab === 'world') view.innerHTML = renderCircleLater(tab);
   else if (tab === 'backlog') view.innerHTML = renderBacklog();
   else if (tab === 'plan') view.innerHTML = renderPlan();
   else if (tab === 'play') view.innerHTML = Play.render();
@@ -1794,7 +1796,7 @@ function followTick(section = follow.section) {
       follow.sitMs += delta;
       // Life Planning is the home page now: a tab left open there is not planning. Count it only within 2 min of a tap or key.
       // Answering the strengths questions or telling a story is not over-planning (v2.7).
-      if ((follow.section !== 'life' || now - follow.lastInput < 120000) && !['strengths', 'stories'].includes(currentTab())) follow.sinceStartMs += delta;
+      if ((follow.section !== 'life' || now - follow.lastInput < 120000) && !['strengths', 'stories', 'results'].includes(currentTab())) follow.sinceStartMs += delta;
     }
   }
   follow.last = now;
@@ -2222,8 +2224,8 @@ function renderGoals() {
     <p class="lp-help">Paste it into Claude with Gmail and Google Calendar on. It reads your week, suggests 1 to 3 actions for your goals, and puts the ones you choose on your calendar${calOn ? '. They show up in Today' : ', which shows them in Today once it is connected'}.</p>`;
   return `<div class="plan life">
     <h1 class="plan-title">Life Planning</h1>
-    ${directionCardHTML()}
-    <h2 class="pl-head">Where I'm going</h2>
+    ${circlesNavHTML()}
+    <h2 class="pl-head">My goals</h2>
     ${real.length ? `<ol class="lp-goals">${real.map(goalCard).join('')}</ol>`
       : '<p class="pl-empty">Start with one goal you can reach in 1 to 3 years, and why it matters to you.</p>'}
     ${state.goals.length < S().maxGoals ? `<div class="lp-new"><button type="button" class="btn btn-small btn-dark" data-action="new-goal">+ New goal</button></div>` : ''}
@@ -2238,7 +2240,7 @@ function renderGoals() {
 // The questionnaire (96 statements, 12 pages), three spoken stories, and his CV through his own Claude.
 // Results are tiers, never ranks; his answers and stories live only in his data.
 
-const DIRECTION_TABS = ['direction', 'strengths', 'stories'];
+const DIRECTION_TABS = ['direction', 'strengths', 'stories', 'results', 'going', 'world'];
 const SCALE_WORDS = ['Not at all', 'Slightly', 'Moderately', 'Mostly', 'Completely'];
 const STORY_HELP = {
   best: 'What were you doing, who was there, and what did you do well?',
@@ -2288,41 +2290,62 @@ function flushStrengthTimer() {
   }
 }
 
-// Three circles: strengths filled, the two still to come drawn as a quiet dashed line.
-function circlesSVG(cls = '') {
+// The three circles (his briefs of Dec 5 and Dec 8). Only the first is built; the other two say what they will be.
+const CIRCLES = [
+  { n: 1, hash: 'direction', name: 'My strengths', what: 'What you do well and enjoy using.' },
+  { n: 2, hash: 'going', name: "Where I'm going", what: 'Where you are now, where you want to be, and one ultimate goal.' },
+  { n: 3, hash: 'world', name: 'What the world needs', what: 'Your sector and the economy: what is growing and where you are needed.' },
+];
+const GO_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>';
+
+// The small drawing on top of each circle's page: this circle filled, the others a quiet dashed line.
+function circlesSVG(cls = '', on = 1) {
+  const at = { 1: [42, 38], 2: [78, 38], 3: [60, 68] };
   return `<svg class="dir-svg ${cls}" viewBox="0 0 120 106" aria-hidden="true" focusable="false">
-    <circle class="c-later" cx="78" cy="38" r="30"></circle>
-    <circle class="c-later" cx="60" cy="68" r="30"></circle>
-    <circle class="c-on" cx="42" cy="38" r="30"></circle>
+    ${[1, 2, 3].filter((n) => n !== on).concat(on).map((n) => `<circle class="${n === on ? 'c-on' : 'c-later'}" cx="${at[n][0]}" cy="${at[n][1]}" r="30"></circle>`).join('')}
   </svg>`;
 }
+function circleFigureHTML(on) {
+  return `<figure class="dir-figure">
+      ${circlesSVG('dir-svg-big', on)}
+      <figcaption>${CIRCLES.map((c) => `<span${c.n === on ? ' class="on"' : ''}>${esc(c.name)}</span>`).join('')}</figcaption>
+    </figure>`;
+}
 
-// The one line about Direction on the Life Planning page.
-function directionCardHTML() {
+// Where he is in circle 1, in one line.
+function strengthsStateLine() {
   const d = dirNow();
-  let line; let btn; let to = '';
-  const s = R.strengthSummary(d);
-  if (d.doneAt && !s.ready) {
-    line = 'A few more answers are needed to see your strengths.';
-    btn = 'Answer more';
-  } else if (d.doneAt) {
-    const names = s.list.map((x) => x.name);
-    line = `Your strongest strengths: ${esc(names.slice(0, 2).join(', '))}${names.length > 2 ? ` and ${names.length - 2} more` : ''}.`;
-    btn = 'See them';
-    to = ' data-to="dir-results"';
-  } else if (d.startedAt || answeredCount()) {
-    line = `Your strengths: page ${(d.page || 0) + 1} of ${sqPages().length}. Everything you answered is saved.`;
-    btn = 'Continue';
-  } else {
-    line = 'What you are good at, what you care about, what the world needs. It starts with your strengths, about 12 minutes.';
-    btn = 'Start';
+  const r = R.strengthResults(d);
+  if (d.doneAt && !r.ready) return 'A few more answers are needed.';
+  if (d.doneAt) {
+    const names = r.top.map((x) => x.name);
+    return `Top strengths: ${esc(names.slice(0, 2).join(', '))}${names.length > 2 ? ` and ${names.length - 2} more` : ''}.`;
   }
+  if (d.startedAt || answeredCount()) return `Page ${(d.page || 0) + 1} of ${sqPages().length}. Everything you answered is saved.`;
+  return 'Start here. About 20 minutes in all.';
+}
+
+// Direction on Life Planning (his review of v2.9): the three circles, each one a way in, and under them
+// what each one is. The drawing is for the eye and the finger; the list is the same three, for everyone.
+function circlesNavHTML() {
+  const states = { 1: strengthsStateLine(), 2: 'Coming next.', 3: 'Coming after that.' };
+  const pos = { 1: [106, 96], 2: [194, 96], 3: [150, 176] };
+  const label = { 1: [68, 86, ['My', 'strengths']], 2: [234, 86, ["Where I'm", 'going']], 3: [150, 218, ['What the', 'world needs']] };
+  const circle = (c) => {
+    const [x, y] = pos[c.n]; const [lx, ly, lines] = label[c.n];
+    return `<a href="#${c.hash}" class="circ circ-${c.n}" tabindex="-1">
+        <circle class="${c.n === 1 ? 'c-on' : 'c-later'}" cx="${x}" cy="${y}" r="86"></circle>
+        <text class="c-label" x="${lx}" y="${ly}" text-anchor="middle">${lines.map((t, i) => `<tspan x="${lx}" dy="${i ? 20 : 0}">${esc(t)}</tspan>`).join('')}</text>
+      </a>`;
+  };
   return `<h2 class="pl-head">Direction</h2>
-    <a class="dir-card" href="#direction"${to}>
-      ${circlesSVG('dir-svg-small')}
-      <span class="dir-card-text">${line}</span>
-      <span class="btn btn-small">${btn}</span>
-    </a>`;
+    <p class="circ-lede">Where the three circles meet is a direction. Pick one.</p>
+    <svg class="circ-svg" viewBox="0 0 300 272" aria-hidden="true">${[CIRCLES[2], CIRCLES[1], CIRCLES[0]].map(circle).join('')}</svg>
+    <ul class="circ-list">${CIRCLES.map((c) => `<li><a class="circ-row${c.n === 1 ? ' is-on' : ''}" href="#${c.hash}">
+        <span class="circ-n" aria-hidden="true">${c.n}</span>
+        <span class="circ-text"><span class="circ-name">${esc(c.name)}</span><span class="circ-what">${esc(c.what)}</span><span class="circ-state">${states[c.n]}</span></span>
+        <span class="circ-go">${GO_ICON}</span>
+      </a></li>`).join('')}</ul>`;
 }
 
 const STEP_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>';
@@ -2364,26 +2387,54 @@ function renderDirection() {
     : d.doneAt ? '<button type="button" class="btn btn-small" data-action="sq-change">Change answers</button>'
     : `<button type="button" class="btn btn-small btn-dark" data-action="sq-start">${d.startedAt || answeredCount() ? 'Continue' : 'Start'}</button>`;
   const storyText = told === 3 ? 'All three told.' : told ? `${told} of 3 told. Say them out loud, the app writes them down.` : 'Three short moments from your life, said out loud. The app writes them down.';
-  const sumText = !s.ready ? 'After the questionnaire, your own Claude turns everything into a short summary.'
-    : s.made ? 'Ready. You can make it again any time.'
-    : s.stale ? 'You took the questionnaire again. Make it again so it matches your new answers.'
+  const cvText = !s.ready ? 'After the questionnaire. Your own Claude reads your CV, and only short lines come back.'
+    : s.made ? 'Done. You can do it again any time.'
+    : s.stale ? 'You took the questionnaire again. Do it again so your results match.'
     : 'Through your own Claude: copy the prompt, paste it there with your CV under it, then paste its answer here. Your CV is never saved.';
-  const sumBtn = s.ready ? '<button type="button" class="btn btn-small" data-action="copy-summary-prompt">Copy the prompt</button>' : '';
+  const cvBtn = s.ready ? '<button type="button" class="btn btn-small" data-action="copy-summary-prompt">Copy the prompt</button>' : '';
   return `<div class="plan life dir">
     <a class="dir-back btn-link" href="#goals">${BACK_ICON}<span>Life Planning</span></a>
-    <h1 class="plan-title">Direction</h1>
-    <figure class="dir-figure">
-      ${circlesSVG('dir-svg-big')}
-      <figcaption><span class="on">Strengths</span><span>What I care about</span><span>What the world needs</span></figcaption>
-    </figure>
-    <p class="dir-lede">Where the three circles meet is a direction. First, your strengths. The other two come later.</p>
+    <h1 class="plan-title">My strengths</h1>
+    ${circleFigureHTML(1)}
+    <p class="dir-lede">What you do well and enjoy using. Three steps, then your results.</p>
     <ol class="dir-steps">
       ${step(1, !!d.doneAt && !tooFew, 'Questionnaire', quizText, quizBtn)}
       ${step(2, told === 3, 'Three stories', storyText, `<a class="btn btn-small" href="#stories">${told === 3 ? 'Edit' : told ? 'Continue' : 'Tell them'}</a>`)}
-      ${step(3, s.made, 'Make my summary', sumText, sumBtn)}
+      ${step(3, s.made, 'Your CV', cvText, cvBtn)}
     </ol>
     ${s.ready ? summaryBoxHTML() : ''}
-    ${directionResultsHTML()}
+    ${s.ready ? '<div class="dir-go"><a class="btn btn-dark" href="#results">See my results</a></div>'
+      : `<p class="dir-note dir-go">${tooFew ? 'A few more answers are needed to see your results.' : 'Your results show here after the questionnaire.'}</p>`}
+  </div>`;
+}
+
+// Circles 2 and 3, before they are built: what each one is and what he will do there.
+const LATER_CIRCLES = {
+  going: {
+    n: 2, soon: 'Coming next',
+    lede: 'Where you are now, and where you want to be in 5 to 10 years, in 2 to 3 years and in 3 to 6 months. Your own Claude asks you questions and helps you name one ultimate goal.',
+    steps: [['Where I am now', 'Where you live, what you do now and what you did before. Your CV fills it in, and you can change it.'],
+      ['Three stories about your future', 'In 5 to 10 years, in 2 to 3 years, and in 3 to 6 months. Said out loud or typed.'],
+      ['Find my direction', 'Your Claude interviews you and closes with one ultimate goal.']],
+  },
+  world: {
+    n: 3, soon: "Coming after Where I'm going",
+    lede: 'Your sector and the economy: what is growing, what is hard, and where your strengths are needed. Your own Claude researches it, with a source and a date for every fact.',
+    steps: [['Research my sector', 'Your Claude searches the web and public data, and gives you 2 or 3 library searches to run yourself.'],
+      ['Suggested goals', 'Goals that join your strengths, your direction and what the world needs. You choose which ones.'],
+      ['This quarter and this week', 'Down to first steps of 15 minutes or less.']],
+  },
+};
+function renderCircleLater(hash) {
+  const c = LATER_CIRCLES[hash];
+  return `<div class="plan life dir">
+    <a class="dir-back btn-link" href="#goals">${BACK_ICON}<span>Life Planning</span></a>
+    <h1 class="plan-title">${esc(CIRCLES[c.n - 1].name)}</h1>
+    ${circleFigureHTML(c.n)}
+    <p class="dir-lede">${c.lede}</p>
+    <p class="circ-soon">${c.soon}</p>
+    <h2 class="pl-head">What you will do here</h2>
+    <ol class="dir-steps">${c.steps.map(([t, p], i) => `<li class="dir-step"><span class="dir-step-n" aria-hidden="true">${i + 1}</span><div class="dir-step-text"><h3>${t}</h3><p>${p}</p></div></li>`).join('')}</ol>
   </div>`;
 }
 
@@ -2423,89 +2474,95 @@ const foldOpen = (key) => (ui.dirFolds && ui.dirFolds[key] ? ' open' : '');
 const andList = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const ABOUT_PARTS = [['what', 'What it is'], ['life', 'In your life'], ['good', 'Why it helps'], ['watch', 'When it can play against you']];
 
-// Circle 1, the summary (his brief, Dec 8): the strongest strengths by how many sources agree,
-// the story his Claude wrote, each strength folded, hard skills beside it, the CV alert, and the notice.
-function summaryHTML(d, s) {
-  const sum = s.made ? d.summary : null;
-  const names = `<p class="dir-sum-lead">Based on what we could review, these are your strongest strengths:</p>
-    <ul class="dir-names">${s.list.map((x) => `<li>${esc(x.name)}</li>`).join('')}</ul>`;
-  const notice = `<p class="dir-notice">${esc(s.notice)}</p>`;
-  if (!sum) {
-    return `<section class="dir-sum">
-      <div class="dir-sum-main">
-        ${names}
-        <div class="dir-make">
-          <p>${s.stale ? 'You took the questionnaire again, so your summary needs to be made again.' : 'Your Claude can turn these into a short story about you.'}</p>
-          <button type="button" class="btn btn-small btn-dark" data-action="copy-summary-prompt">Make my summary</button>
-        </div>
-        ${notice}
-      </div>
-    </section>`;
-  }
-  const ones = s.list.filter((x) => x.about).map((x) => `<details class="dir-one" data-fold="one-${esc(x.code)}"${foldOpen(`one-${x.code}`)}><summary>${esc(x.name)}</summary><dl>
-      ${ABOUT_PARTS.filter(([k]) => x.about[k]).map(([k, label]) => `<dt>${label}</dt><dd>${esc(x.about[k])}</dd>`).join('')}
-    </dl></details>`).join('');
-  // Folded under the summary on a phone; always open beside it from 1280 px wide (CSS picks one).
-  const hardList = `<ul>${s.hard.map((h) => `<li><span class="dir-hard-skill">${esc(h.skill)}</span><span class="dir-src">${esc(h.name)}</span>${h.line ? `<span class="dir-hard-line">${esc(h.line)}</span>` : ''}</li>`).join('')}</ul>`;
-  const hard = s.hard.length ? `<details class="dir-hard" data-fold="hard"${foldOpen('hard')}><summary>Hard skills that connect with your strengths</summary>${hardList}</details>
-    <div class="dir-hard-wide"><h3>Hard skills that connect with your strengths</h3>${hardList}</div>` : '';
-  const gaps = s.cvGaps;
-  const gapDetails = gaps.filter((g) => g.detail);
-  const alert = gaps.length ? `<div class="dir-alert">
-      <p>Your CV does not show ${esc(andList(gaps.map((g) => g.name)))}. You may not be selling yourself well here.</p>
-      ${gapDetails.length ? `<details data-fold="gaps"${foldOpen('gaps')}><summary>What your stories show</summary>${gapDetails.map((g) => `<p class="dir-ev"><span class="dir-src">${esc(g.name)}</span><span>${esc(g.detail)}</span></p>`).join('')}</details>` : ''}
-    </div>` : '';
-  const madeAt = new Date(sum.at);
-  const when = Number.isNaN(madeAt.getTime()) ? '' : fmtDay(R.toDateKey(madeAt), { month: 'short', day: 'numeric', year: 'numeric' });
-  return `<section class="dir-sum has-text${hard ? ' has-hard' : ''}">
-    <div class="dir-sum-main">
-      ${names}
-      ${s.paragraph ? `<p class="dir-par">${esc(s.paragraph)}</p>` : ''}
-      ${ones ? `<div class="dir-ones">${ones}</div>` : ''}
-      ${s.personality ? `<p class="dir-par">${esc(s.personality)}</p>` : ''}
-      ${alert}
-      <p class="dir-when">${when ? `From your Claude, ${esc(when)}.` : 'From your Claude.'}</p>
-      ${notice}
-    </div>
-    ${hard ? `<aside class="dir-side">${hard}</aside>` : ''}
-  </section>`;
-}
-
-function directionResultsHTML() {
+// The results of circle 1 (his review of v2.9, Dec 8): 1. his top strengths and what each one means,
+// 2. his CV and his strengths (what it shows, what it does not, hard and soft skills), 3. more.
+function renderResults() {
   const d = dirNow();
   const see = R.strengthsISee(d);
-  if (!see.done && !see.strengths.length && !see.weaknesses.length) return '';
-  const s = R.strengthSummary(d);
-  const r = see.result;
-  const flagged = see.done && r.flags.some((f) => ['incomplete', 'low_effort', 'yes_saying', 'no_saying', 'too_fast'].includes(f));
+  const r = R.strengthResults(d);
+  const back = `<a class="dir-back btn-link" href="#direction">${BACK_ICON}<span>My strengths</span></a>`;
+  if (!r.ready) {
+    return `<div class="plan life dir">${back}<h1 class="plan-title">Your results</h1>
+      <p class="dir-note">${d.doneAt ? 'A few more answers are needed to see them.' : 'Finish the questionnaire to see them.'}</p></div>`;
+  }
+  const res = see.result;
+  const flagged = res.flags.some((f) => ['incomplete', 'low_effort', 'yes_saying', 'no_saying', 'too_fast'].includes(f));
   const notes = [
     flagged ? 'Some answers suggest the questionnaire may not have caught you well this time (many answers alike, many skipped, or very fast). Read this with care, and take it again whenever you like.' : '',
-    see.done && r.low_modesty_note ? 'You describe your strengths modestly, so read these as a comparison between your own strengths.' : '',
+    res.low_modesty_note ? 'You describe your strengths modestly, so read these as a comparison between your own strengths.' : '',
   ].filter(Boolean);
-  const tierOf = (tier) => Object.entries(r.strengths).filter(([, v]) => v.tier === tier)
+
+  // 1. The top strengths, what each one means, and how it shows in his life once his Claude wrote it.
+  const top = r.top.map((x) => `<li class="res-item">
+      <h3>${esc(x.name)}</h3>
+      <p class="res-mean">${esc(x.meaning)}</p>
+      ${x.about && (x.about.life || x.about.good || x.about.watch) ? `<details class="res-fold res-life" data-fold="life-${esc(x.code)}"${foldOpen(`life-${x.code}`)}><summary>How it shows in your life</summary><dl>
+        ${ABOUT_PARTS.filter(([k]) => k !== 'what' && x.about[k]).map(([k, label]) => `<dt>${label}</dt><dd>${esc(x.about[k])}</dd>`).join('')}
+      </dl></details>` : ''}
+    </li>`).join('');
+  const claudeNote = r.stale ? 'You took the questionnaire again. Do step 3 again with your Claude so the rest matches.'
+    : !r.made ? 'Your own Claude can add how each one shows in your life, and read your CV: step 3 on My strengths.' : '';
+
+  // 2. The CV and the strengths.
+  const cv = r.cv;
+  const row = (name, text) => `<li><span class="res-name">${esc(name)}</span>${text ? `<span class="res-line">${esc(text)}</span>` : ''}</li>`;
+  const skill = (h) => `<li><span class="res-name">${esc(h.skill)}</span><span class="dir-src">${esc(h.name)}</span>${h.line ? `<span class="res-line">${esc(h.line)}</span>` : ''}</li>`;
+  const cvHTML = cv.read ? `
+      <h3 class="res-sub">What your CV shows</h3>
+      <ul class="res-list">${cv.shows.map((x) => row(x.name, x.line)).join('')}</ul>
+      ${cv.missing.length ? `<h3 class="res-sub">What your CV does not show</h3>
+        <p class="res-alert">Your CV does not show ${esc(andList(cv.missing.map((x) => x.name)))}. You may not be selling yourself well here.</p>
+        <ul class="res-list">${cv.missing.map((x) => row(x.name, x.why || 'The questionnaire shows it. Your CV does not say it yet.')).join('')}</ul>` : ''}
+      ${cv.hard.length ? `<h3 class="res-sub">Hard skills</h3><ul class="res-list">${cv.hard.map(skill).join('')}</ul>` : ''}
+      ${cv.soft.length ? `<h3 class="res-sub">Soft skills</h3><ul class="res-list">${cv.soft.map(skill).join('')}</ul>` : ''}`
+    : `<p class="dir-note">Your CV has not been read yet. Your own Claude reads it, and only short lines come back. Your CV is never saved.</p>
+      <div><button type="button" class="btn btn-small" data-action="cv-go">Add my CV</button></div>`;
+
+  // 3. More, folded.
+  const claude = r.made && (r.paragraph || r.personality) ? `<details class="res-fold" data-fold="claude"${foldOpen('claude')}><summary>What your Claude sees in you</summary>
+      ${r.paragraph ? `<p class="dir-par">${esc(r.paragraph)}</p>` : ''}${r.personality ? `<p class="dir-par">${esc(r.personality)}</p>` : ''}
+    </details>` : '';
+  const from = `<details class="res-fold" data-fold="from"${ui.dirAdd ? ' open' : foldOpen('from')}><summary>Where each one shows up</summary>
+      <ul class="dir-list">${r.evidence.map((c) => `<li><h3>${esc(R.STRENGTH_NAMES[c])}</h3>${evidenceHTML(R.summaryEvidence(d, c))}</li>`).join('')}</ul>
+      ${mineFormHTML('strength', see.mineLeft.strength, r.addable)}
+    </details>`;
+  const tierOf = (tier) => Object.entries(res.strengths).filter(([, v]) => v.tier === tier)
     .map(([c, v]) => [R.STRENGTH_NAMES[c], R.STRENGTH_LEVEL_WORDS[v.level]]).sort((a, b) => a[0].localeCompare(b[0]));
   const tierHTML = (title, rows) => (rows.length ? `<h4>${title}</h4><ul>${rows.map(([n, l]) => `<li><span>${esc(n)}</span><span class="dir-level">${esc(l)}</span></li>`).join('')}</ul>` : '');
+  const all = `<details class="res-fold dir-all" data-fold="all"${foldOpen('all')}><summary>All 24 strengths</summary>
+      ${tierHTML('Core', tierOf('top'))}${tierHTML('Supporting', tierOf('middle'))}${tierHTML('Less used', tierOf('bottom'))}
+      <p class="dir-note">Groups compare your strengths with each other, not with other people.</p></details>`;
+  const madeAt = r.made ? new Date(d.summary.at) : null;
+  const when = madeAt && !Number.isNaN(madeAt.getTime()) ? fmtDay(R.toDateKey(madeAt), { month: 'short', day: 'numeric', year: 'numeric' }) : '';
   const again = ui.dirAgain
-    ? `<div class="dir-again"><p>Start the questionnaire fresh? Your stories, your summary and your own picks stay.</p>
+    ? `<div class="dir-again"><p>Start the questionnaire fresh? Your stories, your CV lines and your own picks stay.</p>
         <div class="dir-row"><button type="button" class="btn btn-small btn-dark" data-action="sq-again-yes">Start fresh</button><button type="button" class="btn-link" data-action="sq-again-no">Keep these answers</button></div></div>`
     : '<button type="button" class="btn-link" data-action="sq-again">Take it again</button>';
-  const from = s.ready ? `<details class="dir-from" data-fold="from"${ui.dirAdd ? ' open' : foldOpen('from')}><summary>Where this comes from</summary>
-      <ul class="dir-list">${s.list.map((x) => `<li><h3>${esc(x.name)}</h3>${evidenceHTML(R.summaryEvidence(d, x.code))}</li>`).join('')}</ul>
-      ${mineFormHTML('strength', see.mineLeft.strength, s.addable)}
-    </details>` : '';
-  return `
-    <h2 class="pl-head" id="dir-results">Your strengths</h2>
+  return `<div class="plan life dir res">
+    ${back}
+    <h1 class="plan-title">Your results</h1>
     ${notes.map((n) => `<p class="dir-note">${n}</p>`).join('')}
-    ${s.ready ? summaryHTML(d, s) : `<p class="dir-note">${see.done ? 'A few more answers are needed to see them.' : 'Finish the questionnaire to see them.'}</p>`}
-    ${from}
-    ${s.ready && see.lessUsed.length ? `<p class="dir-note dir-less">Less used for now: ${esc(see.lessUsed.join(', '))}. Not weaknesses. Something to keep in mind before you choose a direction.</p>` : ''}
-    ${s.ready ? `<details class="dir-all" data-fold="all"${foldOpen('all')}><summary>All 24 strengths</summary>
-      ${tierHTML('Core', tierOf('top'))}${tierHTML('Supporting', tierOf('middle'))}${tierHTML('Less used', tierOf('bottom'))}
-      <p class="dir-note">Groups compare your strengths with each other, not with other people.</p></details>` : ''}
+    <section class="res-part">
+      <h2 class="pl-head">Your top strengths</h2>
+      <p class="res-lead">From the questionnaire, A to Z.</p>
+      <ul class="res-top">${top}</ul>
+      ${claudeNote ? `<p class="dir-note">${claudeNote}</p>` : ''}
+    </section>
+    <section class="res-part">
+      <h2 class="pl-head">Your CV and your strengths</h2>
+      ${cvHTML}
+    </section>
+    <section class="res-part">
+      <h2 class="pl-head">More</h2>
+      <div class="res-folds">${claude}${from}${all}</div>
+      ${r.lessUsed.length ? `<p class="dir-note dir-less">Less used for now: ${esc(r.lessUsed.join(', '))}. Not weaknesses. Something to keep in mind before you choose a direction.</p>` : ''}
+    </section>
+    ${r.made || cv.read ? `${r.made ? `<p class="dir-when">${when ? `From your Claude, ${esc(when)}.` : 'From your Claude.'}</p>` : ''}<p class="dir-notice">${esc(r.notice)}</p>` : ''}
     <div class="dir-foot">
-      ${see.done ? again : ''}
+      ${again}
       <p>How you see yourself today, not a verdict. Strengths grow with practice.</p>
-    </div>`;
+    </div>
+  </div>`;
 }
 
 function renderStrengths() {
@@ -2700,6 +2757,7 @@ const DIRECTION_ACTIONS = {
     document.getElementById('sum-box')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   },
   'sum-open': () => { ui.sumOpen = true; render(); document.getElementById('sum-text')?.focus(); },
+  'cv-go': () => { ui.sumOpen = true; ui.scrollTo = 'sum-box'; location.hash = 'direction'; },
   'sum-close': () => { ui.sumOpen = false; ui.sumMsg = ''; ui.sumFix = ''; render(); },
   // Reads what his Claude answered. A broken answer saves nothing: the text stays and a message says why.
   'sum-read': () => {
@@ -2725,9 +2783,10 @@ const DIRECTION_ACTIONS = {
     ui.sumFix = '';
     // An answer for a later step is kept for then; the box stays open for the summary answer.
     ui.sumOpen = r.kind !== 'summary';
-    const said = r.kind === 'summary' ? 'Your summary is ready.' : `This answer is for a later step, "${R.REPLY_KINDS[r.kind].title}", so it is kept for then. Paste the summary answer here.`;
+    const said = r.kind === 'summary' ? 'Your results are ready.' : `This answer is for a later step, "${R.REPLY_KINDS[r.kind].title}", so it is kept for then. Paste the answer for your CV here.`;
     const left = r.kind === 'summary' && r.note ? ` ${r.note}` : '';
     persist([`${said}${left}`]);
+    if (r.kind === 'summary') location.hash = 'results';
   },
   'copy-fix-note': async () => {
     try { await navigator.clipboard.writeText(ui.sumFix || R.fixNote('summary')); toast('Copied. Paste it into your Claude, then paste its new answer here.'); }
@@ -2779,11 +2838,6 @@ function keepStoryDraft() {
 document.addEventListener('toggle', (e) => {
   const key = e.target && e.target.dataset ? e.target.dataset.fold : null;
   if (key) { ui.dirFolds = ui.dirFolds || {}; ui.dirFolds[key] = e.target.open; }
-}, true);
-// "See them" on Life Planning lands on the results, not on the top of the Direction page.
-document.addEventListener('click', (e) => {
-  const card = e.target && e.target.closest ? e.target.closest('a.dir-card[data-to]') : null;
-  if (card) ui.scrollTo = card.dataset.to;
 }, true);
 document.addEventListener('input', (e) => {
   if (e.target && e.target.id === 'st-text') setStoryDraft(e.target.dataset.kind, e.target.value);

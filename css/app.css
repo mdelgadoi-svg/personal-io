@@ -912,14 +912,33 @@ select.pl-pill { appearance: none; -webkit-appearance: none; padding-right: 12px
 
 /* ---------- v2.7: Direction (Life Planning), step 1: strengths ---------- */
 .dir > *, .quiz > *, .st > * { align-self: stretch; }
-.dir-card { display: flex; align-items: center; gap: 16px; padding: 14px 0 4px; color: var(--ink); text-decoration: none; }
-.dir-card:hover .btn { border-color: var(--primary); color: var(--primary-ink); background: var(--card); }
-.dir-card-text { flex: 1 1 auto; font-size: 15px; color: var(--ink-2); }
-.dir-card .btn { flex: 0 0 auto; }
+/* Life Planning: the three circles, each one a way in (his review of v2.9, Dec 8). */
+.circ-lede { margin: 0; color: var(--ink-2); font-size: 15px; }
+.circ-svg { display: block; width: 100%; max-width: 320px; height: auto; margin: 4px auto 0; overflow: visible; }
+.circ circle { pointer-events: all; cursor: pointer; transition: stroke .15s, fill .15s; }
+.circ .c-on { fill: var(--gold-soft); fill-opacity: .9; stroke: var(--primary); stroke-width: 1.2; }
+.circ .c-later { fill: transparent; stroke: var(--field); stroke-width: 1; stroke-dasharray: 4 4; }
+.circ:hover .c-later { stroke: var(--primary); }
+.circ:hover .c-on { stroke-width: 2; }
+.c-label { font-family: inherit; font-size: 16px; font-weight: 400; fill: var(--ink); pointer-events: none; }
+.circ-2 .c-label, .circ-3 .c-label { fill: var(--ink-2); }
+.circ-list { list-style: none; margin: 0; padding: 0; }
+.circ-list li { border-top: 1px solid var(--line-2); }
+.circ-list li:first-child { border-top: none; }
+.circ-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 16px; gap: 14px; align-items: center; padding: 14px 0; color: var(--ink); text-decoration: none; }
+.circ-row:hover .circ-name { color: var(--primary-ink); }
+.circ-row:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
+.circ-n { width: 28px; height: 28px; border-radius: 14px; border: 1px dashed var(--field); display: inline-flex; align-items: center; justify-content: center; font-size: 14px; color: var(--ink-2); }
+.circ-row.is-on .circ-n { border: 1px solid var(--primary); background: var(--gold-soft); color: var(--primary-ink); }
+.circ-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.circ-name { font-size: 18px; }
+.circ-what { font-size: 15px; color: var(--ink-2); }
+.circ-state { font-size: 14px; color: var(--primary); overflow-wrap: anywhere; }
+.circ-go { display: inline-flex; color: var(--ink-2); }
+.circ-soon { margin: 0 auto; font-size: 13px; letter-spacing: var(--track); text-transform: uppercase; color: var(--primary); text-align: center; }
 .dir-svg { display: block; overflow: visible; }
 .dir-svg .c-on { fill: var(--gold-soft); fill-opacity: .9; stroke: var(--primary); stroke-width: 1.2; }
 .dir-svg .c-later { fill: none; stroke: var(--field); stroke-width: 1; stroke-dasharray: 3 3; }
-.dir-svg-small { flex: 0 0 56px; width: 56px; height: auto; }
 .dir-svg-big { width: 168px; height: auto; margin: 0 auto; }
 
 .dir .dir-back { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; text-decoration: none; font-size: 14px; letter-spacing: var(--track); text-transform: uppercase; }
@@ -963,63 +982,46 @@ select.pl-pill { appearance: none; -webkit-appearance: none; padding-right: 12px
 .dir-foot { margin-top: 18px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
 .dir-foot p { margin: 0; font-size: 14px; color: var(--ink-2); }
 
-/* v2.9: the strengths summary (circle 1). No cards: names, the story, folds and one quiet notice. */
-.dir-sum { display: flex; flex-direction: column; gap: 18px; }
-.dir-sum-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.dir-sum-lead { margin: 0; font-size: 17px; color: var(--ink); }
-.dir-names { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.dir-names li { font-size: 15px; color: var(--primary-ink); background: var(--gold-soft); border-radius: 999px; padding: 6px 14px; overflow-wrap: anywhere; }
+/* The results of circle 1: three parts, no cards (his review of v2.9, Dec 8). */
+.res-part { display: flex; flex-direction: column; gap: 12px; }
+.res-lead { margin: 0; color: var(--ink-2); font-size: 15px; }
+.res-top { list-style: none; margin: 0; padding: 0; }
+.res-item { padding: 14px 0; border-top: 1px solid var(--line-2); }
+.res-item:first-child { border-top: none; padding-top: 2px; }
+.res-item h3 { margin: 0; font-size: 19px; font-weight: 400; overflow-wrap: anywhere; }
+.res-mean { margin: 4px 0 0; font-size: 16px; line-height: 1.5; text-wrap: pretty; overflow-wrap: anywhere; }
+.res-life { margin-top: 2px; }
+.res-life > summary { font-size: 15px; color: var(--primary); min-height: 40px; }
+.res-life dl { margin: 0 0 6px; display: grid; gap: 4px; }
+.res-life dt { font-size: 12px; letter-spacing: var(--track); text-transform: uppercase; color: var(--ink-2); margin-top: 8px; }
+.res-life dd { margin: 0; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.res-sub { margin: 10px 0 0; font-size: 17px; font-weight: 400; }
+.res-list { list-style: none; margin: 0; padding: 0; }
+.res-list li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-top: 1px solid var(--line-2); overflow-wrap: anywhere; }
+.res-list li:first-child { border-top: none; padding-top: 2px; }
+.res-name { font-size: 16px; }
+.res-line { font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+.res-alert { margin: 0; padding: 12px 16px; background: var(--gold-soft); border-radius: var(--radius-ctl); font-size: 15px; }
+.res-folds { border-top: 1px solid var(--line-2); }
+.res-folds > .res-fold { border-bottom: 1px solid var(--line-2); }
+.res-folds > .res-fold > summary { min-height: 48px; font-size: 17px; color: var(--ink); }
+.res-folds .dir-all { margin: 0; padding: 0; }
+.res-fold .dir-par + .dir-par, .res-fold .dir-par:last-child { margin-bottom: 14px; }
 .dir-par { margin: 0; font-size: 17px; line-height: 1.55; text-wrap: pretty; overflow-wrap: anywhere; }
-.dir-make { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 0; border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); }
-.dir-make p { margin: 0; color: var(--ink-2); }
-.dir-ones { border-top: 1px solid var(--line-2); }
-.dir-one { border-bottom: 1px solid var(--line-2); }
-.dir-one summary, .dir-hard summary, .dir-from > summary, .dir-alert summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 17px; color: var(--ink); }
-.dir-one dl { margin: 0 0 14px; display: grid; gap: 4px; }
-.dir-one dt { font-size: 12px; letter-spacing: var(--track); text-transform: uppercase; color: var(--ink-2); margin-top: 8px; }
-.dir-one dd { margin: 0; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
-.dir-hard { border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); }
-.dir-hard summary { font-size: 15px; color: var(--primary); }
-.dir-hard ul { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-.dir-hard li { display: flex; flex-direction: column; gap: 2px; font-size: 15px; overflow-wrap: anywhere; }
-.dir-hard-skill { color: var(--ink); }
-.dir-hard-line { color: var(--ink-2); font-size: 14px; }
-.dir-hard-wide { display: none; }
-.dir-hard-wide h3 { margin: 12px 0; font-size: 13px; font-weight: 400; letter-spacing: var(--track); text-transform: uppercase; color: var(--ink-2); }
-.dir-hard-wide ul { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 12px; }
-.dir-hard-wide li { display: flex; flex-direction: column; gap: 2px; font-size: 15px; overflow-wrap: anywhere; }
-#dir-results { scroll-margin-top: 84px; }
-.dir-alert { padding: 12px 16px; background: var(--gold-soft); border-radius: var(--radius-ctl); }
-.dir-alert > p { margin: 0; font-size: 15px; }
-.dir-alert summary { font-size: 14px; color: var(--primary); min-height: 40px; }
-.dir-alert .dir-ev { margin-bottom: 8px; }
 .dir-when { margin: 0; font-size: 13px; color: var(--ink-2); }
 .dir-notice { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); font-style: italic; }
-.dir-from { border-top: 1px solid var(--line-2); margin-top: 6px; }
-.dir-from > summary { color: var(--primary); font-size: 15px; }
 .dir-paste-msg { margin: 0; font-size: 15px; color: var(--clay); }
-/* A small chevron says a row opens; it turns when open. */
-.dir-one summary, .dir-hard summary, .dir-from > summary, .dir-alert summary, .dir-all summary { list-style: none; justify-content: space-between; gap: 12px; }
-.dir-one summary::-webkit-details-marker, .dir-hard summary::-webkit-details-marker, .dir-from > summary::-webkit-details-marker, .dir-alert summary::-webkit-details-marker, .dir-all summary::-webkit-details-marker { display: none; }
-.dir-one summary::after, .dir-hard summary::after, .dir-from > summary::after, .dir-alert summary::after, .dir-all summary::after {
+.dir-go { display: flex; justify-content: center; margin: 8px 0 0; text-align: center; }
+/* A fold: a small chevron says a row opens; it turns when open. */
+.res-fold > summary { cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px; list-style: none; }
+.res-fold > summary::-webkit-details-marker { display: none; }
+.res-fold > summary::after {
   content: ''; flex: 0 0 8px; width: 8px; height: 8px; margin-right: 4px; border-right: 1.5px solid var(--ink-2); border-bottom: 1.5px solid var(--ink-2);
   transform: translateY(-2px) rotate(45deg); transition: transform .2s ease;
 }
-.dir-one[open] > summary::after, .dir-hard[open] > summary::after, .dir-from[open] > summary::after, .dir-alert details[open] > summary::after, .dir-all[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
-.dir-alert summary { justify-content: flex-start; }
+.res-fold[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+.res-life > summary { justify-content: flex-start; }
 .plan.dir > .dir-cv-open { text-align: left; align-self: flex-start; }
-
-/* Wide screens: the summary stays in the page's column, the hard skills sit in the space on its right. */
-@media (min-width: 1280px) {
-  .plan.dir { max-width: 1280px; }
-  .plan.dir > :not(.dir-sum) { width: 100%; max-width: 640px; margin-inline: auto; }
-  .dir-sum { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 640px) minmax(0, 1fr); }
-  .dir-sum-main { grid-column: 2; }
-  .dir-side { grid-column: 3; padding-left: 36px; position: sticky; top: 84px; align-self: start; }
-  .dir-hard { display: none; }
-  .dir-hard-wide { display: block; border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); }
-  .plan.dir > .dir-cv-open { align-self: center; width: 100%; max-width: 640px; }
-}
 
 /* The questionnaire */
 .sq-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }

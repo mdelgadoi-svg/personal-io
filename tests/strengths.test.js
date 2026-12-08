@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import {
   scoreStrengths, strengthKey, strengthItemText, strengthPages, itemSecondsFromPages, strengthResult,
   strengthsISee, summaryPrompt, readReply, strengthCode, mergeDirection, mergeData,
-  STRENGTH_ITEMS, STRENGTH_NAMES, STRENGTH_CONFIG, MINE_MAX,
+  STRENGTH_ITEMS, STRENGTH_NAMES, STRENGTH_CONFIG, STRENGTH_MEANINGS, MINE_MAX,
 } from '../js/rules.js';
 
 const json = (f) => JSON.parse(readFileSync(new URL(`../data/strengths/${f}`, import.meta.url), 'utf8'));
@@ -16,7 +16,7 @@ test('the JS copy of the questions matches data/strengths', () => {
   assert.deepEqual(STRENGTH_ITEMS, items.map((i) => ({ p: i.position, t: i.text, c: i.scale_code, k: i.key })));
   const labels = json('strength_labels.json');
   assert.deepEqual(Object.keys(STRENGTH_NAMES).sort(), Object.keys(labels).sort());
-  Object.entries(labels).forEach(([c, l]) => assert.equal(STRENGTH_NAMES[c], l.display_name));
+  Object.entries(labels).forEach(([c, l]) => { assert.equal(STRENGTH_NAMES[c], l.display_name); assert.equal(STRENGTH_MEANINGS[c], l.short_description); });
   const { items_per_page: a, attention_checks: b, collect_identity: c, ...rest } = FIT_CONFIG;
   const { items_per_page: a2, attention_checks: b2, ...rest2 } = STRENGTH_CONFIG;
   assert.deepEqual(rest2, rest);

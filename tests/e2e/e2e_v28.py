@@ -33,8 +33,8 @@ with sync_playwright() as p:
         pg.goto(BASE + '#goals')
         names = pg.evaluate(BUILD)
         assert names[0] == 'Curiosity' and names[-1] == 'Kindness', names
-        pg.reload(); pg.wait_for_selector('.dir-card')
-        assert 'Your strongest strengths' in pg.inner_text('.dir-card'), pg.inner_text('.dir-card')
+        pg.reload(); pg.wait_for_selector('.circ-row.is-on')
+        assert 'Top strengths' in pg.inner_text('.circ-row.is-on'), pg.inner_text('.circ-row.is-on')
         # A real save from a v2.7 screen: change one answer on the questionnaire.
         pg.goto(BASE + '#direction'); pg.wait_for_selector('.dir-steps')
         pg.click('[data-action="sq-change"]'); pg.wait_for_selector('.sq-item')
@@ -51,7 +51,7 @@ with sync_playwright() as p:
         # The strength stories screen still shows only its three stories.
         pg.goto(BASE + '#stories'); pg.wait_for_selector('.st-q')
         assert 'of 3' in pg.inner_text('.sq-count').lower(), pg.inner_text('.sq-count')
-        pg.goto(BASE + '#direction'); pg.wait_for_selector('.dir-sum')
+        pg.goto(BASE + '#results'); pg.wait_for_selector('.res-top')
         pg.screenshot(path=f'{OUT}/v28-direction-{tag}.png', full_page=True)
         c.close()
     b.close()

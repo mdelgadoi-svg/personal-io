@@ -11,6 +11,8 @@ Story strength: Kindness | from: story:help | quote: "I sit with them, I listen 
 Hard skill: SQL | strength: Curiosity | You use SQL to chase the question of why the numbers do not match
 Hard skill: Power BI | strength: Perseverance | Dashboards that you test and fix until people really use them
 Hard skill: Clinical workflows | strength: Teamwork | Years on the ward help you build tools that nurses want
+Soft skill: Training people | strength: Teamwork | Trained 20 nurses on the records system
+Soft skill: Explaining data simply | strength: Love of Learning | Ran the monthly data review with the ward managers
 CV misses: Kindness | Your stories show you make time for new nurses; the CV says you trained them, not how you care for them
 Lives in: Valencia, Spain
 Does now: Clinical data analyst at a public hospital

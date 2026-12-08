@@ -7,7 +7,7 @@ import {
   readReply, readBlock, parseFrom, cleanText, verifyQuote, withSummary, strengthSummary, nowView, nowExtra,
   summaryPrompt, directionPrompt, worldPrompt, mergeDirection, strengthResult, latestStory, strengthsISee, summaryEvidence,
   ESTIMATE_NOTICE, PASTE_AGAIN, PROMPT_INPUTS, FUTURE_KINDS, FUTURE_WORDS, SUMMARY_MIN, SUMMARY_MAX,
-  STRENGTH_NAMES, STORY_KINDS, SOURCE_CODES, summaryStale,
+  STRENGTH_NAMES, STORY_KINDS, SOURCE_CODES, summaryStale, strengthResults, STRENGTH_MEANINGS,
 } from '../js/rules.js';
 
 const ROOT = new URL('../', import.meta.url);
@@ -797,4 +797,64 @@ test('a summary made before the questionnaire was taken again is stale: names st
   // A date that cannot be read is never stale.
   assert.equal(summaryStale({ ...later, summary: { ...later.summary, at: 'not a date' } }), false);
   assert.equal(summaryStale({ ...d, doneAt: null }), false, 'during a new round: not stale yet');
+});
+
+// ---------- v2.9: the results in three parts (his review, Dec 8) ----------
+
+test('results, part 1: the core list A to Z, what each one means, and how it shows in his life', () => {
+  const d = filled('a');
+  const r = strengthResults(d);
+  const { top } = strengthResult(d);
+  assert.ok(r.ready && r.made);
+  assert.deepEqual(r.top.map((x) => x.code), [...top].sort((a, b) => STRENGTH_NAMES[a].localeCompare(STRENGTH_NAMES[b])));
+  r.top.forEach((x) => assert.ok(x.meaning && x.meaning === STRENGTH_MEANINGS[x.code], `${x.code} has its meaning`));
+  assert.ok(r.top.every((x) => x.about && x.about.life), 'her Claude wrote how each one shows');
+  assert.ok(!JSON.stringify(r.top).match(/\d\.\d/), 'no score');
+});
+
+test('results, part 2: what the CV shows, what it does not and why, hard and soft skills', () => {
+  const r = strengthResults(filled('a'));
+  assert.ok(r.cv.read);
+  assert.ok(r.cv.shows.some((x) => x.code === 'CUR' && /waiting list/.test(x.line)));
+  assert.deepEqual(r.cv.missing.map((x) => x.code), ['KIN']);
+  assert.match(r.cv.missing[0].why, /new nurses/);
+  assert.deepEqual(r.cv.hard.map((h) => h.skill), ['SQL', 'Power BI', 'Clinical workflows']);
+  assert.deepEqual(r.cv.soft.map((h) => [h.skill, h.code]), [['Training people', 'TEA'], ['Explaining data simply', 'LER']]);
+  // Cleared CV lines: no CV part at all, not a list of everything "missing".
+  const cleared = strengthResults({ ...filled('a'), cv: { at: AT, items: [] } });
+  assert.equal(cleared.cv.read, false);
+  assert.deepEqual([cleared.cv.missing, cleared.cv.hard, cleared.cv.soft], [[], [], []]);
+});
+
+test('results after "Take it again": the CV part stays, how each one shows waits for a new answer', () => {
+  const d = filled('a');
+  const r = strengthResults({ ...d, doneAt: new Date(Date.parse(d.summary.at) + 60000).toISOString() });
+  assert.ok(r.stale && !r.made);
+  assert.ok(r.top.every((x) => x.about === null));
+  assert.equal(r.paragraph, '');
+  assert.ok(r.cv.read && r.cv.hard.length && r.cv.soft.length);
+  assert.equal(strengthResults({ ...d, doneAt: null }).ready, false);
+});
+
+test('results, part 3: where each one shows up covers the core list and his own picks; he can add the others', () => {
+  const d = { ...filled('a'), mine: [{ id: 'm1', code: 'ZES', side: 'strength', why: 'Energy', at: AT, upd: AT }] };
+  const r = strengthResults(d);
+  r.top.forEach((x) => assert.ok(r.evidence.includes(x.code)));
+  assert.ok(r.evidence.includes('ZES'));
+  assert.ok(!r.addable.some((c) => r.evidence.includes(c)));
+  assert.equal(r.addable.length + r.evidence.length, 24);
+});
+
+test('soft skills: read like hard skills, left out with "CV: none", asked for in the prompt', () => {
+  const block = (cv) => `=== PERSONAL IO START: SUMMARY ===\nCV: ${cv}\nStrength: Curiosity | Built the tracker\nSoft skill: Coaching | strength: Kindness | Mentored two new analysts\nParagraph: You ask why.\nAbout: Curiosity | what: x | life: y | good: z | watch: w | from: quiz\n=== PERSONAL IO END ===`;
+  const ok = readReply(block('read'), { expect: 'summary', direction: PEOPLE.a.direction, at: AT });
+  assert.deepEqual(ok.data.soft, [{ skill: 'Coaching', code: 'KIN', line: 'Mentored two new analysts' }]);
+  const none = readReply(block('none'), { expect: 'summary', direction: PEOPLE.a.direction, at: AT });
+  assert.deepEqual(none.data.soft, []);
+  assert.match(summaryPrompt(PEOPLE.a.direction), /^Soft skill: <a soft skill my CV shows> \| strength: <name> \|/m);
+});
+
+test('the 24 meanings: one plain line each, no em dash', () => {
+  assert.deepEqual(Object.keys(STRENGTH_MEANINGS).sort(), Object.keys(STRENGTH_NAMES).sort());
+  Object.values(STRENGTH_MEANINGS).forEach((m) => { assert.ok(m.length > 20 && m.length < 120, m); assert.ok(!m.includes('\u2014'), m); });
 });

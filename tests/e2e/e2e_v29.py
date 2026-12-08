@@ -1,6 +1,6 @@
-# v2.9: Direction, step 3 "Make my summary" and the strengths summary on screen.
-# The person is made up (tests/fixtures/personas, Ana). Checks the paste step (good, broken, wrong box),
-# the summary in his brief's order, the notice, and the layout on a phone and a computer.
+# v2.9: Life Planning's three circles, circle 1 "My strengths" (three steps and "See my results"),
+# the results in three parts, and circles 2 and 3 as "coming next" pages (his review, Dec 8).
+# The person is made up (tests/fixtures/personas, Ana).
 import json, datetime, os
 from playwright.sync_api import sync_playwright
 BASE = 'http://localhost:8765/'
@@ -9,6 +9,7 @@ os.makedirs(OUT, exist_ok=True)
 errors = []
 NOTICE = ("This is an estimate. AI can be wrong. It is also your own view of yourself, so other people's view is missing. "
           "Still, this is where you can start working from.")
+TOP = ['Curiosity', 'Kindness', 'Love of Learning', 'Perseverance (Industry)', 'Teamwork (Citizenship)']
 
 # Ana with the questionnaire and her stories done, before any answer from her Claude.
 SEED = """async () => {
@@ -20,17 +21,24 @@ SEED = """async () => {
 }"""
 reply = lambda f: open(f'tests/fixtures/personas/replies/{f}.txt', encoding='utf8').read()
 data = lambda pg: json.loads(pg.evaluate("localStorage.getItem('personal-io:v1')"))
+# A redraw, like the minute clock or a sync does.
+redraw = lambda pg: pg.evaluate("window.dispatchEvent(new HashChangeEvent('hashchange'))")
 
 def no_sideways(pg, where):
     sw = pg.evaluate('document.documentElement.scrollWidth'); cw = pg.evaluate('document.documentElement.clientWidth')
     assert sw <= cw, f'{where}: scrolls sideways ({sw} > {cw})'
 
-# A redraw, like the minute clock or a sync does.
-redraw = lambda pg: pg.evaluate("window.dispatchEvent(new HashChangeEvent('hashchange'))")
-
 def paste(pg, text):
     if pg.locator('#sum-text').count() == 0: pg.click('[data-action="sum-open"]')
     pg.fill('#sum-text', text); pg.click('[data-action="sum-read"]')
+
+def tap_circle(pg, x, y):
+    # A point of the drawing (its own 300 by 272 units), the way a finger taps it.
+    box = pg.locator('.circ-svg').bounding_box()
+    pg.mouse.click(box['x'] + x * box['width'] / 300, box['y'] + y * box['height'] / 272)
+
+def heads(pg):
+    return [t.strip().upper() for t in pg.locator('#view .pl-head').all_inner_texts()]
 
 with sync_playwright() as p:
     b = p.chromium.launch()
@@ -42,22 +50,59 @@ with sync_playwright() as p:
         pg.clock.set_fixed_time(datetime.datetime(2026, 12, 8, 10, 0))
         pg.on('pageerror', lambda e: errors.append(str(e)))
         pg.goto(BASE + '#goals')
-        expect = pg.evaluate(SEED)
-        pg.goto(BASE + '#direction'); pg.reload(); pg.wait_for_selector('.dir-steps')
-        titles = pg.locator('.dir-step h3').all_inner_texts()
-        assert titles == ['Questionnaire', 'Three stories', 'Make my summary'], titles
-        # Before any answer: the names, a button to make the summary, and the notice.
-        lead = pg.inner_text('.dir-sum-lead')
-        assert lead == 'Based on what we could review, these are your strongest strengths:', lead
-        assert pg.locator('.dir-make').count() == 1
-        assert pg.inner_text('.dir-notice').strip() == NOTICE
-        no_sideways(pg, 'before the summary')
-        pg.screenshot(path=f'{OUT}/v29-before-{tag}.png', full_page=True)
+        pg.evaluate(SEED)
+        pg.reload(); pg.wait_for_selector('.circ-svg')
 
-        # Copy the prompt: it goes to the clipboard and the box opens.
-        pg.click('.dir-make [data-action="copy-summary-prompt"]'); pg.wait_for_selector('#sum-text')
+        # Life Planning: three circles, each one saying what it is.
+        assert pg.locator('.circ-svg a.circ').count() == 3
+        names = pg.locator('.circ-name').all_inner_texts()
+        assert names == ['My strengths', "Where I'm going", 'What the world needs'], names
+        assert all(t.strip() for t in pg.locator('.circ-what').all_inner_texts())
+        state = pg.inner_text('.circ-row.is-on .circ-state')
+        assert state == 'Top strengths: Curiosity, Kindness and 3 more.', state
+        no_sideways(pg, 'life planning')
+        pg.evaluate("window.scrollTo(0, document.querySelector('.circ-svg').getBoundingClientRect().top + scrollY - 140)")
+        pg.wait_for_timeout(150)
+        pg.screenshot(path=f'{OUT}/v29-life-{tag}.png')
+        # Circle 2 by tapping the drawing, circle 3 from the list: what each will be, coming next.
+        tap_circle(pg, 236, 70); pg.wait_for_selector('.circ-soon')
+        assert pg.evaluate('location.hash') == '#going', pg.evaluate('location.hash')
+        assert pg.inner_text('.plan-title') == "Where I'm going"
+        assert pg.inner_text('.circ-soon').upper() == 'COMING NEXT'
+        assert pg.locator('.dir-step').count() == 3 and pg.locator('.dir-step button, .dir-step a').count() == 0, 'nothing to press yet'
+        nav = '.tabs a' if w > 800 else '.bottom-nav a'
+        assert 'LIFE' in pg.locator(f'{nav}[aria-current="page"]').inner_text().upper(), 'a circle lights up Life Planning'
+        no_sideways(pg, 'circle 2')
+        pg.screenshot(path=f'{OUT}/v29-circle2-{tag}.png', full_page=True)
+        pg.click('.dir-back'); pg.wait_for_selector('.circ-svg')
+        pg.click('.circ-row[href="#world"]'); pg.wait_for_selector('.circ-soon')
+        assert pg.inner_text('.plan-title') == 'What the world needs'
+        pg.click('.dir-back'); pg.wait_for_selector('.circ-svg')
+        tap_circle(pg, 60, 70); pg.wait_for_selector('.dir-steps')
+
+        # Circle 1: the three steps, then "See my results".
+        assert pg.evaluate('location.hash') == '#direction'
+        assert pg.inner_text('.plan-title') == 'My strengths'
+        titles = pg.locator('.dir-step h3').all_inner_texts()
+        assert titles == ['Questionnaire', 'Three stories', 'Your CV'], titles
+        assert pg.locator('a.btn[href="#results"]').inner_text() == 'See my results'
+        no_sideways(pg, 'my strengths')
+        pg.screenshot(path=f'{OUT}/v29-strengths-{tag}.png', full_page=True)
+
+        # Results before his Claude: the top strengths with what each means, and a way to add the CV.
+        pg.click('a.btn[href="#results"]'); pg.wait_for_selector('.res-top')
+        assert heads(pg) == ['YOUR TOP STRENGTHS', 'YOUR CV AND YOUR STRENGTHS', 'MORE'], heads(pg)
+        assert pg.locator('.res-item h3').all_inner_texts() == TOP
+        assert all(t.strip() for t in pg.locator('.res-mean').all_inner_texts()), 'what each one means'
+        assert pg.locator('.res-life').count() == 0
+        assert pg.locator('.dir-notice').count() == 0, 'no AI notice before anything came from his Claude'
+        pg.click('[data-action="cv-go"]'); pg.wait_for_selector('#sum-text')
+        assert pg.evaluate('location.hash') == '#direction'
+
+        # Copy the prompt (step 3): it asks for hard and soft skills.
+        pg.click('[data-action="copy-summary-prompt"]')
         prompt = pg.evaluate('navigator.clipboard.readText()')
-        assert '=== PERSONAL IO START: SUMMARY ===' in prompt and 'My CV:' in prompt, prompt[:200]
+        assert '=== PERSONAL IO START: SUMMARY ===' in prompt and 'Soft skill:' in prompt and 'My CV:' in prompt, prompt[:200]
 
         # A broken answer saves nothing, keeps the text and says what to do.
         before = json.dumps(data(pg)['direction'])
@@ -66,95 +111,78 @@ with sync_playwright() as p:
         pg.wait_for_selector('#sum-msg:not([hidden])')
         assert 'paste' in pg.inner_text('#sum-msg').lower(), pg.inner_text('#sum-msg')
         assert pg.input_value('#sum-text') == broken, 'the text stays'
-        assert pg.locator('#sum-fix:not([hidden])').count() == 1, 'a note for his Claude'
         assert json.dumps(data(pg)['direction']) == before, 'nothing saved'
         pg.click('#sum-fix')
         assert 'PERSONAL IO START' in pg.evaluate('navigator.clipboard.readText()')
-        # A redraw keeps the message and the note; a new paste clears them.
         redraw(pg); pg.wait_for_selector('#sum-text')
         assert pg.locator('#sum-msg:not([hidden])').count() == 1 and pg.locator('#sum-fix:not([hidden])').count() == 1, 'kept through a redraw'
-        assert pg.input_value('#sum-text') == broken
         pg.fill('#sum-text', 'x')
         assert pg.locator('#sum-msg[hidden]').count() == 1, 'a new paste clears the old message'
 
-        # An answer for another step is kept for that step.
+        # An answer for a later step is kept for then; the box stays open.
         paste(pg, reply('a-direction-good'))
         pg.wait_for_selector('.toast:has-text("kept for then")')
         assert data(pg)['direction']['analysis']['ultimate']['text'].startswith('Lead a public health data team')
         assert not data(pg)['direction'].get('summary')
-        assert pg.input_value('#sum-text') == '', 'the box stays open, empty, for the summary answer'
+        assert pg.input_value('#sum-text') == ''
 
-        # The good answer: the summary in his order.
+        # The good answer opens the results.
         paste(pg, reply('a-summary-good'))
-        pg.wait_for_selector('.dir-par')
-        names = pg.locator('.dir-names li').all_inner_texts()
-        assert names == expect['summary'], names
-        par = pg.locator('.dir-par').first.inner_text()
-        assert par.startswith('Based on your experiences'), par
-        assert pg.locator('.dir-one').count() >= 3, 'each strength folded'
-        assert pg.locator('.dir-one[open]').count() == 0, 'folded on first look'
-        alert = pg.inner_text('.dir-alert > p')
+        pg.wait_for_selector('.res-life')
+        assert pg.evaluate('location.hash') == '#results'
+        # 1. Top strengths, what each means, and how it shows in her life (folded).
+        assert pg.locator('.res-item h3').all_inner_texts() == TOP
+        assert pg.locator('.res-life').count() == 5 and pg.locator('.res-life[open]').count() == 0
+        # 2. Her CV and her strengths.
+        v = pg.inner_text('#view')
+        assert 'WHAT YOUR CV SHOWS' in v.upper() and 'Built the waiting list tracker' in v, v[:800]
+        alert = pg.inner_text('.res-alert')
         assert alert == 'Your CV does not show Kindness. You may not be selling yourself well here.', alert
+        subs = [t.strip() for t in pg.locator('.res-sub').all_inner_texts()]
+        assert subs == ['What your CV shows', 'What your CV does not show', 'Hard skills', 'Soft skills'], subs
+        assert 'SQL' in v and 'Training people' in v
+        # 3. More, folded; the date and the notice at the end.
+        assert pg.locator('.res-folds > .res-fold').count() == 3 and pg.locator('.res-folds > .res-fold[open]').count() == 0
         assert pg.inner_text('.dir-notice').strip() == NOTICE
         assert 'From your Claude, Dec 8, 2026.' in pg.inner_text('.dir-when')
-        assert 'Ready.' in pg.inner_text('.dir-steps'), 'step 3 done'
-        v = pg.inner_text('#view')
         assert '—' not in v, 'no em dash on screen'
         d = data(pg)['direction']
-        assert d['summary']['estimate'] is True and d['summary']['cvAt'], d['summary'].keys()
-        # Hard skills: folded below on a phone, open on the right on a computer.
-        hard = pg.locator('.dir-hard'); wide = pg.locator('.dir-hard-wide')
-        assert hard.count() == 1 and wide.count() == 1
-        main_box = pg.locator('.dir-sum-main').bounding_box(); side_box = pg.locator('.dir-side').bounding_box()
-        if w < 500:
-            assert hard.is_visible() and hard.get_attribute('open') is None and not wide.is_visible(), 'folded on a phone'
-            assert side_box['y'] > main_box['y'] + main_box['height'] - 2, 'below the summary on a phone'
-        else:
-            assert wide.is_visible() and not hard.is_visible(), 'open on a computer'
-            assert 'SQL' in wide.inner_text()
-            assert side_box['x'] >= main_box['x'] + main_box['width'], 'beside the summary on a computer'
-            heading = pg.locator('.dir .pl-head').last.bounding_box()
-            assert abs(main_box['x'] - heading['x']) < 2, 'the summary stays in the page column'
-        no_sideways(pg, 'summary')
+        assert d['summary']['estimate'] is True and d['summary']['cvAt'] and d['summary']['soft'], d['summary'].keys()
+        no_sideways(pg, 'results')
         pg.evaluate("document.querySelectorAll('.toast').forEach((t) => t.remove())")
-        pg.screenshot(path=f'{OUT}/v29-summary-{tag}.png', full_page=True)
-        # One screen from "Your strengths" down, the way he will first see it.
-        pg.evaluate("window.scrollTo(0, document.querySelector('.dir .pl-head:last-of-type').getBoundingClientRect().top + scrollY - 90)")
-        pg.wait_for_timeout(200)
+        pg.evaluate('window.scrollTo(0, 0)'); pg.wait_for_timeout(150)
         pg.screenshot(path=f'{OUT}/v29-screen-{tag}.png')
-        # One strength opened, and where it comes from.
-        pg.locator('.dir-one summary').first.click()
-        pg.click('.dir-from > summary'); pg.wait_for_selector('.dir-from .dir-ev')
-        assert 'Questionnaire' in pg.inner_text('.dir-from').title(), pg.inner_text('.dir-from')[:200]
+        pg.screenshot(path=f'{OUT}/v29-results-{tag}.png', full_page=True)
+
+        # Open folds stay open through a redraw (the minute clock, a sync).
+        pg.locator('.res-life > summary').first.click()
+        pg.click('[data-fold="claude"] > summary')
+        pg.click('[data-fold="from"] > summary'); pg.wait_for_selector('.dir-ev')
+        pg.click('[data-fold="all"] > summary'); pg.wait_for_timeout(100)
+        assert 'Based on your experiences' in pg.inner_text('[data-fold="claude"]')
+        redraw(pg); pg.wait_for_selector('.res-top')
+        kept = [pg.locator(f'{k}[open]').count() for k in ('.res-life', '[data-fold="claude"]', '[data-fold="from"]', '[data-fold="all"]')]
+        assert kept == [1, 1, 1, 1], f'folds kept {kept}'
         pg.screenshot(path=f'{OUT}/v29-open-{tag}.png', full_page=True)
-        # A redraw (the minute clock, a sync) leaves the folds as he left them.
-        pg.click('.dir-all > summary'); pg.wait_for_timeout(100)
-        redraw(pg); pg.wait_for_selector('.dir-par')
-        kept = [pg.locator(f'{k}[open]').count() for k in ('.dir-one', '.dir-from', '.dir-all')]
-        assert kept == [1, 1, 1], f'folds kept {kept}'
-        # "+ Add one of mine" offers only strengths that are not in the summary.
+        # "+ Add one of mine" offers only strengths not already shown.
         pg.click('[data-action="mine-open"]')
         opts = pg.locator('#mine-code option').all_inner_texts()
-        assert opts and not set(opts) & set(expect['summary']), opts
+        assert opts and not set(opts) & set(TOP), opts
         pg.click('[data-action="mine-cancel"]')
-        # Life Planning names the strongest ones, and "See them" lands on them.
-        pg.goto(BASE + '#goals'); pg.wait_for_selector('.dir-card')
-        card = pg.inner_text('.dir-card')
-        assert card.startswith(f"Your strongest strengths: {expect['summary'][0]}, {expect['summary'][1]}"), card
-        pg.click('.dir-card'); pg.wait_for_selector('#dir-results')
-        top = pg.evaluate("document.getElementById('dir-results').getBoundingClientRect().top")
-        assert 0 <= top < 200, f'lands on the results ({top})'
         # A reload keeps it all.
-        pg.goto(BASE + '#direction'); pg.reload(); pg.wait_for_selector('.dir-par')
-        assert pg.locator('.dir-names li').all_inner_texts() == expect['summary']
-        # Taken again after the summary: its words go until his Claude makes it again.
+        pg.reload(); pg.wait_for_selector('.res-life')
+        assert pg.locator('.res-item h3').all_inner_texts() == TOP
+
+        # Taken again after the answer: what came from the questionnaire's side waits; the CV part stays.
         pg.evaluate('''() => { const s = JSON.parse(localStorage.getItem('personal-io:v1'));
           s.direction.doneAt = new Date(Date.parse(s.direction.summary.at) + 60000).toISOString();
           localStorage.setItem('personal-io:v1', JSON.stringify(s)); }''')
-        pg.reload(); pg.wait_for_selector('.dir-make')
-        assert pg.locator('.dir-par').count() == 0 and pg.locator('.dir-hard').count() == 0, 'old words not shown'
-        assert 'made again' in pg.inner_text('.dir-make'), pg.inner_text('.dir-make')
-        assert 'took the questionnaire again' in pg.inner_text('.dir-steps'), 'step 3 asks again'
+        pg.reload(); pg.wait_for_selector('.res-top')
+        assert pg.locator('.res-life').count() == 0 and pg.locator('[data-fold="claude"]').count() == 0, 'old words not shown'
+        assert 'took the questionnaire again' in pg.inner_text('#view')
+        assert pg.locator('.res-alert').count() == 1, 'the CV part stays'
+        pg.goto(BASE + '#direction'); pg.wait_for_selector('.dir-steps')
+        assert 'took the questionnaire again' in pg.inner_text('.dir-steps')
         assert pg.locator('.dir-step.is-done').count() == 2
         c.close()
     b.close()
