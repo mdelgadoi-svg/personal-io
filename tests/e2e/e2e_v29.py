@@ -25,6 +25,9 @@ def no_sideways(pg, where):
     sw = pg.evaluate('document.documentElement.scrollWidth'); cw = pg.evaluate('document.documentElement.clientWidth')
     assert sw <= cw, f'{where}: scrolls sideways ({sw} > {cw})'
 
+# A redraw, like the minute clock or a sync does.
+redraw = lambda pg: pg.evaluate("window.dispatchEvent(new HashChangeEvent('hashchange'))")
+
 def paste(pg, text):
     if pg.locator('#sum-text').count() == 0: pg.click('[data-action="sum-open"]')
     pg.fill('#sum-text', text); pg.click('[data-action="sum-read"]')
@@ -67,12 +70,19 @@ with sync_playwright() as p:
         assert json.dumps(data(pg)['direction']) == before, 'nothing saved'
         pg.click('#sum-fix')
         assert 'PERSONAL IO START' in pg.evaluate('navigator.clipboard.readText()')
+        # A redraw keeps the message and the note; a new paste clears them.
+        redraw(pg); pg.wait_for_selector('#sum-text')
+        assert pg.locator('#sum-msg:not([hidden])').count() == 1 and pg.locator('#sum-fix:not([hidden])').count() == 1, 'kept through a redraw'
+        assert pg.input_value('#sum-text') == broken
+        pg.fill('#sum-text', 'x')
+        assert pg.locator('#sum-msg[hidden]').count() == 1, 'a new paste clears the old message'
 
         # An answer for another step is kept for that step.
         paste(pg, reply('a-direction-good'))
-        pg.wait_for_selector('.toast:has-text("saved for that step")')
+        pg.wait_for_selector('.toast:has-text("kept for then")')
         assert data(pg)['direction']['analysis']['ultimate']['text'].startswith('Lead a public health data team')
         assert not data(pg)['direction'].get('summary')
+        assert pg.input_value('#sum-text') == '', 'the box stays open, empty, for the summary answer'
 
         # The good answer: the summary in his order.
         paste(pg, reply('a-summary-good'))
@@ -92,15 +102,16 @@ with sync_playwright() as p:
         assert '—' not in v, 'no em dash on screen'
         d = data(pg)['direction']
         assert d['summary']['estimate'] is True and d['summary']['cvAt'], d['summary'].keys()
-        # Hard skills: folded below on a phone, on the right on a computer.
-        hard = pg.locator('.dir-hard')
-        assert hard.count() == 1
+        # Hard skills: folded below on a phone, open on the right on a computer.
+        hard = pg.locator('.dir-hard'); wide = pg.locator('.dir-hard-wide')
+        assert hard.count() == 1 and wide.count() == 1
         main_box = pg.locator('.dir-sum-main').bounding_box(); side_box = pg.locator('.dir-side').bounding_box()
         if w < 500:
-            assert hard.get_attribute('open') is None, 'folded on a phone'
+            assert hard.is_visible() and hard.get_attribute('open') is None and not wide.is_visible(), 'folded on a phone'
             assert side_box['y'] > main_box['y'] + main_box['height'] - 2, 'below the summary on a phone'
         else:
-            assert hard.get_attribute('open') is not None, 'open on a computer'
+            assert wide.is_visible() and not hard.is_visible(), 'open on a computer'
+            assert 'SQL' in wide.inner_text()
             assert side_box['x'] >= main_box['x'] + main_box['width'], 'beside the summary on a computer'
             heading = pg.locator('.dir .pl-head').last.bounding_box()
             assert abs(main_box['x'] - heading['x']) < 2, 'the summary stays in the page column'
@@ -116,13 +127,35 @@ with sync_playwright() as p:
         pg.click('.dir-from > summary'); pg.wait_for_selector('.dir-from .dir-ev')
         assert 'Questionnaire' in pg.inner_text('.dir-from').title(), pg.inner_text('.dir-from')[:200]
         pg.screenshot(path=f'{OUT}/v29-open-{tag}.png', full_page=True)
-        # Life Planning names the strongest ones.
+        # A redraw (the minute clock, a sync) leaves the folds as he left them.
+        pg.click('.dir-all > summary'); pg.wait_for_timeout(100)
+        redraw(pg); pg.wait_for_selector('.dir-par')
+        kept = [pg.locator(f'{k}[open]').count() for k in ('.dir-one', '.dir-from', '.dir-all')]
+        assert kept == [1, 1, 1], f'folds kept {kept}'
+        # "+ Add one of mine" offers only strengths that are not in the summary.
+        pg.click('[data-action="mine-open"]')
+        opts = pg.locator('#mine-code option').all_inner_texts()
+        assert opts and not set(opts) & set(expect['summary']), opts
+        pg.click('[data-action="mine-cancel"]')
+        # Life Planning names the strongest ones, and "See them" lands on them.
         pg.goto(BASE + '#goals'); pg.wait_for_selector('.dir-card')
         card = pg.inner_text('.dir-card')
         assert card.startswith(f"Your strongest strengths: {expect['summary'][0]}, {expect['summary'][1]}"), card
+        pg.click('.dir-card'); pg.wait_for_selector('#dir-results')
+        top = pg.evaluate("document.getElementById('dir-results').getBoundingClientRect().top")
+        assert 0 <= top < 200, f'lands on the results ({top})'
         # A reload keeps it all.
         pg.goto(BASE + '#direction'); pg.reload(); pg.wait_for_selector('.dir-par')
         assert pg.locator('.dir-names li').all_inner_texts() == expect['summary']
+        # Taken again after the summary: its words go until his Claude makes it again.
+        pg.evaluate('''() => { const s = JSON.parse(localStorage.getItem('personal-io:v1'));
+          s.direction.doneAt = new Date(Date.parse(s.direction.summary.at) + 60000).toISOString();
+          localStorage.setItem('personal-io:v1', JSON.stringify(s)); }''')
+        pg.reload(); pg.wait_for_selector('.dir-make')
+        assert pg.locator('.dir-par').count() == 0 and pg.locator('.dir-hard').count() == 0, 'old words not shown'
+        assert 'made again' in pg.inner_text('.dir-make'), pg.inner_text('.dir-make')
+        assert 'took the questionnaire again' in pg.inner_text('.dir-steps'), 'step 3 asks again'
+        assert pg.locator('.dir-step.is-done').count() == 2
         c.close()
     b.close()
 print('errors', errors)

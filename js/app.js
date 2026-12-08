@@ -2300,14 +2300,16 @@ function circlesSVG(cls = '') {
 // The one line about Direction on the Life Planning page.
 function directionCardHTML() {
   const d = dirNow();
-  let line; let btn;
-  if (d.doneAt && R.strengthsISee(d).tooFew) {
+  let line; let btn; let to = '';
+  const s = R.strengthSummary(d);
+  if (d.doneAt && !s.ready) {
     line = 'A few more answers are needed to see your strengths.';
     btn = 'Answer more';
   } else if (d.doneAt) {
-    const names = R.strengthSummary(d).list.map((x) => x.name);
-    line = names.length ? `Your strongest strengths: ${esc(names.slice(0, 2).join(', '))}${names.length > 2 ? ` and ${names.length - 2} more` : ''}.` : 'Your strengths are ready.';
+    const names = s.list.map((x) => x.name);
+    line = `Your strongest strengths: ${esc(names.slice(0, 2).join(', '))}${names.length > 2 ? ` and ${names.length - 2} more` : ''}.`;
     btn = 'See them';
+    to = ' data-to="dir-results"';
   } else if (d.startedAt || answeredCount()) {
     line = `Your strengths: page ${(d.page || 0) + 1} of ${sqPages().length}. Everything you answered is saved.`;
     btn = 'Continue';
@@ -2316,7 +2318,7 @@ function directionCardHTML() {
     btn = 'Start';
   }
   return `<h2 class="pl-head">Direction</h2>
-    <a class="dir-card" href="#direction">
+    <a class="dir-card" href="#direction"${to}>
       ${circlesSVG('dir-svg-small')}
       <span class="dir-card-text">${line}</span>
       <span class="btn btn-small">${btn}</span>
@@ -2332,12 +2334,13 @@ function summaryBoxHTML() {
   const cvCount = Array.isArray(dirNow().cv?.items) ? dirNow().cv.items.filter((i) => i && i.side === 'strength').length : 0;
   return `<div class="dir-cv" id="sum-box">
       <label class="field-label" for="sum-text">Paste the answer from your Claude</label>
-      <textarea class="input" id="sum-text" rows="5" placeholder="=== PERSONAL IO START: SUMMARY ===">${esc(ui.sumDraft || '')}</textarea>
-      <p class="dir-paste-msg" id="sum-msg" role="alert" hidden></p>
+      <textarea class="input" id="sum-text" rows="5" placeholder="=== PERSONAL IO START: SUMMARY ==="${ui.sumMsg ? ' aria-invalid="true"' : ''}>${esc(ui.sumDraft || '')}</textarea>
+      <p class="dir-paste-msg" id="sum-msg" role="alert"${ui.sumMsg ? '' : ' hidden'}>${esc(ui.sumMsg || '')}</p>
       <div class="dir-row">
         <button type="button" class="btn btn-small btn-dark" data-action="sum-read">Read it</button>
-        <button type="button" class="btn-link" data-action="copy-fix-note" id="sum-fix" hidden>Copy a note for your Claude</button>
+        <button type="button" class="btn-link" data-action="copy-fix-note" id="sum-fix"${ui.sumMsg && ui.sumFix ? '' : ' hidden'}>Copy a note for your Claude</button>
         ${cvCount ? '<button type="button" class="btn-link" data-action="cv-clear">Clear the CV lines</button>' : ''}
+        <button type="button" class="btn-link" data-action="sum-close">Close</button>
       </div>
     </div>`;
 }
@@ -2351,7 +2354,8 @@ function renderDirection() {
       <div class="dir-step-text"><h3>${title}</h3><p>${text}</p></div>
       <div class="dir-step-act">${action}</div>
     </li>`;
-  const tooFew = !!d.doneAt && R.strengthsISee(d).tooFew;
+  const s = R.strengthSummary(d);
+  const tooFew = !!d.doneAt && !s.ready;
   const quizText = tooFew ? 'A few more answers are needed. Skipped statements are fine, just not most of them.'
     : d.doneAt ? 'Done. You can change any answer.'
     : d.startedAt || answeredCount() ? `Page ${(d.page || 0) + 1} of ${pages}. Pause any time; it is all saved.`
@@ -2360,9 +2364,11 @@ function renderDirection() {
     : d.doneAt ? '<button type="button" class="btn btn-small" data-action="sq-change">Change answers</button>'
     : `<button type="button" class="btn btn-small btn-dark" data-action="sq-start">${d.startedAt || answeredCount() ? 'Continue' : 'Start'}</button>`;
   const storyText = told === 3 ? 'All three told.' : told ? `${told} of 3 told. Say them out loud, the app writes them down.` : 'Three short moments from your life, said out loud. The app writes them down.';
-  const hasSummary = !!(d.summary && typeof d.summary === 'object' && d.summary.at);
-  const sumText = hasSummary ? 'Ready. You can make it again any time.'
+  const sumText = !s.ready ? 'After the questionnaire, your own Claude turns everything into a short summary.'
+    : s.made ? 'Ready. You can make it again any time.'
+    : s.stale ? 'You took the questionnaire again. Make it again so it matches your new answers.'
     : 'Through your own Claude: copy the prompt, paste it there with your CV under it, then paste its answer here. Your CV is never saved.';
+  const sumBtn = s.ready ? '<button type="button" class="btn btn-small" data-action="copy-summary-prompt">Copy the prompt</button>' : '';
   return `<div class="plan life dir">
     <a class="dir-back btn-link" href="#goals">${BACK_ICON}<span>Life Planning</span></a>
     <h1 class="plan-title">Direction</h1>
@@ -2374,9 +2380,9 @@ function renderDirection() {
     <ol class="dir-steps">
       ${step(1, !!d.doneAt && !tooFew, 'Questionnaire', quizText, quizBtn)}
       ${step(2, told === 3, 'Three stories', storyText, `<a class="btn btn-small" href="#stories">${told === 3 ? 'Edit' : told ? 'Continue' : 'Tell them'}</a>`)}
-      ${step(3, hasSummary, 'Make my summary', sumText, '<button type="button" class="btn btn-small" data-action="copy-summary-prompt">Copy the prompt</button>')}
+      ${step(3, s.made, 'Make my summary', sumText, sumBtn)}
     </ol>
-    ${summaryBoxHTML()}
+    ${s.ready ? summaryBoxHTML() : ''}
     ${directionResultsHTML()}
   </div>`;
 }
@@ -2396,12 +2402,12 @@ function evidenceHTML(e) {
   return lines.map(([src, text]) => `<p class="dir-ev"><span class="dir-src">${src}</span><span>${text}</span></p>`).join('');
 }
 
-function mineFormHTML(side, see, skip = []) {
+function mineFormHTML(side, left, codes) {
+  if (!codes.length) return '';
   if (ui.dirAdd !== side) {
-    const left = see.mineLeft[side];
     return left > 0 ? `<button type="button" class="btn-link" data-action="mine-open" data-side="${side}">+ Add one of mine${left === 1 ? ' (1 left)' : ''}</button>` : '';
   }
-  const opts = see.addable.filter((c) => !skip.includes(c)).map((c) => `<option value="${c}">${esc(R.STRENGTH_NAMES[c])}</option>`).join('');
+  const opts = codes.map((c) => `<option value="${c}">${esc(R.STRENGTH_NAMES[c])}</option>`).join('');
   return `<div class="dir-add" data-side="${side}">
       <label class="field-label" for="mine-code">Which ${side}?</label>
       <select class="input" id="mine-code">${opts}</select>
@@ -2411,13 +2417,16 @@ function mineFormHTML(side, see, skip = []) {
     </div>`;
 }
 
+// A fold on the Direction page keeps its place (open or closed) through any redraw,
+// so the minute clock or a sync never closes what he is reading.
+const foldOpen = (key) => (ui.dirFolds && ui.dirFolds[key] ? ' open' : '');
 const andList = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const ABOUT_PARTS = [['what', 'What it is'], ['life', 'In your life'], ['good', 'Why it helps'], ['watch', 'When it can play against you']];
 
 // Circle 1, the summary (his brief, Dec 8): the strongest strengths by how many sources agree,
 // the story his Claude wrote, each strength folded, hard skills beside it, the CV alert, and the notice.
 function summaryHTML(d, s) {
-  const sum = d.summary && typeof d.summary === 'object' && d.summary.at ? d.summary : null;
+  const sum = s.made ? d.summary : null;
   const names = `<p class="dir-sum-lead">Based on what we could review, these are your strongest strengths:</p>
     <ul class="dir-names">${s.list.map((x) => `<li>${esc(x.name)}</li>`).join('')}</ul>`;
   const notice = `<p class="dir-notice">${esc(s.notice)}</p>`;
@@ -2426,27 +2435,28 @@ function summaryHTML(d, s) {
       <div class="dir-sum-main">
         ${names}
         <div class="dir-make">
-          <p>Your Claude can turn these into a short story about you.</p>
+          <p>${s.stale ? 'You took the questionnaire again, so your summary needs to be made again.' : 'Your Claude can turn these into a short story about you.'}</p>
           <button type="button" class="btn btn-small btn-dark" data-action="copy-summary-prompt">Make my summary</button>
         </div>
         ${notice}
       </div>
     </section>`;
   }
-  const ones = s.list.filter((x) => x.about).map((x) => `<details class="dir-one"><summary>${esc(x.name)}</summary><dl>
+  const ones = s.list.filter((x) => x.about).map((x) => `<details class="dir-one" data-fold="one-${esc(x.code)}"${foldOpen(`one-${x.code}`)}><summary>${esc(x.name)}</summary><dl>
       ${ABOUT_PARTS.filter(([k]) => x.about[k]).map(([k, label]) => `<dt>${label}</dt><dd>${esc(x.about[k])}</dd>`).join('')}
     </dl></details>`).join('');
-  const wide = window.matchMedia('(min-width: 1280px)').matches;
-  const hard = s.hard.length ? `<details class="dir-hard"${wide ? ' open' : ''}><summary>Hard skills that connect with your strengths</summary>
-      <ul>${s.hard.map((h) => `<li><span class="dir-hard-skill">${esc(h.skill)}</span><span class="dir-src">${esc(h.name)}</span>${h.line ? `<span class="dir-hard-line">${esc(h.line)}</span>` : ''}</li>`).join('')}</ul>
-    </details>` : '';
+  // Folded under the summary on a phone; always open beside it from 1280 px wide (CSS picks one).
+  const hardList = `<ul>${s.hard.map((h) => `<li><span class="dir-hard-skill">${esc(h.skill)}</span><span class="dir-src">${esc(h.name)}</span>${h.line ? `<span class="dir-hard-line">${esc(h.line)}</span>` : ''}</li>`).join('')}</ul>`;
+  const hard = s.hard.length ? `<details class="dir-hard" data-fold="hard"${foldOpen('hard')}><summary>Hard skills that connect with your strengths</summary>${hardList}</details>
+    <div class="dir-hard-wide"><h3>Hard skills that connect with your strengths</h3>${hardList}</div>` : '';
   const gaps = s.cvGaps;
   const gapDetails = gaps.filter((g) => g.detail);
   const alert = gaps.length ? `<div class="dir-alert">
       <p>Your CV does not show ${esc(andList(gaps.map((g) => g.name)))}. You may not be selling yourself well here.</p>
-      ${gapDetails.length ? `<details><summary>What your stories show</summary>${gapDetails.map((g) => `<p class="dir-ev"><span class="dir-src">${esc(g.name)}</span><span>${esc(g.detail)}</span></p>`).join('')}</details>` : ''}
+      ${gapDetails.length ? `<details data-fold="gaps"${foldOpen('gaps')}><summary>What your stories show</summary>${gapDetails.map((g) => `<p class="dir-ev"><span class="dir-src">${esc(g.name)}</span><span>${esc(g.detail)}</span></p>`).join('')}</details>` : ''}
     </div>` : '';
-  const when = fmtDay(R.toDateKey(new Date(sum.at)), { month: 'short', day: 'numeric', year: 'numeric' });
+  const madeAt = new Date(sum.at);
+  const when = Number.isNaN(madeAt.getTime()) ? '' : fmtDay(R.toDateKey(madeAt), { month: 'short', day: 'numeric', year: 'numeric' });
   return `<section class="dir-sum has-text${hard ? ' has-hard' : ''}">
     <div class="dir-sum-main">
       ${names}
@@ -2454,7 +2464,7 @@ function summaryHTML(d, s) {
       ${ones ? `<div class="dir-ones">${ones}</div>` : ''}
       ${s.personality ? `<p class="dir-par">${esc(s.personality)}</p>` : ''}
       ${alert}
-      <p class="dir-when">From your Claude, ${esc(when)}.</p>
+      <p class="dir-when">${when ? `From your Claude, ${esc(when)}.` : 'From your Claude.'}</p>
       ${notice}
     </div>
     ${hard ? `<aside class="dir-side">${hard}</aside>` : ''}
@@ -2479,18 +2489,17 @@ function directionResultsHTML() {
     ? `<div class="dir-again"><p>Start the questionnaire fresh? Your stories, your summary and your own picks stay.</p>
         <div class="dir-row"><button type="button" class="btn btn-small btn-dark" data-action="sq-again-yes">Start fresh</button><button type="button" class="btn-link" data-action="sq-again-no">Keep these answers</button></div></div>`
     : '<button type="button" class="btn-link" data-action="sq-again">Take it again</button>';
-  const codes = s.list.map((x) => x.code);
-  const from = s.ready ? `<details class="dir-from"${ui.dirAdd || ui.dirFromOpen ? ' open' : ''}><summary>Where this comes from</summary>
+  const from = s.ready ? `<details class="dir-from" data-fold="from"${ui.dirAdd ? ' open' : foldOpen('from')}><summary>Where this comes from</summary>
       <ul class="dir-list">${s.list.map((x) => `<li><h3>${esc(x.name)}</h3>${evidenceHTML(R.summaryEvidence(d, x.code))}</li>`).join('')}</ul>
-      ${mineFormHTML('strength', see, codes)}
+      ${mineFormHTML('strength', see.mineLeft.strength, s.addable)}
     </details>` : '';
   return `
-    <h2 class="pl-head">Your strengths</h2>
+    <h2 class="pl-head" id="dir-results">Your strengths</h2>
     ${notes.map((n) => `<p class="dir-note">${n}</p>`).join('')}
-    ${s.ready ? summaryHTML(d, s) : `<p class="dir-note">${see.tooFew ? 'A few more answers are needed to see them.' : 'Finish the questionnaire to see them.'}</p><p class="dir-notice">${esc(s.notice)}</p>`}
+    ${s.ready ? summaryHTML(d, s) : `<p class="dir-note">${see.done ? 'A few more answers are needed to see them.' : 'Finish the questionnaire to see them.'}</p>`}
     ${from}
-    ${see.lessUsed.length ? `<p class="dir-note dir-less">Less used for now: ${esc(see.lessUsed.join(', '))}. Not weaknesses. Something to keep in mind before you choose a direction.</p>` : ''}
-    ${see.done && !see.tooFew ? `<details class="dir-all"><summary>All 24 strengths</summary>
+    ${s.ready && see.lessUsed.length ? `<p class="dir-note dir-less">Less used for now: ${esc(see.lessUsed.join(', '))}. Not weaknesses. Something to keep in mind before you choose a direction.</p>` : ''}
+    ${s.ready ? `<details class="dir-all" data-fold="all"${foldOpen('all')}><summary>All 24 strengths</summary>
       ${tierHTML('Core', tierOf('top'))}${tierHTML('Supporting', tierOf('middle'))}${tierHTML('Less used', tierOf('bottom'))}
       <p class="dir-note">Groups compare your strengths with each other, not with other people.</p></details>` : ''}
     <div class="dir-foot">
@@ -2691,17 +2700,20 @@ const DIRECTION_ACTIONS = {
     document.getElementById('sum-box')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   },
   'sum-open': () => { ui.sumOpen = true; render(); document.getElementById('sum-text')?.focus(); },
+  'sum-close': () => { ui.sumOpen = false; ui.sumMsg = ''; ui.sumFix = ''; render(); },
   // Reads what his Claude answered. A broken answer saves nothing: the text stays and a message says why.
   'sum-read': () => {
     const box = document.getElementById('sum-text');
     const r = R.readReply(box ? box.value : '', { expect: 'summary', direction: dirNow() });
     if (!r.ok) {
+      // Kept in ui so a redraw shows them again; the keyboard is not opened again on a phone.
+      ui.sumMsg = r.message;
       ui.sumFix = r.fix || '';
       const msg = document.getElementById('sum-msg');
-      if (msg) { msg.textContent = r.message; msg.hidden = false; }
+      if (msg) { msg.textContent = r.message; msg.hidden = false; msg.scrollIntoView({ block: 'nearest' }); }
       const fix = document.getElementById('sum-fix');
       if (fix) fix.hidden = !ui.sumFix;
-      if (box) { box.setAttribute('aria-invalid', 'true'); box.focus(); }
+      if (box) box.setAttribute('aria-invalid', 'true');
       return;
     }
     const d = dirEdit();
@@ -2709,9 +2721,11 @@ const DIRECTION_ACTIONS = {
     else if (r.kind === 'direction') d.analysis = r.data;
     else if (r.kind === 'world') d.world = r.data;
     ui.sumDraft = '';
+    ui.sumMsg = '';
     ui.sumFix = '';
-    ui.sumOpen = false;
-    const said = r.kind === 'summary' ? 'Your summary is ready.' : `This is the answer for "${R.REPLY_KINDS[r.kind].title}". It is saved for that step.`;
+    // An answer for a later step is kept for then; the box stays open for the summary answer.
+    ui.sumOpen = r.kind !== 'summary';
+    const said = r.kind === 'summary' ? 'Your summary is ready.' : `This answer is for a later step, "${R.REPLY_KINDS[r.kind].title}", so it is kept for then. Paste the summary answer here.`;
     const left = r.kind === 'summary' && r.note ? ` ${r.note}` : '';
     persist([`${said}${left}`]);
   },
@@ -2761,13 +2775,28 @@ function keepStoryDraft() {
   const box = document.getElementById('st-text');
   if (box) setStoryDraft(box.dataset.kind, box.value);
 }
-// "Where this comes from" stays open through a redraw (adding or removing one of his own).
+// Every fold on the Direction page stays as he left it through a redraw (foldOpen).
 document.addEventListener('toggle', (e) => {
-  if (e.target && e.target.classList && e.target.classList.contains('dir-from')) ui.dirFromOpen = e.target.open;
+  const key = e.target && e.target.dataset ? e.target.dataset.fold : null;
+  if (key) { ui.dirFolds = ui.dirFolds || {}; ui.dirFolds[key] = e.target.open; }
+}, true);
+// "See them" on Life Planning lands on the results, not on the top of the Direction page.
+document.addEventListener('click', (e) => {
+  const card = e.target && e.target.closest ? e.target.closest('a.dir-card[data-to]') : null;
+  if (card) ui.scrollTo = card.dataset.to;
 }, true);
 document.addEventListener('input', (e) => {
   if (e.target && e.target.id === 'st-text') setStoryDraft(e.target.dataset.kind, e.target.value);
-  if (e.target && e.target.id === 'sum-text') ui.sumDraft = e.target.value;
+  if (e.target && e.target.id === 'sum-text') {
+    ui.sumDraft = e.target.value;
+    // A new paste: the message about the last one goes away.
+    if (ui.sumMsg) {
+      ui.sumMsg = '';
+      ui.sumFix = '';
+      const msg = document.getElementById('sum-msg'); if (msg) msg.hidden = true;
+      const fix = document.getElementById('sum-fix'); if (fix) fix.hidden = true;
+    }
+  }
   if (e.target && (e.target.id === 'mine-why' || e.target.id === 'sum-text')) e.target.removeAttribute('aria-invalid');
 });
 
@@ -4508,7 +4537,13 @@ document.addEventListener('pointerup', () => {
 
 // ---------- start ----------
 
-window.addEventListener('hashchange', () => { render(); view.focus({ preventScroll: true }); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => {
+  render();
+  view.focus({ preventScroll: true });
+  const to = ui.scrollTo ? document.getElementById(ui.scrollTo) : null;
+  ui.scrollTo = null;
+  if (to) to.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
+});
 
 // Ask the browser not to clear this site's data when space runs low.
 try { navigator.storage?.persist?.(); } catch { /* not supported */ }

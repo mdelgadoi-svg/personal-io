@@ -7,7 +7,7 @@ import {
   readReply, readBlock, parseFrom, cleanText, verifyQuote, withSummary, strengthSummary, nowView, nowExtra,
   summaryPrompt, directionPrompt, worldPrompt, mergeDirection, strengthResult, latestStory, strengthsISee, summaryEvidence,
   ESTIMATE_NOTICE, PASTE_AGAIN, PROMPT_INPUTS, FUTURE_KINDS, FUTURE_WORDS, SUMMARY_MIN, SUMMARY_MAX,
-  STRENGTH_NAMES, STORY_KINDS, SOURCE_CODES,
+  STRENGTH_NAMES, STORY_KINDS, SOURCE_CODES, summaryStale,
 } from '../js/rules.js';
 
 const ROOT = new URL('../', import.meta.url);
@@ -749,4 +749,52 @@ test('summaryEvidence: the level word, the stories (tag or checked quote), the C
   assert.equal(summaryEvidence(own, 'ZES').mine, 'I bring energy');
   assert.equal(summaryEvidence(own, 'ZES').mineId, 'm9');
   assert.equal(summaryEvidence(own, 'ZES').level, '', 'not in her core list: no level word');
+});
+
+// ---------- v2.9: fixes from the review ----------
+
+test('what he adds never pushes another strength out; equal ones stay A to Z', () => {
+  const base = { ...PEOPLE.a.direction, cv: { at: AT, items: [] }, summary: undefined, mine: [], stories: PEOPLE.a.direction.stories.map((s) => ({ ...s, tags: [] })) };
+  const { top, bottom } = strengthResult(base);
+  const before = strengthSummary(base).list.map((x) => x.code);
+  assert.equal(before.length, SUMMARY_MIN, 'only the questionnaire: the core list fills in to 3');
+  const pick = Object.keys(STRENGTH_NAMES).find((c) => !top.includes(c) && !bottom.includes(c));
+  const own = { ...base, mine: [{ id: 'm1', code: pick, side: 'strength', why: 'I see it', at: AT, upd: AT }] };
+  const after = strengthSummary(own).list.map((x) => x.name);
+  assert.equal(after.length, SUMMARY_MIN + 1);
+  before.forEach((c) => assert.ok(after.includes(STRENGTH_NAMES[c]), `${c} stays`));
+  assert.deepEqual(after, [...after].sort((a, b) => a.localeCompare(b)), 'one source each: A to Z');
+});
+
+test('he can add any strength the summary left out, a core one or a less used one', () => {
+  const base = { ...PEOPLE.a.direction, cv: { at: AT, items: [] }, summary: undefined, mine: [], stories: PEOPLE.a.direction.stories.map((s) => ({ ...s, tags: [] })) };
+  const { top, bottom } = strengthResult(base);
+  const s = strengthSummary(base);
+  const shown = s.list.map((x) => x.code);
+  const leftOut = top.filter((c) => !shown.includes(c));
+  assert.ok(leftOut.length, 'her core list is longer than the summary');
+  leftOut.forEach((c) => assert.ok(s.addable.includes(c), `${c} can be added`));
+  assert.ok(s.addable.includes(bottom[0]), 'a less used one can be added');
+  shown.forEach((c) => assert.ok(!s.addable.includes(c)));
+  const own = { ...base, mine: [{ id: 'm1', code: leftOut[0], side: 'strength', why: 'I see it', at: AT, upd: AT }] };
+  assert.ok(!strengthSummary(own).addable.includes(leftOut[0]), 'not twice');
+});
+
+test('a summary made before the questionnaire was taken again is stale: names stay, its words go', () => {
+  const d = filled('a');
+  assert.equal(summaryStale(d), false);
+  const ok = strengthSummary(d);
+  assert.ok(ok.made && ok.paragraph && ok.hard.length && ok.list.some((x) => x.about));
+  const later = { ...d, doneAt: new Date(Date.parse(d.summary.at) + 60000).toISOString() };
+  assert.equal(summaryStale(later), true);
+  const s = strengthSummary(later);
+  assert.ok(s.ready && s.list.length >= SUMMARY_MIN, 'the names still show');
+  assert.ok(!s.made && s.stale);
+  assert.equal(s.paragraph, '');
+  assert.equal(s.personality, '');
+  assert.deepEqual(s.hard, []);
+  assert.ok(s.list.every((x) => x.about === null));
+  // A date that cannot be read is never stale.
+  assert.equal(summaryStale({ ...later, summary: { ...later.summary, at: 'not a date' } }), false);
+  assert.equal(summaryStale({ ...d, doneAt: null }), false, 'during a new round: not stale yet');
 });

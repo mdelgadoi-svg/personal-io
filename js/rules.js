@@ -2120,7 +2120,7 @@ export function strengthSummary(direction, config = CONFIG) {
   const d = direction || {};
   const see = strengthsISee(d, config);
   const sum = d.summary && typeof d.summary === 'object' ? d.summary : null;
-  const out = { ready: false, list: [], cvGaps: [], hard: [], paragraph: '', personality: '', at: sum ? sum.at || null : null, notice: ESTIMATE_NOTICE };
+  const out = { ready: false, made: false, stale: false, list: [], cvGaps: [], hard: [], addable: [], paragraph: '', personality: '', at: sum ? sum.at || null : null, notice: ESTIMATE_NOTICE };
   if (!see.done || see.tooFew) return out;
   const { top, bottom } = see.result;
   const stories = storyTexts(d);
@@ -2137,10 +2137,11 @@ export function strengthSummary(direction, config = CONFIG) {
   const sourcesOf = (c) => [top.includes(c) && 'quiz', (tagged.has(c) || readInStory.has(c)) && 'story', cvCodes.has(c) && 'cv', mine.has(c) && 'mine'].filter(Boolean);
   const byName = (a, b) => NAMES[a].localeCompare(NAMES[b]);
   const all = new Set([...top, ...tagged, ...readInStory, ...cvCodes, ...mine]);
-  // In: two sources or more, and every strength he added himself (his word counts on its own).
-  let list = [...all].filter((c) => NAMES[c] && (!bottom.includes(c) || mine.has(c)) && (sourcesOf(c).length >= 2 || mine.has(c)))
-    .sort((a, b) => sourcesOf(b).length - sourcesOf(a).length || byName(a, b));
-  [...top].sort(byName).forEach((c) => { if (list.length < SUMMARY_MIN && !list.includes(c)) list.push(c); });
+  // In: two sources or more, filled to 3 from the core list, A to Z; then every strength he added
+  // himself (his word counts on its own). What he adds never pushes another one out.
+  const base = [...all].filter((c) => NAMES[c] && !mine.has(c) && !bottom.includes(c) && sourcesOf(c).length >= 2);
+  [...top].sort(byName).forEach((c) => { if (base.length < SUMMARY_MIN && !base.includes(c) && !mine.has(c)) base.push(c); });
+  let list = [...base, ...mine].sort((a, b) => sourcesOf(b).length - sourcesOf(a).length || byName(a, b));
   // Cut at 7, never cutting what he added himself.
   const keep = new Set([...list.filter((c) => mine.has(c)), ...list.filter((c) => !mine.has(c)).slice(0, Math.max(0, SUMMARY_MAX - mine.size))]);
   list = list.filter((c) => keep.has(c));
@@ -2154,17 +2155,37 @@ export function strengthSummary(direction, config = CONFIG) {
       .sort((a, b) => (misses[b] ? 1 : 0) - (misses[a] ? 1 : 0))
       .slice(0, 3).map((c) => ({ code: c, name: NAMES[c], detail: misses[c] || '' }))
     : [];
-  const about = (sum && sum.about) || {};
+  // A summary made before this round of the questionnaire was finished no longer matches it: its words
+  // are not shown until his Claude makes it again (the names and the evidence still are).
+  const stale = summaryStale(d);
+  const made = !!(sum && sum.at) && !stale;
+  const about = (made && sum.about) || {};
   return {
     ...out,
     ready: true,
+    made,
+    stale,
     list: list.map((c) => ({ code: c, name: NAMES[c], sources: sourcesOf(c), about: about[c] || null })),
     cvGaps,
     // Hard skills only for strengths in the summary.
-    hard: arr(sum && sum.hard).filter((h) => h && h.skill && NAMES[h.code] && list.includes(h.code)).map((h) => ({ ...h, name: NAMES[h.code] })),
-    paragraph: (sum && sum.paragraph) || '',
-    personality: (sum && sum.personality) || '',
+    hard: made ? arr(sum.hard).filter((h) => h && h.skill && NAMES[h.code] && list.includes(h.code)).map((h) => ({ ...h, name: NAMES[h.code] })) : [],
+    paragraph: (made && sum.paragraph) || '',
+    personality: (made && sum.personality) || '',
+    // What he can still add as his own: any strength not in the summary (a core one it left out,
+    // or a less used one he sees in himself).
+    addable: Object.keys(NAMES).filter((c) => !list.includes(c) && !mine.has(c)).sort(byName),
   };
+}
+
+// True when the summary was made before the questionnaire was last finished ("Take it again"),
+// so it no longer matches his answers. A date that cannot be read never counts as stale.
+export function summaryStale(direction) {
+  const d = direction || {};
+  const sum = d.summary && typeof d.summary === 'object' ? d.summary : null;
+  if (!sum || !sum.at || !d.doneAt) return false;
+  const made = Date.parse(sum.at);
+  const done = Date.parse(d.doneAt);
+  return Number.isFinite(made) && Number.isFinite(done) && made < done;
 }
 
 // "Where this comes from", for one strength of the summary: the questionnaire's level word (only for
