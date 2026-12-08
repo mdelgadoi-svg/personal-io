@@ -1,0 +1,27 @@
+Here is your block. I only used your CV, your stories and the list you gave me.
+
+=== PERSONAL IO START: SUMMARY ===
+CV: read
+Strength: Curiosity | Built the waiting list tracker used in every handover
+Strength: Perseverance | Automated the weekly reports with SQL
+Strength: Teamwork | Trained 20 nurses on the records system
+Strength: Love of Learning | Online certificate in data analysis, then SQL and Python on her own
+Story strength: Curiosity | from: story:flow | quote: "I kept asking why the numbers in our hospital reports did not match"
+Story strength: Kindness | from: story:help | quote: "I sit with them, I listen first"
+Hard skill: SQL | strength: Curiosity | You use SQL to chase the question of why the numbers do not match
+Hard skill: Power BI | strength: Perseverance | Dashboards that you test and fix until people really use them
+Hard skill: Clinical workflows | strength: Teamwork | Years on the ward help you build tools that nurses want
+CV misses: Kindness | Your stories show you make time for new nurses; the CV says you trained them, not how you care for them
+Lives in: Valencia, Spain
+Does now: Clinical data analyst at a public hospital
+Did before: Nurse on a surgical ward, 2018 to 2023
+Paragraph: Based on your experiences, it looks like you use your curiosity to turn messy hospital numbers into tools that help patients. You keep going until something really works, and you do it with people, not for them. You learn fast and you share what you learn.
+About: Curiosity | what: Wanting to know why things are the way they are | life: You asked why the reports did not match and learned SQL to find out | good: It finds problems other people walk past | watch: It can pull you into new questions when the deadline needs one answer | from: quiz, story:flow, cv
+About: Love of Learning | what: Enjoying getting better at something new | life: A free course on a Sunday turned into a notebook full of queries | good: You stay current without anyone pushing you | watch: You may keep learning when it is time to ship | from: quiz, story:flow, cv
+About: Perseverance | what: Finishing what you start, even when it is slow | life: Two weeks after your shifts until the waiting list was clear | good: Hard projects in hospitals need someone who does not drop them | watch: You may keep pushing alone instead of asking for help | from: quiz, story:best, cv
+About: Teamwork | what: Doing your part so the group works | life: Your team works better when nobody is left behind | good: Data tools only work when the team uses them | watch: You may take on other people's work to keep the peace | from: quiz, story:help, cv
+About: Kindness | what: Doing good for others without being asked | life: New nurses come to you and one stayed because you made time for her | good: People trust you, so they tell you the real problems | watch: Your time can disappear into helping | from: quiz, story:help
+Personality: You are curious, steady and warm, and you work very well in small teams that fix real problems close to the people they serve.
+=== PERSONAL IO END ===
+
+Let me know if you want me to change anything.

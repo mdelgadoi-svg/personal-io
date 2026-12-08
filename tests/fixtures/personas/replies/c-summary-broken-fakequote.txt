@@ -1,0 +1,8 @@
+=== PERSONAL IO START: SUMMARY ===
+CV: read
+Strength: Teamwork | Scheduled meetings for a team of 15
+Story strength: Leadership | from: story:best | quote: "I directed a team of twenty actors at the wedding"
+Story strength: Humor | from: story:flow | quote: "twelve pages about the printer that only works on Fridays"
+Paragraph: Based on your experiences, it looks like you turn ordinary moments into stories people remember.
+About: Humor | what: Making people laugh | life: The printer comic | good: Hard topics become easier | watch: Not every room wants a joke | from: quiz, story:flow
+=== PERSONAL IO END ===

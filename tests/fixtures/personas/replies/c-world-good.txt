@@ -1,0 +1,15 @@
+=== PERSONAL IO START: WORLD ===
+Sector: Illustration and visual communication for companies | place: Rotterdam, Netherlands
+Now: Example fact for a test: companies use more visual internal communication | source: Example public report (test fixture) | date: 2026-10
+Easy: Example reason: few illustrators also understand office life | source: Example report (test fixture) | date: 2026-09
+Hard: Example reason: freelance illustration pay is uneven | source: Example report (test fixture) | date: 2026-08
+Recommendation: niche | Comics for safety and onboarding at logistics companies
+Recommendation: place | Amsterdam, with more design studios
+Recommendation: sector | Learning and training departments, which need the same skill
+Test: Make one onboarding comic for your own company and ask five people what they remember a week later
+Library search: comics workplace learning effectiveness
+Goal: Finish a portfolio of ten work comics | why: It is what studios and clients ask to see | need: High, the first step to every other goal | from: m6, ultimate, web
+Need: Work as an illustrator | High, it is the path to the studio
+Quarter: Ten finished comics and one internal newsletter with drawings | goal: Finish a portfolio of ten work comics
+Week: Draw the next comic | goal: Finish a portfolio of ten work comics | steps: Pick the funny moment from this week (5 min); Sketch the first panel (15 min); Ink all pages (90 min)
+=== PERSONAL IO END ===

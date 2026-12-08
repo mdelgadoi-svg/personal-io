@@ -1,0 +1,14 @@
+Sure! Here it is:
+
+```
+**=== PERSONAL IO START: SUMMARY ===**
+- **CV:** read
+- **Strength:** curiosity | Built the waiting list tracker used in every handover
+- **STRENGTH:** Perseverance (Industry) | Automated the weekly reports with SQL
+1. **Story strength:** Curiosity | from: story flow | quote: "I kept asking why the numbers in our hospital reports did not match"
+2. **Paragraph:** Based on your experiences, it looks like you use your curiosity to turn messy numbers into tools
+   that help patients and the nurses around you.
+* **About:** Curiosity | what: Wanting to know why | life: You learned SQL to find out | good: It finds problems | watch: It can pull you away from the deadline (from: quiz, cv)
+* **Personality:** You are curious and steady.
+**=== PERSONAL IO END ===**
+```

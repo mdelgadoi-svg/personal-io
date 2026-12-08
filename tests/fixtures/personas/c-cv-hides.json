@@ -1,0 +1,219 @@
+{
+  "fictional": true,
+  "name": "Sara (fictional)",
+  "about": "Her CV does not show her strengths: the stories are full of creativity, humor and people sense; the CV is a plain list of office tasks.",
+  "expect": {
+    "summary": [
+      "Humor",
+      "Kindness",
+      "Originality / Creativity",
+      "Perspective",
+      "Social Intelligence"
+    ],
+    "cvGaps": [
+      "Humor",
+      "Kindness",
+      "Originality / Creativity"
+    ]
+  },
+  "goals": [
+    {
+      "id": "g1",
+      "title": "Work as an illustrator",
+      "why": "Drawing is when I feel most myself"
+    },
+    {
+      "id": "life",
+      "title": "Keep life running",
+      "why": ""
+    }
+  ],
+  "cv": "Sara Linde (fictional). Rotterdam, Netherlands.\nOffice assistant, logistics company (2020 to now): data entry for shipments; scheduled meetings for a team of 15; kept supplier files up to date.\nReceptionist, dental clinic (2017 to 2020): answered the phone; booked appointments.\nEducation: secretarial diploma (2017).\nSkills: Excel, Outlook, typing 70 words per minute.",
+  "direction": {
+    "round": 1,
+    "answers": {
+      "1": 1,
+      "2": 1,
+      "3": 4,
+      "4": 3,
+      "5": 3,
+      "6": 2,
+      "7": 3,
+      "8": 4,
+      "9": 2,
+      "10": 3,
+      "11": 3,
+      "12": 3,
+      "13": 2,
+      "14": 1,
+      "15": 3,
+      "16": 5,
+      "17": 2,
+      "18": 2,
+      "19": 2,
+      "20": 1,
+      "21": 2,
+      "22": 1,
+      "23": 1,
+      "24": 1,
+      "25": 5,
+      "26": 5,
+      "27": 3,
+      "28": 2,
+      "29": 3,
+      "30": 3,
+      "31": 3,
+      "32": 3,
+      "33": 4,
+      "34": 3,
+      "35": 3,
+      "36": 3,
+      "37": 3,
+      "38": 1,
+      "39": 3,
+      "40": 1,
+      "41": 3,
+      "42": 3,
+      "43": 5,
+      "44": 2,
+      "45": 3,
+      "46": 5,
+      "47": 5,
+      "48": 5,
+      "49": 5,
+      "50": 1,
+      "51": 2,
+      "52": 3,
+      "53": 3,
+      "54": 4,
+      "55": 4,
+      "56": 4,
+      "57": 5,
+      "58": 3,
+      "59": 3,
+      "60": 3,
+      "61": 3,
+      "62": 5,
+      "63": 4,
+      "64": 5,
+      "65": 2,
+      "66": 4,
+      "67": 1,
+      "68": 5,
+      "69": 4,
+      "70": 1,
+      "71": 5,
+      "72": 1,
+      "73": 1,
+      "74": 5,
+      "75": 3,
+      "76": 3,
+      "77": 3,
+      "78": 2,
+      "79": 2,
+      "80": 4,
+      "81": 1,
+      "82": 3,
+      "83": 3,
+      "84": 3,
+      "85": 3,
+      "86": 5,
+      "87": 2,
+      "88": 1,
+      "89": 2,
+      "90": 4,
+      "91": 5,
+      "92": 5,
+      "93": 2,
+      "94": 5,
+      "95": 1,
+      "96": 5
+    },
+    "pageSecs": {
+      "0": 80,
+      "1": 80,
+      "2": 80,
+      "3": 80,
+      "4": 80,
+      "5": 80,
+      "6": 80,
+      "7": 80,
+      "8": 80,
+      "9": 80,
+      "10": 80,
+      "11": 80
+    },
+    "page": 0,
+    "startedAt": "2026-12-01T09:00:00.000Z",
+    "doneAt": "2026-12-01T09:20:00.000Z",
+    "stories": [
+      {
+        "id": "cs1",
+        "kind": "best",
+        "text": "For my friend's wedding I wrote and staged a short play about how the couple met, with puppets I made from old socks. Everyone was crying from laughing, and the bride said it was the best part of the day.",
+        "tags": [
+          "ORI",
+          "SIQ"
+        ],
+        "at": "2026-12-01T10:00:00.000Z",
+        "upd": "2026-12-01T10:00:00.000Z"
+      },
+      {
+        "id": "cs2",
+        "kind": "flow",
+        "text": "I lose track of time drawing comics about the strange things that happen in our office. One evening I drew twelve pages about the printer that only works on Fridays and posted them in the kitchen. People still ask for the next one.",
+        "tags": [
+          "ORI",
+          "HUM"
+        ],
+        "at": "2026-12-01T10:00:00.000Z",
+        "upd": "2026-12-01T10:00:00.000Z"
+      },
+      {
+        "id": "cs3",
+        "kind": "help",
+        "text": "When two colleagues stopped talking to each other, people came to me because I notice how everyone feels. I invited both for coffee, listened to each side, and helped them see the bigger picture of the project. They work together again.",
+        "tags": [
+          "KIN",
+          "PER",
+          "SIQ"
+        ],
+        "at": "2026-12-01T10:00:00.000Z",
+        "upd": "2026-12-01T10:00:00.000Z"
+      },
+      {
+        "id": "cf1",
+        "kind": "y10",
+        "text": "In five to ten years I run a small studio that makes comics for companies, to explain hard things in a way people remember. A safety rule, a new process, a change nobody likes: we turn it into a short story with characters people love. We are four people, two illustrators, one writer and me, and we work from a bright room near the harbour. I still draw every day, but I also talk with clients and help them see what their people really feel. I am known for making serious topics a little funny without making them small. I give one talk a year at a design school about drawing at work. I bike to the studio, I have a dog, and I take long summer holidays because the studio does not need me every day. When I see one of our comics pinned on a kitchen wall in some office, I feel the same joy I felt with the printer comic.",
+        "tags": [],
+        "at": "2026-12-03T12:00:00.000Z",
+        "upd": "2026-12-03T12:00:00.000Z"
+      },
+      {
+        "id": "cf2",
+        "kind": "y3",
+        "text": "In two or three years I work as an in house illustrator for a company, or as a communication designer who draws. I make the internal newsletter, the posters for the kitchen and short comics that explain new rules. I have a portfolio online with thirty pieces and some freelance clients on the side, so I learn how to price my work. I finished an evening course in illustration and I use a drawing tablet every day. My colleagues come to me when something needs to be explained in a friendly way, and my manager gives me time for it instead of seeing it as a hobby. I still help people who are fighting, because that does not go away, but now it is part of my job to understand them. I earn a little more than now, and I am not afraid anymore to say that I am an illustrator when someone asks what I do.",
+        "tags": [],
+        "at": "2026-12-03T12:10:00.000Z",
+        "upd": "2026-12-03T12:10:00.000Z"
+      },
+      {
+        "id": "cf3",
+        "kind": "m6",
+        "text": "In the next three to six months I want to build a portfolio with ten finished comics, one every two weeks, about work life and the small funny things that happen in offices. I want to take a short illustration course on Saturday mornings, maybe at the community art school near my flat. I want to talk with three designers or illustrators to ask how they started and what they wish they had known. I will ask my manager if I can make the next internal newsletter with drawings, as a test. I want to post one comic a month online, even if only my friends see it at first. I also want to keep my evenings calm, so I draw for one hour and then stop, instead of staying up until two in the morning. If a colleague asks me to draw something for a birthday or a farewell, I will say yes and add it to the portfolio.",
+        "tags": [],
+        "at": "2026-12-03T12:20:00.000Z",
+        "upd": "2026-12-03T12:20:00.000Z"
+      }
+    ],
+    "mine": [],
+    "earlier": [],
+    "now": {
+      "live": "",
+      "doing": "",
+      "before": "",
+      "upd": "2026-12-02T12:00:00.000Z",
+      "extra": []
+    }
+  }
+}

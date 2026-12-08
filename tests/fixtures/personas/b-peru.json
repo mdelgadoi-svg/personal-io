@@ -1,0 +1,221 @@
+{
+  "fictional": true,
+  "name": "Diego (fictional)",
+  "about": "The brief's example: lives in Peru, not studying, wants to work at Anthropic in the long term, and nothing in the short or mid term goes toward technology. The analysis must find that dissonance.",
+  "expect": {
+    "summary": [
+      "Leadership",
+      "Zest / Vitality",
+      "Hope",
+      "Humor",
+      "Kindness"
+    ],
+    "cvGaps": [
+      "Hope",
+      "Humor",
+      "Kindness"
+    ],
+    "openFrom": [
+      "y10",
+      "m6"
+    ]
+  },
+  "goals": [
+    {
+      "id": "g1",
+      "title": "Grow the family shop",
+      "why": "My parents can rest"
+    },
+    {
+      "id": "life",
+      "title": "Keep life running",
+      "why": ""
+    }
+  ],
+  "cv": "Diego Paredes (fictional). Arequipa, Peru.\nSales lead, family textile shop (2019 to now): leads a team of 4 sellers in high season; runs the stand at regional craft fairs; grew fair sales every year.\nFront desk, small hotel (2016 to 2019): welcomed guests in Spanish and basic English.\nEducation: secondary school (2015).\nLanguages: Spanish (native), English (basic).",
+  "direction": {
+    "round": 1,
+    "answers": {
+      "1": 4,
+      "2": 3,
+      "3": 3,
+      "4": 4,
+      "5": 2,
+      "6": 2,
+      "7": 3,
+      "8": 2,
+      "9": 1,
+      "10": 4,
+      "11": 2,
+      "12": 3,
+      "13": 5,
+      "14": 3,
+      "15": 2,
+      "16": 1,
+      "17": 4,
+      "18": 5,
+      "19": 1,
+      "20": 1,
+      "21": 1,
+      "22": 3,
+      "23": 1,
+      "24": 1,
+      "25": 4,
+      "26": 2,
+      "27": 2,
+      "28": 3,
+      "29": 3,
+      "30": 3,
+      "31": 3,
+      "32": 3,
+      "33": 4,
+      "34": 3,
+      "35": 3,
+      "36": 4,
+      "37": 4,
+      "38": 3,
+      "39": 3,
+      "40": 5,
+      "41": 5,
+      "42": 1,
+      "43": 4,
+      "44": 1,
+      "45": 5,
+      "46": 3,
+      "47": 4,
+      "48": 5,
+      "49": 3,
+      "50": 4,
+      "51": 3,
+      "52": 3,
+      "53": 4,
+      "54": 2,
+      "55": 2,
+      "56": 3,
+      "57": 5,
+      "58": 3,
+      "59": 3,
+      "60": 4,
+      "61": 1,
+      "62": 3,
+      "63": 2,
+      "64": 1,
+      "65": 1,
+      "66": 5,
+      "67": 1,
+      "68": 5,
+      "69": 5,
+      "70": 3,
+      "71": 5,
+      "72": 1,
+      "73": 3,
+      "74": 3,
+      "75": 3,
+      "76": 2,
+      "77": 4,
+      "78": 3,
+      "79": 3,
+      "80": 2,
+      "81": 1,
+      "82": 3,
+      "83": 4,
+      "84": 3,
+      "85": 1,
+      "86": 3,
+      "87": 3,
+      "88": 5,
+      "89": 1,
+      "90": 1,
+      "91": 5,
+      "92": 5,
+      "93": 1,
+      "94": 4,
+      "95": 1,
+      "96": 5
+    },
+    "pageSecs": {
+      "0": 80,
+      "1": 80,
+      "2": 80,
+      "3": 80,
+      "4": 80,
+      "5": 80,
+      "6": 80,
+      "7": 80,
+      "8": 80,
+      "9": 80,
+      "10": 80,
+      "11": 80
+    },
+    "page": 0,
+    "startedAt": "2026-12-01T09:00:00.000Z",
+    "doneAt": "2026-12-01T09:20:00.000Z",
+    "stories": [
+      {
+        "id": "bs1",
+        "kind": "best",
+        "text": "During the tourist season the shop was full and two of our sellers were sick. I organized my cousins in shifts, gave each one a corner of the shop, and kept everyone laughing so nobody got tired. We sold more that week than in the whole month before.",
+        "tags": [
+          "LEA",
+          "HUM"
+        ],
+        "at": "2026-12-01T10:00:00.000Z",
+        "upd": "2026-12-01T10:00:00.000Z"
+      },
+      {
+        "id": "bs2",
+        "kind": "flow",
+        "text": "Preparing the stand for the craft fair in the main square, I spent the whole day arranging the sweaters by color and talking with every person who walked by. I did not eat until the evening and I did not notice.",
+        "tags": [
+          "ZES"
+        ],
+        "at": "2026-12-01T10:00:00.000Z",
+        "upd": "2026-12-01T10:00:00.000Z"
+      },
+      {
+        "id": "bs3",
+        "kind": "help",
+        "text": "My younger brother failed two courses and wanted to leave school. I went with him to talk to his teachers, I helped him make a plan for each week, and I kept telling him it was going to work. He finished the year.",
+        "tags": [
+          "KIN",
+          "HOP"
+        ],
+        "at": "2026-12-01T10:00:00.000Z",
+        "upd": "2026-12-01T10:00:00.000Z"
+      },
+      {
+        "id": "bf1",
+        "kind": "y10",
+        "text": "In five to ten years I work at Anthropic. I am part of the team that helps small businesses use AI, because I know how a family shop works from the inside and I know what owners are afraid of. I speak English every day at work and I travel to San Francisco a few times a year, but I can also work from Peru some months. I explain the tools in a simple way, with jokes, the way I explain our sweaters to tourists, and people trust me. My parents are proud and they do not need to work so hard anymore, because the shop is in good hands with my cousins. I still go to the craft fairs in December because I love them. I have a small apartment with a view of the volcano and I host dinners for friends. I feel that my work matters for people like my family all over the world, and that the energy I bring to a room still makes a difference.",
+        "tags": [],
+        "at": "2026-12-03T11:00:00.000Z",
+        "upd": "2026-12-03T11:00:00.000Z"
+      },
+      {
+        "id": "bf2",
+        "kind": "y3",
+        "text": "In two or three years we open a second shop in Cusco, near the main square, where there are more tourists all year. I manage six people between the two shops and I train each new seller myself, with the same shifts and the same jokes that work in Arequipa. We sell at the big fair in Lima every July and we have a few hotel clients who buy our scarves as gifts for their guests. My mother designs the new collection and I choose the colors that sell. I travel every week between the two cities by bus and I know every driver. The family business is stable and my parents only come to the shop when they want to. I still do not study, because the shop takes all my time, but I am happy with how the team works. I would like a small car by then, so I can carry the stock myself and not depend on anyone for the fairs.",
+        "tags": [],
+        "at": "2026-12-03T11:10:00.000Z",
+        "upd": "2026-12-03T11:10:00.000Z"
+      },
+      {
+        "id": "bf3",
+        "kind": "m6",
+        "text": "In the next three to six months I want to sell more at the local fairs this season. I am preparing new designs with my mother, with brighter colors for the young tourists who come in groups. I want to hire one more seller for the high season and train her in the first week of January. I am going to organize the stock in a new notebook so we know which sizes are missing before the weekend, and I want to paint the front of the shop so people see it from the corner. I also want to talk with two hotels near the square to leave a small display of our scarves in their lobby. On Sundays I want to rest and play football with my cousins, because last year I worked every day and I was always tired. If everything goes well, by June we will have enough savings to start thinking about the second shop in Cusco.",
+        "tags": [],
+        "at": "2026-12-03T11:20:00.000Z",
+        "upd": "2026-12-03T11:20:00.000Z"
+      }
+    ],
+    "mine": [],
+    "earlier": [],
+    "now": {
+      "live": "",
+      "doing": "I run sales at my family shop. I am not studying.",
+      "before": "",
+      "upd": "2026-12-02T11:00:00.000Z",
+      "extra": []
+    }
+  }
+}

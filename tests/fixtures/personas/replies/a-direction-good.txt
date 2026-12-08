@@ -1,0 +1,11 @@
+=== PERSONAL IO START: DIRECTION ===
+Connection: Your dashboard work today is the first step of the regional team you want to lead | from: now, m6, y10
+Connection: The course you are taking now leads to the certificate in 2 to 3 years | from: m6, y3
+Connection: Mentoring young analysts later grows from training nurses now | from: now, y10
+Resolved: You worried about leading without a title; you said you will ask your manager for the project in a calm meeting | from: m6, chat
+Open: You want to stop at seven in the evening, but the plan for the next months is full. Which part can wait? | from: m6
+In 5 to 10 years: I lead a small public health data team for the regional health service, building tools with nurses and doctors so patients are seen sooner.
+In 2 to 3 years: I am a senior analyst leading the waiting time project across three hospitals, with a certificate in health data science.
+In 3 to 6 months: I finish the course, ship the dashboard for my hospital, present it in March and ask to lead the next step.
+Ultimate goal: Lead a public health data team that helps patients get seen sooner | from: y10, chat
+=== PERSONAL IO END ===

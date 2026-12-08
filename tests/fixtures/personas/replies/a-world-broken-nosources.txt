@@ -1,0 +1,7 @@
+=== PERSONAL IO START: WORLD ===
+Sector: Public health data and analytics | place: Valencia, Spain
+Now: Hospitals in the region are hiring a lot of data people right now
+Now: Health spending keeps rising
+Easy: Hospitals need people who know the ward
+Recommendation: niche | Patient flow analytics
+=== PERSONAL IO END ===
