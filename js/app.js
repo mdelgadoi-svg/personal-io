@@ -275,6 +275,8 @@ function render() {
   else if (tab === 'direction') view.innerHTML = renderDirection();
   else if (tab === 'strengths') view.innerHTML = renderStrengths();
   else if (tab === 'stories') view.innerHTML = renderStories();
+  else if (tab === 'results') view.innerHTML = renderResults();
+  else if (tab === 'going' || tab === 'world') view.innerHTML = renderCircleLater(tab);
   else if (tab === 'backlog') view.innerHTML = renderBacklog();
   else if (tab === 'plan') view.innerHTML = renderPlan();
   else if (tab === 'play') view.innerHTML = Play.render();
@@ -1794,7 +1796,7 @@ function followTick(section = follow.section) {
       follow.sitMs += delta;
       // Life Planning is the home page now: a tab left open there is not planning. Count it only within 2 min of a tap or key.
       // Answering the strengths questions or telling a story is not over-planning (v2.7).
-      if ((follow.section !== 'life' || now - follow.lastInput < 120000) && !['strengths', 'stories'].includes(currentTab())) follow.sinceStartMs += delta;
+      if ((follow.section !== 'life' || now - follow.lastInput < 120000) && !['strengths', 'stories', 'results'].includes(currentTab())) follow.sinceStartMs += delta;
     }
   }
   follow.last = now;
@@ -2222,8 +2224,8 @@ function renderGoals() {
     <p class="lp-help">Paste it into Claude with Gmail and Google Calendar on. It reads your week, suggests 1 to 3 actions for your goals, and puts the ones you choose on your calendar${calOn ? '. They show up in Today' : ', which shows them in Today once it is connected'}.</p>`;
   return `<div class="plan life">
     <h1 class="plan-title">Life Planning</h1>
-    ${directionCardHTML()}
-    <h2 class="pl-head">Where I'm going</h2>
+    ${circlesNavHTML()}
+    <h2 class="pl-head">My goals</h2>
     ${real.length ? `<ol class="lp-goals">${real.map(goalCard).join('')}</ol>`
       : '<p class="pl-empty">Start with one goal you can reach in 1 to 3 years, and why it matters to you.</p>'}
     ${state.goals.length < S().maxGoals ? `<div class="lp-new"><button type="button" class="btn btn-small btn-dark" data-action="new-goal">+ New goal</button></div>` : ''}
@@ -2238,7 +2240,7 @@ function renderGoals() {
 // The questionnaire (96 statements, 12 pages), three spoken stories, and his CV through his own Claude.
 // Results are tiers, never ranks; his answers and stories live only in his data.
 
-const DIRECTION_TABS = ['direction', 'strengths', 'stories'];
+const DIRECTION_TABS = ['direction', 'strengths', 'stories', 'results', 'going', 'world'];
 const SCALE_WORDS = ['Not at all', 'Slightly', 'Moderately', 'Mostly', 'Completely'];
 const STORY_HELP = {
   best: 'What were you doing, who was there, and what did you do well?',
@@ -2288,55 +2290,97 @@ function flushStrengthTimer() {
   }
 }
 
-// Three circles: strengths filled, the two still to come drawn as a quiet dashed line.
-function circlesSVG(cls = '') {
+// The three circles (his briefs of Dec 5 and Dec 8). Only the first is built; the other two say what they will be.
+const CIRCLES = [
+  { n: 1, hash: 'direction', name: 'My strengths', what: 'What you do well and enjoy using.' },
+  { n: 2, hash: 'going', name: "Where I'm going", what: 'Where you are now, where you want to be, and one ultimate goal.' },
+  { n: 3, hash: 'world', name: 'What the world needs', what: 'Your sector and the economy: what is growing and where you are needed.' },
+];
+const GO_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>';
+
+// The small drawing on top of each circle's page: this circle filled, the others a quiet dashed line.
+function circlesSVG(cls = '', on = 1) {
+  const at = { 1: [42, 38], 2: [78, 38], 3: [60, 68] };
   return `<svg class="dir-svg ${cls}" viewBox="0 0 120 106" aria-hidden="true" focusable="false">
-    <circle class="c-later" cx="78" cy="38" r="30"></circle>
-    <circle class="c-later" cx="60" cy="68" r="30"></circle>
-    <circle class="c-on" cx="42" cy="38" r="30"></circle>
+    ${[1, 2, 3].filter((n) => n !== on).concat(on).map((n) => `<circle class="${n === on ? 'c-on' : 'c-later'}" cx="${at[n][0]}" cy="${at[n][1]}" r="30"></circle>`).join('')}
   </svg>`;
 }
+function circleFigureHTML(on) {
+  return `<figure class="dir-figure">
+      ${circlesSVG('dir-svg-big', on)}
+      <figcaption>${CIRCLES.map((c) => `<span${c.n === on ? ' class="on"' : ''}>${esc(c.name)}</span>`).join('')}</figcaption>
+    </figure>`;
+}
 
-// The one line about Direction on the Life Planning page.
-function directionCardHTML() {
+// Where he is in circle 1, in one line.
+function strengthsStateLine() {
   const d = dirNow();
-  let line; let btn;
-  if (d.doneAt && R.strengthsISee(d).tooFew) {
-    line = 'A few more answers are needed to see your strengths.';
-    btn = 'Answer more';
-  } else if (d.doneAt) {
-    const see = R.strengthsISee(d).strengths.map((x) => x.name);
-    line = see.length ? `Strengths I see: ${esc(see.slice(0, 2).join(', '))}${see.length > 2 ? ` and ${see.length - 2} more` : ''}.` : 'Your strengths are ready.';
-    btn = 'See them';
-  } else if (d.startedAt || answeredCount()) {
-    line = `Your strengths: page ${(d.page || 0) + 1} of ${sqPages().length}. Everything you answered is saved.`;
-    btn = 'Continue';
-  } else {
-    line = 'What you are good at, what you care about, what the world needs. It starts with your strengths, about 12 minutes.';
-    btn = 'Start';
+  const r = R.strengthResults(d);
+  if (d.doneAt && !r.ready) return 'A few more answers are needed.';
+  if (d.doneAt) {
+    const names = r.top.map((x) => x.name);
+    return `Top strengths: ${esc(names.slice(0, 2).join(', '))}${names.length > 2 ? ` and ${names.length - 2} more` : ''}.`;
   }
+  if (d.startedAt || answeredCount()) return `Page ${(d.page || 0) + 1} of ${sqPages().length}. Everything you answered is saved.`;
+  return 'Start here. About 20 minutes in all.';
+}
+
+// Direction on Life Planning (his review of v2.9): the three circles, each one a way in, and under them
+// what each one is. The drawing is for the eye and the finger; the list is the same three, for everyone.
+function circlesNavHTML() {
+  const states = { 1: strengthsStateLine(), 2: 'Coming next.', 3: 'Coming after that.' };
+  const pos = { 1: [106, 96], 2: [194, 96], 3: [150, 176] };
+  const label = { 1: [68, 86, ['My', 'strengths']], 2: [234, 86, ["Where I'm", 'going']], 3: [150, 218, ['What the', 'world needs']] };
+  const circle = (c) => {
+    const [x, y] = pos[c.n]; const [lx, ly, lines] = label[c.n];
+    return `<a href="#${c.hash}" class="circ circ-${c.n}" tabindex="-1">
+        <circle class="${c.n === 1 ? 'c-on' : 'c-later'}" cx="${x}" cy="${y}" r="86"></circle>
+        <text class="c-label" x="${lx}" y="${ly}" text-anchor="middle">${lines.map((t, i) => `<tspan x="${lx}" dy="${i ? 20 : 0}">${esc(t)}</tspan>`).join('')}</text>
+      </a>`;
+  };
   return `<h2 class="pl-head">Direction</h2>
-    <a class="dir-card" href="#direction">
-      ${circlesSVG('dir-svg-small')}
-      <span class="dir-card-text">${line}</span>
-      <span class="btn btn-small">${btn}</span>
-    </a>`;
+    <p class="circ-lede">Where the three circles meet is a direction. Pick one.</p>
+    <svg class="circ-svg" viewBox="0 0 300 272" aria-hidden="true">${[CIRCLES[2], CIRCLES[1], CIRCLES[0]].map(circle).join('')}</svg>
+    <ul class="circ-list">${CIRCLES.map((c) => `<li><a class="circ-row${c.n === 1 ? ' is-on' : ''}" href="#${c.hash}">
+        <span class="circ-n" aria-hidden="true">${c.n}</span>
+        <span class="circ-text"><span class="circ-name">${esc(c.name)}</span><span class="circ-what">${esc(c.what)}</span><span class="circ-state">${states[c.n]}</span></span>
+        <span class="circ-go">${GO_ICON}</span>
+      </a></li>`).join('')}</ul>`;
 }
 
 const STEP_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>';
 const BACK_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>';
 
+// The box where he pastes what his Claude answered. What he pasted is kept through any redraw.
+function summaryBoxHTML() {
+  if (!ui.sumOpen) return '<button type="button" class="btn-link dir-cv-open" data-action="sum-open">Paste its answer</button>';
+  const cvCount = Array.isArray(dirNow().cv?.items) ? dirNow().cv.items.filter((i) => i && i.side === 'strength').length : 0;
+  return `<div class="dir-cv" id="sum-box">
+      <label class="field-label" for="sum-text">Paste the answer from your Claude</label>
+      <textarea class="input" id="sum-text" rows="5" placeholder="=== PERSONAL IO START: SUMMARY ==="${ui.sumMsg ? ' aria-invalid="true"' : ''}>${esc(ui.sumDraft || '')}</textarea>
+      <p class="dir-paste-msg" id="sum-msg" role="alert"${ui.sumMsg ? '' : ' hidden'}>${esc(ui.sumMsg || '')}</p>
+      <div class="dir-row">
+        <button type="button" class="btn btn-small btn-dark" data-action="sum-read">Read it</button>
+        <button type="button" class="btn-link" data-action="copy-fix-note" id="sum-fix"${ui.sumMsg && ui.sumFix ? '' : ' hidden'}>Copy a note for your Claude</button>
+        ${cvCount ? '<button type="button" class="btn-link" data-action="cv-clear">Clear the CV lines</button>' : ''}
+        <button type="button" class="btn-link" data-action="sum-close">Close</button>
+      </div>
+    </div>`;
+}
+
 function renderDirection() {
   const d = dirNow();
   const pages = sqPages().length;
   const told = storiesTold();
-  const cvCount = Array.isArray(d.cv?.items) ? d.cv.items.length : 0;
   const step = (n, done, title, text, action) => `<li class="dir-step${done ? ' is-done' : ''}">
       <span class="dir-step-n" aria-hidden="true">${done ? STEP_ICON : n}</span>
       <div class="dir-step-text"><h3>${title}</h3><p>${text}</p></div>
       <div class="dir-step-act">${action}</div>
     </li>`;
-  const tooFew = !!d.doneAt && R.strengthsISee(d).tooFew;
+  const s = R.strengthSummary(d);
+  const res = R.strengthResults(d);
+  const cvDone = s.made && res.cv.read && !res.cv.old;
+  const tooFew = !!d.doneAt && !s.ready;
   const quizText = tooFew ? 'A few more answers are needed. Skipped statements are fine, just not most of them.'
     : d.doneAt ? 'Done. You can change any answer.'
     : d.startedAt || answeredCount() ? `Page ${(d.page || 0) + 1} of ${pages}. Pause any time; it is all saved.`
@@ -2345,49 +2389,80 @@ function renderDirection() {
     : d.doneAt ? '<button type="button" class="btn btn-small" data-action="sq-change">Change answers</button>'
     : `<button type="button" class="btn btn-small btn-dark" data-action="sq-start">${d.startedAt || answeredCount() ? 'Continue' : 'Start'}</button>`;
   const storyText = told === 3 ? 'All three told.' : told ? `${told} of 3 told. Say them out loud, the app writes them down.` : 'Three short moments from your life, said out loud. The app writes them down.';
-  const cvText = cvCount ? `${cvCount} line${cvCount === 1 ? '' : 's'} from your CV.` : 'Through your own Claude: copy the prompt, paste it there with your CV, then paste its answer here. Your CV is never saved.';
-  const cvBox = !ui.cvOpen ? '' : `<div class="dir-cv">
-      <label class="field-label" for="cv-text">Paste the answer from your Claude</label>
-      <textarea class="input" id="cv-text" rows="4" placeholder="Strength: Curiosity | ..."></textarea>
-      <div class="dir-row"><button type="button" class="btn btn-small" data-action="cv-add">Add these lines</button>${cvCount ? '<button type="button" class="btn-link" data-action="cv-clear">Clear the CV lines</button>' : ''}</div>
-    </div>`;
+  const cvText = !s.ready ? 'After the questionnaire. Your own Claude reads your CV, and only short lines come back.'
+    : s.stale ? 'You took the questionnaire again. Do it again so your results match.'
+    : cvDone ? 'Done. You can do it again any time.'
+    : s.made ? 'No CV came through. Copy the prompt again and paste your CV under it in your Claude.'
+    : 'Through your own Claude: copy the prompt, paste it there with your CV under it, then paste its answer here. Your CV is never saved.';
+  const cvBtn = s.ready ? '<button type="button" class="btn btn-small" data-action="copy-summary-prompt">Copy the prompt</button>' : '';
   return `<div class="plan life dir">
     <a class="dir-back btn-link" href="#goals">${BACK_ICON}<span>Life Planning</span></a>
-    <h1 class="plan-title">Direction</h1>
-    <figure class="dir-figure">
-      ${circlesSVG('dir-svg-big')}
-      <figcaption><span class="on">Strengths</span><span>What I care about</span><span>What the world needs</span></figcaption>
-    </figure>
-    <p class="dir-lede">Where the three circles meet is a direction. First, your strengths. The other two come later.</p>
+    <h1 class="plan-title">My strengths</h1>
+    ${circleFigureHTML(1)}
+    <p class="dir-lede">What you do well and enjoy using. Three steps, then your results.</p>
     <ol class="dir-steps">
       ${step(1, !!d.doneAt && !tooFew, 'Questionnaire', quizText, quizBtn)}
       ${step(2, told === 3, 'Three stories', storyText, `<a class="btn btn-small" href="#stories">${told === 3 ? 'Edit' : told ? 'Continue' : 'Tell them'}</a>`)}
-      ${step(3, cvCount > 0, 'Your CV', cvText, '<button type="button" class="btn btn-small" data-action="copy-cv-prompt">Copy the prompt</button>')}
+      ${step(3, cvDone, 'Your CV', cvText, cvBtn)}
     </ol>
-    ${cvBox || `<button type="button" class="btn-link dir-cv-open" data-action="cv-open">Paste its answer</button>`}
-    ${directionResultsHTML()}
+    ${s.ready ? summaryBoxHTML() : ''}
+    ${s.ready ? '<div class="dir-go"><a class="btn btn-dark" href="#results">See my results</a></div>'
+      : `<p class="dir-note dir-go">${tooFew ? 'A few more answers are needed to see your results.' : 'Your results come after the questionnaire.'}</p>`}
   </div>`;
 }
 
-function evidenceHTML(x) {
+// Circles 2 and 3, before they are built: what each one is and what he will do there.
+const LATER_CIRCLES = {
+  going: {
+    n: 2, soon: 'Coming next',
+    lede: 'Where you are now, and where you want to be in 5 to 10 years, in 2 to 3 years and in 3 to 6 months. Your own Claude asks you questions and helps you name one ultimate goal.',
+    steps: [['Where I am now', 'Where you live, what you do now and what you did before. Your CV fills it in, and you can change it.'],
+      ['Three stories about your future', 'In 5 to 10 years, in 2 to 3 years, and in 3 to 6 months. Said out loud or typed.'],
+      ['Find my direction', 'Your Claude interviews you and closes with one ultimate goal.']],
+  },
+  world: {
+    n: 3, soon: "Coming after Where I'm going",
+    lede: 'Your sector and the economy: what is growing, what is hard, and where your strengths are needed. Your own Claude researches it, with a source and a date for every fact.',
+    steps: [['Research my sector', 'Your Claude searches the web and public data, and gives you 2 or 3 library searches to run yourself.'],
+      ['Suggested goals', 'Goals that join your strengths, your direction and what the world needs. You choose which ones.'],
+      ['This quarter and this week', 'Down to first steps of 15 minutes or less.']],
+  },
+};
+function renderCircleLater(hash) {
+  const c = LATER_CIRCLES[hash];
+  return `<div class="plan life dir">
+    <a class="dir-back btn-link" href="#goals">${BACK_ICON}<span>Life Planning</span></a>
+    <h1 class="plan-title">${esc(CIRCLES[c.n - 1].name)}</h1>
+    ${circleFigureHTML(c.n)}
+    <p class="dir-lede">${c.lede}</p>
+    <p class="circ-soon">${c.soon}</p>
+    <h2 class="pl-head">What you will do here</h2>
+    <ol class="dir-steps">${c.steps.map(([t, p], i) => `<li class="dir-step"><span class="dir-step-n" aria-hidden="true">${i + 1}</span><div class="dir-step-text"><h3>${t}</h3><p>${p}</p></div></li>`).join('')}</ol>
+    <div class="dir-go"><a class="btn btn-small" href="#direction">${dirNow().doneAt ? 'Back to My strengths' : 'Start with My strengths'}</a></div>
+  </div>`;
+}
+
+const shortStory = (text) => (text.length > 140 ? `${text.slice(0, 137).trim()}...` : text);
+
+// "Where this comes from" for one strength: never a score.
+function evidenceHTML(e) {
   const lines = [];
-  if (x.quiz) lines.push(['Questionnaire', esc(R.STRENGTH_LEVEL_WORDS[x.level] || '')]);
-  x.stories.forEach((s) => {
-    const st = storyOf(s.kind);
-    const text = (st?.text || '').trim();
-    lines.push(['Story', `<q>${esc(text.length > 140 ? `${text.slice(0, 137).trim()}...` : text)}</q>`]);
+  if (e.level) lines.push(['Questionnaire', esc(e.level)]);
+  e.stories.forEach((s) => {
+    const text = s.quote || shortStory((storyOf(s.kind)?.text || '').trim());
+    if (text) lines.push(['Story', `<q>${esc(text)}</q>`]);
   });
-  if (x.cv) lines.push(['CV', esc(x.cv)]);
-  if (x.mine) lines.push(['You', `${esc(x.mine)} <button type="button" class="btn-link dir-remove" data-action="mine-remove" data-id="${esc(x.mineId)}" aria-label="Remove ${esc(x.name)}, added by you">Remove</button>`]);
+  if (e.cv) lines.push(['CV', esc(e.cv)]);
+  if (e.mine !== null) lines.push(['You', `${esc(e.mine)} <button type="button" class="btn-link dir-remove" data-action="mine-remove" data-id="${esc(e.mineId)}" aria-label="Remove ${esc(e.name)}, added by you">Remove</button>`]);
   return lines.map(([src, text]) => `<p class="dir-ev"><span class="dir-src">${src}</span><span>${text}</span></p>`).join('');
 }
 
-function mineFormHTML(side, see) {
+function mineFormHTML(side, left, codes) {
+  if (!codes.length) return '';
   if (ui.dirAdd !== side) {
-    const left = see.mineLeft[side];
     return left > 0 ? `<button type="button" class="btn-link" data-action="mine-open" data-side="${side}">+ Add one of mine${left === 1 ? ' (1 left)' : ''}</button>` : '';
   }
-  const opts = see.addable.map((c) => `<option value="${c}">${esc(R.STRENGTH_NAMES[c])}</option>`).join('');
+  const opts = codes.map((c) => `<option value="${c}">${esc(R.STRENGTH_NAMES[c])}</option>`).join('');
   return `<div class="dir-add" data-side="${side}">
       <label class="field-label" for="mine-code">Which ${side}?</label>
       <select class="input" id="mine-code">${opts}</select>
@@ -2397,37 +2472,104 @@ function mineFormHTML(side, see) {
     </div>`;
 }
 
-function directionResultsHTML() {
+// A fold on the Direction page keeps its place (open or closed) through any redraw,
+// so the minute clock or a sync never closes what he is reading.
+const foldOpen = (key) => (ui.dirFolds && ui.dirFolds[key] ? ' open' : '');
+const andList = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+const ABOUT_PARTS = [['what', 'What it is'], ['life', 'In your life'], ['good', 'Why it helps'], ['watch', 'When it can play against you']];
+
+// The results of circle 1 (his review of v2.9, Dec 8): 1. his top strengths and what each one means,
+// 2. his CV and his strengths (what it shows, what it does not, hard and soft skills), 3. more.
+function renderResults() {
   const d = dirNow();
   const see = R.strengthsISee(d);
-  if (!see.done && !see.strengths.length && !see.weaknesses.length) return '';
-  const list = (xs) => (xs.length ? `<ul class="dir-list">${xs.map((x) => `<li><h3>${esc(x.name)}</h3>${evidenceHTML(x)}</li>`).join('')}</ul>` : '');
-  const r = see.result;
-  const flagged = see.done && r.flags.some((f) => ['incomplete', 'low_effort', 'yes_saying', 'no_saying', 'too_fast'].includes(f));
+  const r = R.strengthResults(d);
+  const back = `<a class="dir-back btn-link" href="#direction">${BACK_ICON}<span>My strengths</span></a>`;
+  if (!r.ready) {
+    return `<div class="plan life dir">${back}<h1 class="plan-title">Your results</h1>
+      <p class="dir-note">${d.doneAt ? 'A few more answers are needed to see them.' : 'Finish the questionnaire to see them.'}</p>
+      <div class="dir-go"><button type="button" class="btn btn-dark" data-action="${d.doneAt ? 'sq-change' : 'sq-start'}">${d.doneAt ? 'Answer more' : 'Continue the questionnaire'}</button></div></div>`;
+  }
+  const res = see.result;
+  const flagged = res.flags.some((f) => ['incomplete', 'low_effort', 'yes_saying', 'no_saying', 'too_fast'].includes(f));
   const notes = [
     flagged ? 'Some answers suggest the questionnaire may not have caught you well this time (many answers alike, many skipped, or very fast). Read this with care, and take it again whenever you like.' : '',
-    see.done && r.low_modesty_note ? 'You describe your strengths modestly, so read these as a comparison between your own strengths.' : '',
+    res.low_modesty_note ? 'You describe your strengths modestly, so read these as a comparison between your own strengths.' : '',
   ].filter(Boolean);
-  const tierOf = (tier) => Object.entries(r.strengths).filter(([, v]) => v.tier === tier)
+
+  // 1. The top strengths, what each one means, and how it shows in his life once his Claude wrote it.
+  const top = r.top.map((x) => `<li class="res-item">
+      <h3>${esc(x.name)}</h3>
+      <p class="res-mean">${esc(x.meaning)}</p>
+      ${x.about && (x.about.life || x.about.good || x.about.watch) ? `<details class="res-fold res-life" data-fold="life-${esc(x.code)}"${foldOpen(`life-${x.code}`)}><summary>How it shows in your life</summary><dl>
+        ${ABOUT_PARTS.filter(([k]) => k !== 'what' && x.about[k]).map(([k, label]) => `<dt>${label}</dt><dd>${esc(x.about[k])}</dd>`).join('')}
+      </dl></details>` : ''}
+    </li>`).join('');
+  const claudeNote = r.stale ? 'You took the questionnaire again. Do step 3 again with your Claude so the rest matches.'
+    : !r.made ? 'Your own Claude can add how each one shows in your life, and read your CV: step 3 on My strengths.' : '';
+
+  // 2. The CV and the strengths.
+  const cv = r.cv;
+  const row = (name, text) => `<li><span class="res-name">${esc(name)}</span>${text ? `<span class="res-line">${esc(text)}</span>` : ''}</li>`;
+  const skill = (h) => `<li><span class="res-name">${esc(h.skill)}</span><span class="dir-src">${esc(h.name)}</span>${h.line ? `<span class="res-line">${esc(h.line)}</span>` : ''}</li>`;
+  const cvHTML = cv.read ? `
+      <h3 class="res-sub">What your CV shows</h3>
+      <ul class="res-list">${cv.shows.map((x) => row(x.name, x.line)).join('')}</ul>
+      ${cv.missing.length ? `<h3 class="res-sub">What your CV does not show</h3>
+        <p class="res-alert">Your CV does not show ${esc(andList(cv.missing.map((x) => x.name)))}. You may not be selling yourself well here.</p>
+        ${cv.missing.some((x) => x.why) ? `<ul class="res-list">${cv.missing.filter((x) => x.why).map((x) => (cv.missing.length === 1 ? `<li><span class="res-line">${esc(x.why)}</span></li>` : row(x.name, x.why))).join('')}</ul>` : ''}` : ''}
+      ${cv.old ? `<p class="dir-note">These lines are from an earlier step. To see what your CV does not show, and your hard and soft skills, do step 3 again.</p>
+        <div><button type="button" class="btn btn-small" data-action="cv-go">Copy the prompt for my CV</button></div>` : ''}
+      ${cv.hard.length ? `<h3 class="res-sub">Hard skills</h3><ul class="res-list">${cv.hard.map(skill).join('')}</ul>` : ''}
+      ${cv.soft.length ? `<h3 class="res-sub">Soft skills</h3><ul class="res-list">${cv.soft.map(skill).join('')}</ul>` : ''}`
+    : `<p class="dir-note">No CV here yet. Your own Claude reads it, and only short lines come back. Your CV is never saved.</p>
+      <div><button type="button" class="btn btn-small" data-action="cv-go">Add my CV</button></div>`;
+
+  // 3. More, folded.
+  const claude = r.made && (r.paragraph || r.personality) ? `<details class="res-fold" data-fold="claude"${foldOpen('claude')}><summary>What your Claude sees in you</summary>
+      ${r.paragraph ? `<p class="dir-par">${esc(r.paragraph)}</p>` : ''}${r.personality ? `<p class="dir-par">${esc(r.personality)}</p>` : ''}
+    </details>` : '';
+  const from = `<details class="res-fold" data-fold="from"${ui.dirAdd ? ' open' : foldOpen('from')}><summary>Where each one shows up</summary>
+      <ul class="dir-list">${r.evidence.map((c) => `<li><h3>${esc(R.STRENGTH_NAMES[c])}</h3>${evidenceHTML(R.summaryEvidence(d, c))}</li>`).join('')}</ul>
+      ${mineFormHTML('strength', see.mineLeft.strength, r.addable)}
+    </details>`;
+  const tierOf = (tier) => Object.entries(res.strengths).filter(([, v]) => v.tier === tier)
     .map(([c, v]) => [R.STRENGTH_NAMES[c], R.STRENGTH_LEVEL_WORDS[v.level]]).sort((a, b) => a[0].localeCompare(b[0]));
   const tierHTML = (title, rows) => (rows.length ? `<h4>${title}</h4><ul>${rows.map(([n, l]) => `<li><span>${esc(n)}</span><span class="dir-level">${esc(l)}</span></li>`).join('')}</ul>` : '');
+  const all = `<details class="res-fold dir-all" data-fold="all"${foldOpen('all')}><summary>All 24 strengths</summary>
+      ${tierHTML('Core', tierOf('top'))}${tierHTML('Supporting', tierOf('middle'))}${tierHTML('Less used', tierOf('bottom'))}
+      <p class="dir-note">Groups compare your strengths with each other, not with other people.</p></details>`;
+  const madeAt = r.made ? new Date(d.summary.at) : null;
+  const when = madeAt && !Number.isNaN(madeAt.getTime()) ? fmtDay(R.toDateKey(madeAt), { month: 'short', day: 'numeric', year: 'numeric' }) : '';
   const again = ui.dirAgain
-    ? `<div class="dir-again"><p>Start the questionnaire fresh? Your stories, CV lines and your own picks stay.</p>
+    ? `<div class="dir-again"><p>Start the questionnaire fresh? Your stories, your CV lines and your own picks stay.</p>
         <div class="dir-row"><button type="button" class="btn btn-small btn-dark" data-action="sq-again-yes">Start fresh</button><button type="button" class="btn-link" data-action="sq-again-no">Keep these answers</button></div></div>`
     : '<button type="button" class="btn-link" data-action="sq-again">Take it again</button>';
-  return `
-    <h2 class="pl-head">Strengths I see</h2>
+  return `<div class="plan life dir res">
+    ${back}
+    <h1 class="plan-title">Your results</h1>
     ${notes.map((n) => `<p class="dir-note">${n}</p>`).join('')}
-    ${list(see.strengths) || `<p class="dir-note">${see.tooFew ? 'A few more answers are needed to see them.' : 'Finish the questionnaire to see them.'}</p>`}
-    ${mineFormHTML('strength', see)}
-    ${see.lessUsed.length ? `<p class="dir-note dir-less">Less used for now: ${esc(see.lessUsed.join(', '))}. Not weaknesses. Something to keep in mind before you choose a direction.</p>` : ''}
-    ${see.done && !see.tooFew ? `<details class="dir-all"><summary>All 24 strengths</summary>
-      ${tierHTML('Core', tierOf('top'))}${tierHTML('Supporting', tierOf('middle'))}${tierHTML('Less used', tierOf('bottom'))}
-      <p class="dir-note">Groups compare your strengths with each other, not with other people.</p></details>` : ''}
+    <section class="res-part">
+      <h2 class="pl-head">Your top strengths</h2>
+      <p class="res-lead">From the questionnaire, A to Z.</p>
+      <ul class="res-top">${top}</ul>
+      ${claudeNote ? `<p class="dir-note">${claudeNote}</p>` : ''}
+    </section>
+    <section class="res-part">
+      <h2 class="pl-head">Your CV and your strengths</h2>
+      ${cvHTML}
+    </section>
+    <section class="res-part">
+      <h2 class="pl-head">More</h2>
+      <div class="res-folds">${claude}${from}${all}</div>
+      ${r.lessUsed.length ? `<p class="dir-note dir-less">Less used for now: ${esc(r.lessUsed.join(', '))}. Not weaknesses. Something to keep in mind before you choose a direction.</p>` : ''}
+    </section>
+    ${r.made || cv.read ? `${r.made ? `<p class="dir-when">${when ? `From your Claude, ${esc(when)}.` : 'From your Claude.'}</p>` : ''}<p class="dir-notice">${esc(r.notice)}</p>` : ''}
     <div class="dir-foot">
-      ${see.done ? again : ''}
+      ${again}
       <p>How you see yourself today, not a verdict. Strengths grow with practice.</p>
-    </div>`;
+    </div>
+  </div>`;
 }
 
 function renderStrengths() {
@@ -2561,7 +2703,7 @@ const DIRECTION_ACTIONS = {
     d.page = 0;
     ui.storyIdx = null;
     save(state);
-    location.hash = first && storiesTold() < R.STORY_KINDS.length ? 'stories' : 'direction';
+    location.hash = first && storiesTold() < R.STORY_KINDS.length ? 'stories' : R.strengthResults(dirNow()).ready ? 'results' : 'direction';
   },
   'sq-back': () => { if (!sqTooSoon()) goSq((dirNow().page || 0) - 1); },
   'sq-again': () => { ui.dirAgain = true; render(); },
@@ -2602,7 +2744,7 @@ const DIRECTION_ACTIONS = {
   'story-next': () => {
     stopMic();
     keepStoryDraft();
-    if ((ui.storyIdx || 0) >= R.STORY_KINDS.length - 1) { ui.storyIdx = null; location.hash = 'direction'; return; }
+    if ((ui.storyIdx || 0) >= R.STORY_KINDS.length - 1) { ui.storyIdx = null; location.hash = R.strengthResults(dirNow()).ready ? 'results' : 'direction'; return; }
     ui.storyIdx = (ui.storyIdx || 0) + 1;
     render();
     window.scrollTo(0, 0);
@@ -2614,28 +2756,57 @@ const DIRECTION_ACTIONS = {
     render();
     window.scrollTo(0, 0);
   },
-  'copy-cv-prompt': async () => {
-    try { await navigator.clipboard.writeText(R.cvPrompt(dirNow())); toast('Copied. Paste it into your Claude, then paste your CV under it.'); }
+  'copy-summary-prompt': async () => {
+    try { await navigator.clipboard.writeText(R.summaryPrompt(dirNow())); toast('Copied. Paste it into your Claude, then paste your CV under it.'); }
     catch { toast('Could not copy here. Try on the computer.'); }
-    ui.cvOpen = true;
+    ui.sumOpen = true;
     renderWhenFree();
+    document.getElementById('sum-box')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   },
-  'cv-add': () => {
-    const box = document.getElementById('cv-text');
-    const { items, skipped } = R.parseCvStrengths(box ? box.value : '');
-    if (!items.length) {
+  'sum-open': () => { ui.sumOpen = true; render(); document.getElementById('sum-text')?.focus(); },
+  'cv-go': async () => {
+    try { await navigator.clipboard.writeText(R.summaryPrompt(dirNow())); toast('Copied. Paste it into your Claude with your CV under it, then paste its answer here.'); }
+    catch { toast('Could not copy here. Try on the computer.'); }
+    ui.sumOpen = true;
+    ui.scrollTo = 'sum-box';
+    location.hash = 'direction';
+  },
+  'sum-close': () => { ui.sumOpen = false; ui.sumMsg = ''; ui.sumFix = ''; render(); },
+  // Reads what his Claude answered. A broken answer saves nothing: the text stays and a message says why.
+  'sum-read': () => {
+    const box = document.getElementById('sum-text');
+    const r = R.readReply(box ? box.value : '', { expect: 'summary', direction: dirNow() });
+    if (!r.ok) {
+      // Kept in ui so a redraw shows them again; the keyboard is not opened again on a phone.
+      ui.sumMsg = r.message;
+      ui.sumFix = r.fix || '';
+      const msg = document.getElementById('sum-msg');
+      if (msg) { msg.textContent = r.message; msg.hidden = false; msg.scrollIntoView({ block: 'nearest' }); }
+      const fix = document.getElementById('sum-fix');
+      if (fix) fix.hidden = !ui.sumFix;
       if (box) box.setAttribute('aria-invalid', 'true');
-      toast('No lines like "Strength: Curiosity | ..." found. Check the answer and paste again.');
       return;
     }
     const d = dirEdit();
-    const before = Array.isArray(d.cv?.items) ? d.cv.items.filter((o) => !items.some((n) => n.code === o.code && n.side === o.side)) : [];
-    d.cv = { at: new Date().toISOString(), items: [...before, ...items].slice(0, 24) };
-    if (box) box.value = '';
-    ui.cvOpen = false;
-    persist([`Added ${items.length} line${items.length === 1 ? '' : 's'} from your CV.${skipped.length ? ` Not a strength name here: ${skipped.slice(0, 3).join(', ')}.` : ''}`]);
+    if (r.kind === 'summary') state.direction = R.withSummary(d, r.data);
+    else if (r.kind === 'direction') d.analysis = r.data;
+    else if (r.kind === 'world') d.world = r.data;
+    ui.sumDraft = '';
+    ui.sumMsg = '';
+    ui.sumFix = '';
+    // An answer for a later step is kept for then; the box stays open for the summary answer.
+    ui.sumOpen = r.kind !== 'summary';
+    const noCv = r.kind === 'summary' && r.data.cvRead === false;
+    const said = r.kind !== 'summary' ? `This answer is for a later step, "${R.REPLY_KINDS[r.kind].title}", so it is kept for then. Paste the answer for your CV here.`
+      : noCv ? 'Your results are ready. No CV came through: to add it, copy the prompt again and paste your CV under it.' : 'Your results are ready.';
+    const left = r.kind === 'summary' && r.note && !noCv ? ` ${r.note}` : '';
+    persist([`${said}${left}`]);
+    if (r.kind === 'summary') location.hash = 'results';
   },
-  'cv-open': () => { ui.cvOpen = true; render(); document.getElementById('cv-text')?.focus(); },
+  'copy-fix-note': async () => {
+    try { await navigator.clipboard.writeText(ui.sumFix || R.fixNote('summary')); toast('Copied. Paste it into your Claude, then paste its new answer here.'); }
+    catch { toast('Could not copy here. Try on the computer.'); }
+  },
   // Cleared, not deleted, so the other device's older lines do not come back on the next sync.
   'cv-clear': () => { dirEdit().cv = { at: new Date().toISOString(), items: [] }; persist(['CV lines cleared.']); },
   'mine-open': (el) => { ui.dirAdd = el.dataset.side; render(); const s = document.getElementById('mine-code'); if (s) s.focus(); },
@@ -2678,9 +2849,24 @@ function keepStoryDraft() {
   const box = document.getElementById('st-text');
   if (box) setStoryDraft(box.dataset.kind, box.value);
 }
+// Every fold on the Direction page stays as he left it through a redraw (foldOpen).
+document.addEventListener('toggle', (e) => {
+  const key = e.target && e.target.dataset ? e.target.dataset.fold : null;
+  if (key) { ui.dirFolds = ui.dirFolds || {}; ui.dirFolds[key] = e.target.open; }
+}, true);
 document.addEventListener('input', (e) => {
   if (e.target && e.target.id === 'st-text') setStoryDraft(e.target.dataset.kind, e.target.value);
-  if (e.target && (e.target.id === 'mine-why' || e.target.id === 'cv-text')) e.target.removeAttribute('aria-invalid');
+  if (e.target && e.target.id === 'sum-text') {
+    ui.sumDraft = e.target.value;
+    // A new paste: the message about the last one goes away.
+    if (ui.sumMsg) {
+      ui.sumMsg = '';
+      ui.sumFix = '';
+      const msg = document.getElementById('sum-msg'); if (msg) msg.hidden = true;
+      const fix = document.getElementById('sum-fix'); if (fix) fix.hidden = true;
+    }
+  }
+  if (e.target && (e.target.id === 'mine-why' || e.target.id === 'sum-text')) e.target.removeAttribute('aria-invalid');
 });
 
 // ----- backlog -----
@@ -4420,7 +4606,13 @@ document.addEventListener('pointerup', () => {
 
 // ---------- start ----------
 
-window.addEventListener('hashchange', () => { render(); view.focus({ preventScroll: true }); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => {
+  render();
+  view.focus({ preventScroll: true });
+  const to = ui.scrollTo ? document.getElementById(ui.scrollTo) : null;
+  ui.scrollTo = null;
+  if (to) to.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
+});
 
 // Ask the browser not to clear this site's data when space runs low.
 try { navigator.storage?.persist?.(); } catch { /* not supported */ }

@@ -2,7 +2,7 @@
 // Everything here is plain logic with no screens and no storage,
 // so it can be tested on its own (see tests/rules.test.js).
 
-import { ITEMS, NAMES, CONFIG } from './strengths-data.js';
+import { ITEMS, NAMES, CONFIG, MEANINGS } from './strengths-data.js';
 
 export const PRIORITIES = {
   both:      { label: 'Important + urgent', mark: '★!', cap: 2 },
@@ -1098,7 +1098,7 @@ Keep it short, warm and plain. No guilt, no lists of what I did not do.`;
 // data/strengths/fit-strengths-scoring-and-analysis.md. Results are tiers, never ranks:
 // the authors say the scale is not reliable enough to diagnose one person.
 
-export { ITEMS as STRENGTH_ITEMS, NAMES as STRENGTH_NAMES, CONFIG as STRENGTH_CONFIG };
+export { ITEMS as STRENGTH_ITEMS, NAMES as STRENGTH_NAMES, CONFIG as STRENGTH_CONFIG, MEANINGS as STRENGTH_MEANINGS };
 
 const hundredths = (x) => Math.round(x * 100);
 
@@ -1316,7 +1316,7 @@ export function strengthsISee(direction, config = CONFIG) {
     // Done, but too few answers to say anything yet (fewer than 3 for every strength).
     tooFew: done && !result.top.length,
     // The lower scores, named once and quietly: not weaknesses, something to keep in mind (his words, Dec 5).
-    lessUsed: done && result.top.length ? [...bottom].map((c) => NAMES[c]).sort((a, b) => a.localeCompare(b)) : [],
+    lessUsed: done && result.top.length ? [...bottom].filter((c) => !mine.some((m) => m.side === 'strength' && m.code === c)).map((c) => NAMES[c]).sort((a, b) => a.localeCompare(b)) : [],
     mineLeft: {
       strength: Math.max(0, MINE_MAX - mine.filter((m) => m.side === 'strength').length),
       weakness: Math.max(0, MINE_MAX - mine.filter((m) => m.side === 'weakness').length),
@@ -1324,29 +1324,6 @@ export function strengthsISee(direction, config = CONFIG) {
     // What he can still add: any strength not already on either list.
     addable: Object.keys(NAMES).filter((c) => !shown.has(c)).sort((a, b) => NAMES[a].localeCompare(NAMES[b])),
   };
-}
-
-// The prompt for his own Claude, pasted together with his CV. Only short lines come back.
-export function cvPrompt(direction) {
-  const r = strengthResult(direction);
-  const done = !!(direction && direction.doneAt);
-  const names = Object.keys(NAMES).map((c) => NAMES[c]).sort((a, b) => a.localeCompare(b));
-  const list = (codes) => codes.map((c) => NAMES[c]).sort((a, b) => a.localeCompare(b)).join(', ');
-  return `I am pasting my CV below. Please read it and tell me which strengths it shows.
-
-Use only these 24 strength names, written exactly like this:
-${names.join('\n')}
-${done ? `
-A questionnaire says my core strengths are: ${list(r.top)}.
-Do not just agree with it. Look at what I actually did.
-` : ''}
-Answer with nothing else than these lines:
-Strength: <name> | <one short line from my CV that shows it>
-
-Give 3 to 6 Strength lines. Keep each line under 20 words. No headings, no other text.
-
-My CV:
-`;
 }
 
 // Strength names he or his Claude may write: the code, the full name, or a part of it
@@ -1375,28 +1352,6 @@ export function strengthCode(name) {
   const tries = [s, s.replace(/\([^)]*\)/g, ''), ...(s.match(/\(([^)]*)\)/) || []).slice(1), ...s.split(/[/&]/)];
   for (const t of tries) { const c = map[norm(t)]; if (c) return c; }
   return null;
-}
-
-// Reads the lines his Claude sends back. Plain rules: "Strength: <name> | <why>", bullets and case ignored.
-export function parseCvStrengths(text) {
-  const items = [];
-  const skipped = [];
-  String(text || '').split(/\r?\n/).forEach((line) => {
-    const clean = line.replace(/[*_`]+/g, '').replace(/^\s*(?:[-•>]|\d+[.)])\s*/, '').trim();
-    if (!clean) return;
-    const m = clean.match(/^(strength|strengths|weakness|weaknesses|fortaleza|debilidad)\s*[:.-]\s*(.+)$/i);
-    if (!m) return;
-    const side = /^(strength|fortaleza)/i.test(m[1]) ? 'strength' : 'weakness';
-    // "<name> | <why>", or "<name>: <why>" or "<name> - <why>" when there is no bar.
-    let namePart; let rest;
-    if (m[2].includes('|')) [namePart, ...rest] = m[2].split('|');
-    else { const cut = m[2].match(/^(.+?)(?:\s+[-\u2013]\s+|:\s*)(.*)$/); [namePart, rest] = cut ? [cut[1], [cut[2]]] : [m[2], []]; }
-    const code = strengthCode(namePart.trim());
-    if (!code) { skipped.push(namePart.trim()); return; }
-    if (items.some((i) => i.code === code && i.side === side)) return;
-    items.push({ code, side, why: rest.join('|').trim().slice(0, 200) });
-  });
-  return { items: items.slice(0, 12), skipped };
 }
 
 // Joining two copies of his Direction work (two devices). Answers join one by one within a round;
@@ -1642,6 +1597,7 @@ const BLOCK_KEYS = {
   strength: ['strength', 'strengths', 'cvstrength', 'fortaleza'],
   storystrength: ['storystrength', 'storystrengths'],
   hardskill: ['hardskill', 'hardskills'],
+  softskill: ['softskill', 'softskills'],
   cvmisses: ['cvmisses', 'cvmiss', 'cvmissing', 'cvdoesnotshow', 'missingfromcv'],
   cvread: ['cv', 'cvread'],
   live: ['livesin', 'whereilive', 'live'],
@@ -1673,7 +1629,7 @@ const KEY_OF = {};
 Object.entries(BLOCK_KEYS).forEach(([id, names]) => names.forEach((n) => { KEY_OF[n] = id; }));
 const FIELD_LABELS = ['from', 'source', 'date', 'why', 'need', 'goal', 'steps', 'place', 'what', 'life', 'good', 'watch', 'quote', 'strength', 'link'];
 const KIND_KEYS = {
-  summary: ['paragraph', 'about', 'storystrength', 'hardskill', 'personality', 'strength', 'cvmisses', 'live', 'doing', 'before'],
+  summary: ['paragraph', 'about', 'storystrength', 'hardskill', 'softskill', 'personality', 'strength', 'cvmisses', 'live', 'doing', 'before'],
   direction: ['ultimate', 'y10', 'y3', 'm6', 'connection', 'open', 'resolved'],
   world: ['sector', 'fact', 'easy', 'hard', 'rec', 'test', 'library', 'goal', 'need', 'quarter', 'week'],
 };
@@ -1850,7 +1806,7 @@ function summaryFrom(block, direction, at) {
   const stories = storyTexts(d);
   const data = {
     at, v: PROMPT_V, estimate: true, inputs: PROMPT_INPUTS.summary,
-    paragraph: '', personality: '', cvRead: null, cvItems: [], storyStrengths: [], about: {}, hard: [], misses: {}, now: {},
+    paragraph: '', personality: '', cvRead: null, cvItems: [], storyStrengths: [], about: {}, hard: [], soft: [], misses: {}, now: {},
   };
   let dropped = 0;
   const abouts = [];
@@ -1864,9 +1820,10 @@ function summaryFrom(block, direction, at) {
       case 'strength': {
         // "<name> | <line>", or the v2.7 forms "<name>: <line>" and "<name> - <line>".
         let name = l.parts[0] || ''; let rest = l.parts.slice(1).join(' ');
-        if (!strengthCode(name) && l.parts.length === 1) {
+        if (l.parts.length === 1) {
+          // "Perspective (Wisdom): advised founders": the name ends at the first colon or spaced dash.
           const cut = name.match(/^(.+?)(?:\s+[-\u2013]\s+|:\s*)(.*)$/);
-          if (cut) [name, rest] = [cut[1], cut[2]];
+          if (cut && strengthCode(cut[1])) [name, rest] = [cut[1], cut[2]];
         }
         const code = nameCode(name);
         if (!code) { dropped += 1; break; }
@@ -1887,13 +1844,14 @@ function summaryFrom(block, direction, at) {
         if (!data.storyStrengths.some((x) => x.code === code && x.kind === kind)) data.storyStrengths.push({ code, kind, quote: cleanText(quote, 240) });
         break;
       }
-      case 'hardskill': {
+      case 'hardskill': case 'softskill': {
         const skill = cleanText(l.parts[0], 80);
         const labeled = l.fields.strength !== undefined;
         const code = nameCode(labeled ? l.fields.strength : l.parts[1]);
         const line = cleanText((labeled ? l.parts[1] : l.parts[2]) || l.fields.link || '', 240);
         if (!skill || !code) { dropped += 1; break; }
-        if (data.hard.length < 6) data.hard.push({ skill, code, line });
+        const list = l.key === 'hardskill' ? data.hard : data.soft;
+        if (list.length < 6) list.push({ skill, code, line });
         break;
       }
       case 'cvmisses': {
@@ -1906,11 +1864,11 @@ function summaryFrom(block, direction, at) {
       default: break;
     }
   });
-  if (data.cvRead === null && (data.cvItems.length || data.hard.length || Object.keys(data.now).length)) data.cvRead = true;
+  if (data.cvRead === null && (data.cvItems.length || data.hard.length || data.soft.length || Object.keys(data.now).length)) data.cvRead = true;
   // "CV: none": whatever looks like it came from a CV did not, so it is left out.
   if (data.cvRead === false) {
-    dropped += data.cvItems.length + data.hard.length + Object.keys(data.misses).length + Object.keys(data.now).length;
-    Object.assign(data, { cvItems: [], hard: [], misses: {}, now: {} });
+    dropped += data.cvItems.length + data.hard.length + data.soft.length + Object.keys(data.misses).length + Object.keys(data.now).length;
+    Object.assign(data, { cvItems: [], hard: [], soft: [], misses: {}, now: {} });
   }
   // Each source an About line claims is checked against his data; claims that do not hold are removed.
   const top = d.doneAt ? strengthResult(d).top : [];
@@ -2129,7 +2087,7 @@ export function withSummary(direction, data) {
   const old = d.summary && typeof d.summary === 'object' ? d.summary : null;
   const oldCvAt = old ? old.cvAt || (old.cvRead ? old.at : null) : null;
   if (summary.cvRead) summary.cvAt = summary.at;
-  else if (oldCvAt) Object.assign(summary, { cvAt: oldCvAt, now: old.now || {}, hard: old.hard || [], misses: old.misses || {} });
+  else if (oldCvAt) Object.assign(summary, { cvAt: oldCvAt, now: old.now || {}, hard: old.hard || [], soft: old.soft || [], misses: old.misses || {} });
   d.summary = summary;
   // The v2.7 CV weakness lines stay in his data (never shown).
   const weak = (Array.isArray(d.cv && d.cv.items) ? d.cv.items : []).filter((i) => i && i.side === 'weakness');
@@ -2164,7 +2122,7 @@ export function strengthSummary(direction, config = CONFIG) {
   const d = direction || {};
   const see = strengthsISee(d, config);
   const sum = d.summary && typeof d.summary === 'object' ? d.summary : null;
-  const out = { ready: false, list: [], cvGaps: [], hard: [], paragraph: '', personality: '', at: sum ? sum.at || null : null, notice: ESTIMATE_NOTICE };
+  const out = { ready: false, made: false, stale: false, list: [], cvGaps: [], hard: [], paragraph: '', personality: '', at: sum ? sum.at || null : null, notice: ESTIMATE_NOTICE };
   if (!see.done || see.tooFew) return out;
   const { top, bottom } = see.result;
   const stories = storyTexts(d);
@@ -2181,10 +2139,11 @@ export function strengthSummary(direction, config = CONFIG) {
   const sourcesOf = (c) => [top.includes(c) && 'quiz', (tagged.has(c) || readInStory.has(c)) && 'story', cvCodes.has(c) && 'cv', mine.has(c) && 'mine'].filter(Boolean);
   const byName = (a, b) => NAMES[a].localeCompare(NAMES[b]);
   const all = new Set([...top, ...tagged, ...readInStory, ...cvCodes, ...mine]);
-  // In: two sources or more, and every strength he added himself (his word counts on its own).
-  let list = [...all].filter((c) => NAMES[c] && (!bottom.includes(c) || mine.has(c)) && (sourcesOf(c).length >= 2 || mine.has(c)))
-    .sort((a, b) => sourcesOf(b).length - sourcesOf(a).length || byName(a, b));
-  [...top].sort(byName).forEach((c) => { if (list.length < SUMMARY_MIN && !list.includes(c)) list.push(c); });
+  // In: two sources or more, filled to 3 from the core list, A to Z; then every strength he added
+  // himself (his word counts on its own). What he adds never pushes another one out.
+  const base = [...all].filter((c) => NAMES[c] && !mine.has(c) && !bottom.includes(c) && sourcesOf(c).length >= 2);
+  [...top].sort(byName).forEach((c) => { if (base.length < SUMMARY_MIN && !base.includes(c) && !mine.has(c)) base.push(c); });
+  let list = [...base, ...mine].sort((a, b) => sourcesOf(b).length - sourcesOf(a).length || byName(a, b));
   // Cut at 7, never cutting what he added himself.
   const keep = new Set([...list.filter((c) => mine.has(c)), ...list.filter((c) => !mine.has(c)).slice(0, Math.max(0, SUMMARY_MAX - mine.size))]);
   list = list.filter((c) => keep.has(c));
@@ -2198,16 +2157,110 @@ export function strengthSummary(direction, config = CONFIG) {
       .sort((a, b) => (misses[b] ? 1 : 0) - (misses[a] ? 1 : 0))
       .slice(0, 3).map((c) => ({ code: c, name: NAMES[c], detail: misses[c] || '' }))
     : [];
-  const about = (sum && sum.about) || {};
+  // A summary made before this round of the questionnaire was finished no longer matches it: its words
+  // are not shown until his Claude makes it again (the names and the evidence still are).
+  const stale = summaryStale(d);
+  const made = !!(sum && sum.at) && !stale;
+  const about = (made && sum.about) || {};
   return {
     ...out,
     ready: true,
+    made,
+    stale,
     list: list.map((c) => ({ code: c, name: NAMES[c], sources: sourcesOf(c), about: about[c] || null })),
     cvGaps,
     // Hard skills only for strengths in the summary.
-    hard: arr(sum && sum.hard).filter((h) => h && h.skill && NAMES[h.code] && list.includes(h.code)).map((h) => ({ ...h, name: NAMES[h.code] })),
-    paragraph: (sum && sum.paragraph) || '',
-    personality: (sum && sum.personality) || '',
+    hard: made ? arr(sum.hard).filter((h) => h && h.skill && NAMES[h.code] && list.includes(h.code)).map((h) => ({ ...h, name: NAMES[h.code] })) : [],
+    paragraph: (made && sum.paragraph) || '',
+    personality: (made && sum.personality) || '',
+  };
+}
+
+// The results of circle 1 (his review of v2.9, Dec 8), in three parts:
+// 1. His top strengths from the questionnaire (its core list, A to Z, never a rank), each with what it
+//    means and, once his Claude wrote it, how it shows in his life.
+// 2. His CV and his strengths: what it shows (with the CV line), what it does not (and why that matters),
+//    and the hard and soft skills, each tied to a strength. Only while CV lines are there.
+// 3. More: what his Claude sees in him, where each strength shows up, and his own picks.
+export function strengthResults(direction, config = CONFIG) {
+  const d = direction || {};
+  const see = strengthsISee(d, config);
+  const s = strengthSummary(d, config);
+  const sum = d.summary && typeof d.summary === 'object' ? d.summary : null;
+  const arr = (x) => (Array.isArray(x) ? x : []);
+  const byName = (a, b) => NAMES[a].localeCompare(NAMES[b]);
+  const out = {
+    ready: s.ready, made: s.made, stale: s.stale, at: s.at, notice: s.notice, paragraph: s.paragraph, personality: s.personality,
+    top: [], cv: { read: false, old: false, shows: [], missing: [], hard: [], soft: [] }, evidence: [], addable: [], lessUsed: see.lessUsed,
+  };
+  if (!s.ready) return out;
+  const { top } = see.result;
+  const about = (s.made && sum.about) || {};
+  out.top = [...top].sort(byName).map((c) => ({ code: c, name: NAMES[c], meaning: MEANINGS[c] || '', about: about[c] || null }));
+  // The CV lines (from the last summary that read a CV, or the v2.7 CV step). Cleared lines mean no CV.
+  const cvItems = arr(d.cv && d.cv.items).filter((i) => i && i.side === 'strength' && NAMES[i.code]);
+  if (cvItems.length) {
+    const cvCodes = new Set(cvItems.map((i) => i.code));
+    const facts = sum && sum.cvAt ? sum : null;
+    const misses = (facts && facts.misses) || {};
+    const skills = (list) => arr(list).filter((h) => h && h.skill && NAMES[h.code]).map((h) => ({ skill: h.skill, code: h.code, name: NAMES[h.code], line: h.line || '' }));
+    out.cv = {
+      read: true,
+      // Lines from the v2.7 CV step only: his Claude never checked the CV against his strengths.
+      old: !facts,
+      shows: cvItems.map((i) => ({ code: i.code, name: NAMES[i.code], line: i.why || '', core: top.includes(i.code) }))
+        .sort((a, b) => (b.core ? 1 : 0) - (a.core ? 1 : 0) || a.name.localeCompare(b.name)),
+      // Only the strengths his Claude named after reading the CV, never a guess from a missing line.
+      missing: Object.keys(misses).filter((c) => NAMES[c] && !cvCodes.has(c)).sort(byName).map((c) => ({ code: c, name: NAMES[c], why: misses[c] || '' })),
+      hard: skills(facts && facts.hard),
+      soft: skills(facts && facts.soft),
+    };
+  }
+  // "Where each one shows up": the core list and every strength the other sources agree on or he added.
+  const mine = new Set(arr(d.mine).filter((m) => m && !m.gone && m.side === 'strength' && NAMES[m.code]).map((m) => m.code));
+  out.evidence = [...new Set([...top, ...s.list.map((x) => x.code), ...mine])].sort(byName);
+  out.addable = Object.keys(NAMES).filter((c) => !out.evidence.includes(c)).sort(byName);
+  return out;
+}
+
+// True when the summary was made before the questionnaire was last finished ("Take it again"),
+// so it no longer matches his answers. A date that cannot be read never counts as stale.
+export function summaryStale(direction) {
+  const d = direction || {};
+  const sum = d.summary && typeof d.summary === 'object' ? d.summary : null;
+  if (!sum || !sum.at || !d.doneAt) return false;
+  const made = Date.parse(sum.at);
+  const done = Date.parse(d.doneAt);
+  return Number.isFinite(made) && Number.isFinite(done) && made < done;
+}
+
+// "Where this comes from", for one strength of the summary: the questionnaire's level word (only for
+// its core list), the stories that show it (his tags, or a quote his Claude found that is still in the
+// story), the CV line, and his own reason. Never a score.
+export function summaryEvidence(direction, code) {
+  const d = direction || {};
+  const arr = (x) => (Array.isArray(x) ? x : []);
+  const r = strengthResult(d);
+  const top = d.doneAt ? r.top : [];
+  const sum = d.summary && typeof d.summary === 'object' ? d.summary : null;
+  const stories = [];
+  STRENGTH_STORY_KINDS.forEach((k) => {
+    const s = latestStory(d.stories, k);
+    if (!s || !s.text.trim()) return;
+    const found = arr(sum && sum.storyStrengths).find((x) => x && x.code === code && x.kind === k && verifyQuote(s.text, x.quote));
+    if (found) stories.push({ kind: k, quote: found.quote, tagged: arr(s.tags).includes(code) });
+    else if (arr(s.tags).includes(code)) stories.push({ kind: k, quote: '', tagged: true });
+  });
+  const cv = arr(d.cv && d.cv.items).find((i) => i && i.side === 'strength' && i.code === code);
+  const mine = arr(d.mine).filter((m) => m && !m.gone && m.side === 'strength').slice(0, MINE_MAX).find((m) => m.code === code);
+  return {
+    code,
+    name: NAMES[code] || '',
+    level: top.includes(code) && r.strengths[code] ? STRENGTH_LEVEL_WORDS[r.strengths[code].level] || '' : '',
+    stories,
+    cv: cv ? cv.why || '' : null,
+    mine: mine ? mine.why || '' : null,
+    mineId: mine ? mine.id : null,
   };
 }
 
@@ -2256,7 +2309,8 @@ CV: read
 Strength: <name> | <one short line from my CV that shows it>
 Story strength: <name> | from: story:<best, flow or help> | quote: "<a few words copied from that story>"
 Hard skill: <a hard skill from my CV> | strength: <name> | <how the skill and the strength connect, one line>
-CV misses: <name> | <what my stories show that my CV does not say>
+Soft skill: <a soft skill my CV shows> | strength: <name> | <where my CV shows it, one line>
+CV misses: <name> | <why it matters: what my stories or the questionnaire show that my CV does not say>
 Lives in: <only if my CV says it>
 Does now: <only if my CV says it>
 Did before: <my earlier experience, only from my CV, one line>
@@ -2266,9 +2320,9 @@ Personality: <one line, like "You have these characteristics, and you work very 
 === PERSONAL IO END ===
 
 How many lines:
-- Strength: 3 to 6. Story strength: 1 or 2 per story. Hard skill: 2 to 5. CV misses: only for strong strengths my CV does not show.
-- About: one for each strength that shows up in at least two of these: the questionnaire's core list, my stories, my CV, the ones I added. If fewer than 3 do, add core strengths until there are 3. At most 7.
-- If there is no CV below, write "CV: none" and leave out the Strength, Hard skill, CV misses, Lives in, Does now and Did before lines.
+- Strength: one for each core strength my CV shows, plus up to 3 more. Story strength: 1 or 2 per story. Hard skill: 2 to 5. Soft skill: 2 to 5. CV misses: one for each core strength my CV does not show.
+- About: one for each of my core strengths.
+- If there is no CV below, write "CV: none" and leave out the Strength, Hard skill, Soft skill, CV misses, Lives in, Does now and Did before lines.
 - Keep each line under 40 words.
 
 My CV:

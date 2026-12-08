@@ -129,6 +129,34 @@ export const NAMES = {
   "ZES": "Zest / Vitality"
 };
 
+// One plain line on what each strength means (written for Personal IO; also in strength_labels.json).
+export const MEANINGS = {
+  "APP": "You notice and enjoy beauty and skill: in nature, in art, in work done really well.",
+  "CUR": "You want to know more. New questions, places and ideas pull you in.",
+  "EQU": "You treat people the same and give everyone a fair chance.",
+  "FOR": "You let go of hurt and give people a second chance.",
+  "GRA": "You notice the good things in your life and say thank you for them.",
+  "HOP": "You expect good things ahead and work to make them happen.",
+  "HUM": "You like to laugh and you bring lightness to the people around you.",
+  "INT": "You tell the truth and act the way you speak.",
+  "JUD": "You think things through, look at every side and change your mind when the facts say so.",
+  "KIN": "You help people and do good things for them without being asked.",
+  "LEA": "You organize a group, keep it together and help it get things done.",
+  "LER": "You enjoy learning new skills and knowledge, on your own or with others.",
+  "LOV": "You value close relationships and let people be close to you.",
+  "MOD": "You let your work speak for itself and do not look for the spotlight.",
+  "ORI": "You come up with new and useful ways of doing things.",
+  "PER": "You see the bigger picture, and people come to you for advice.",
+  "PEV": "You finish what you start and keep going when it gets hard.",
+  "PRU": "You plan with care and avoid risks you do not need to take.",
+  "REG": "You manage what you feel and do: habits, impulses and moods.",
+  "SIQ": "You read what people feel and know what to do with people.",
+  "SPI": "You have a sense of purpose and meaning that guides what you do.",
+  "TEA": "You do your share in a group and stay loyal to it.",
+  "VAL": "You speak up and act for what is right, even when it is hard or scary.",
+  "ZES": "You go at life with energy and excitement."
+};
+
 export const CONFIG = {
   "missing_limit": 10,
   "low_effort": {

@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   scoreStrengths, strengthKey, strengthItemText, strengthPages, itemSecondsFromPages, strengthResult,
-  strengthsISee, cvPrompt, parseCvStrengths, strengthCode, mergeDirection, mergeData,
-  STRENGTH_ITEMS, STRENGTH_NAMES, STRENGTH_CONFIG, MINE_MAX,
+  strengthsISee, summaryPrompt, readReply, strengthCode, mergeDirection, mergeData,
+  STRENGTH_ITEMS, STRENGTH_NAMES, STRENGTH_CONFIG, STRENGTH_MEANINGS, MINE_MAX,
 } from '../js/rules.js';
 
 const json = (f) => JSON.parse(readFileSync(new URL(`../data/strengths/${f}`, import.meta.url), 'utf8'));
@@ -16,7 +16,7 @@ test('the JS copy of the questions matches data/strengths', () => {
   assert.deepEqual(STRENGTH_ITEMS, items.map((i) => ({ p: i.position, t: i.text, c: i.scale_code, k: i.key })));
   const labels = json('strength_labels.json');
   assert.deepEqual(Object.keys(STRENGTH_NAMES).sort(), Object.keys(labels).sort());
-  Object.entries(labels).forEach(([c, l]) => assert.equal(STRENGTH_NAMES[c], l.display_name));
+  Object.entries(labels).forEach(([c, l]) => { assert.equal(STRENGTH_NAMES[c], l.display_name); assert.equal(STRENGTH_MEANINGS[c], l.short_description); });
   const { items_per_page: a, attention_checks: b, collect_identity: c, ...rest } = FIT_CONFIG;
   const { items_per_page: a2, attention_checks: b2, ...rest2 } = STRENGTH_CONFIG;
   assert.deepEqual(rest2, rest);
@@ -194,25 +194,29 @@ test('strengthResult leaves out broken answers and judges speed only when done',
   assert.ok(fast.flags.includes('too_fast'));
 });
 
-test('the CV prompt names all 24 strengths and the answer format, and nothing of the CV', () => {
-  const p = cvPrompt(finished());
+test('the summary prompt names all 24 strengths and the answer format, and nothing of the CV', () => {
+  const p = summaryPrompt(finished());
   Object.values(STRENGTH_NAMES).forEach((n) => assert.ok(p.includes(n), n));
   assert.ok(p.includes('Strength: <name> |'));
-  assert.ok(!/Weakness/i.test(p), 'strengths only (Dec 5)');
+  assert.ok(!/^Weakness:/m.test(p), 'strengths only (Dec 5)');
   assert.ok(!/—/.test(p), 'no em dashes');
-  assert.ok(cvPrompt({}).length > 100);
+  assert.ok(summaryPrompt({}).length > 100);
 });
 
-test('the CV answer is read with plain rules', () => {
-  const r = parseCvStrengths(`Here you go:
-- Strength: Leadership | Led a team of 6 at the fund
-**Strength:** creativity | Designed a new product
-1. Weakness: Self-Control | Missed two deadlines
-Strength: Wizardry | Nope
-Strength: Leadership | duplicate`);
-  assert.deepEqual(r.items.map((i) => [i.code, i.side]), [['LEA', 'strength'], ['ORI', 'strength'], ['REG', 'weakness']]);
-  assert.equal(r.items[0].why, 'Led a team of 6 at the fund');
-  assert.deepEqual(r.skipped, ['Wizardry']);
+// v2.9: the CV lines come back inside the summary block ("Make my summary" replaced the CV prompt).
+const cvBlock = (lines, about = 'Leadership') => `=== PERSONAL IO START: SUMMARY ===\nCV: read\n${lines.join('\n')}\nParagraph: You lead and you build.\nAbout: ${about} | what: x | life: y | good: z | watch: w | from: cv\n=== PERSONAL IO END ===`;
+
+test('the CV lines are read with plain rules', () => {
+  const r = readReply(cvBlock([
+    '- Strength: Leadership | Led a team of 6 at the fund',
+    '**Strength:** creativity | Designed a new product',
+    'Strength: Wizardry | Nope',
+    'Strength: Leadership | duplicate',
+  ]), { direction: finished() });
+  assert.equal(r.ok, true, r.message);
+  assert.deepEqual(r.data.cvItems.map((i) => [i.code, i.side]), [['LEA', 'strength'], ['ORI', 'strength']]);
+  assert.equal(r.data.cvItems[0].why, 'Led a team of 6 at the fund');
+  assert.equal(r.dropped, 1);
   assert.equal(strengthCode('Love of Learning'), 'LER');
   assert.equal(strengthCode('Love'), 'LOV');
   assert.equal(strengthCode('Fairness'), 'EQU');
@@ -255,6 +259,7 @@ test('review fixes: Direction counts as content, too few answers, odd data, more
   assert.equal(strengthsISee(finished()).tooFew, false);
   assert.doesNotThrow(() => strengthsISee({ stories: {}, mine: 'x', cv: { items: 'y' } }));
   assert.doesNotThrow(() => strengthsISee({ stories: [null, { text: 5 }], mine: [null] }));
-  const r = parseCvStrengths('Strength: Humility - quiet leader\nStrength: Perspective (Wisdom): advised founders\nStrength: Appreciation of Beauty and Excellence | design');
-  assert.deepEqual(r.items.map((i) => [i.code, i.why]), [['MOD', 'quiet leader'], ['PER', 'advised founders'], ['APP', 'design']]);
+  const r = readReply(cvBlock(['Strength: Humility - quiet leader', 'Strength: Perspective (Wisdom): advised founders', 'Strength: Appreciation of Beauty and Excellence | design'], 'Humility'), { direction: finished() });
+  assert.equal(r.ok, true, r.message);
+  assert.deepEqual(r.data.cvItems.map((i) => [i.code, i.why]), [['MOD', 'quiet leader'], ['PER', 'advised founders'], ['APP', 'design']]);
 });

@@ -27,10 +27,10 @@ with sync_playwright() as p:
     for w, h in [(390, 844), (1280, 900)]:
         tag = 'phone' if w < 500 else 'computer'
         pg = page(b, w, h)
-        pg.goto(BASE + '#goals'); pg.wait_for_selector('.dir-card')
-        assert 'Start' in pg.inner_text('.dir-card'), pg.inner_text('.dir-card')
+        pg.goto(BASE + '#goals'); pg.wait_for_selector('.circ-row.is-on')
+        assert 'Start' in pg.inner_text('.circ-row.is-on'), pg.inner_text('.circ-row.is-on')
         pg.screenshot(path=f'{OUT}/v27-life-{tag}.png')
-        pg.click('.dir-card'); pg.wait_for_selector('.dir-steps')
+        pg.click('.circ-row.is-on'); pg.wait_for_selector('.dir-steps')
         assert pg.evaluate('location.hash') == '#direction'
         nav = '.tabs a' if w > 800 else '.bottom-nav a'
         assert 'LIFE' in pg.locator(f'{nav}[aria-current="page"]').inner_text().upper(), 'Direction lights up Life Planning'
@@ -60,8 +60,8 @@ with sync_playwright() as p:
         assert 'Page 2 of 12' in pg.text_content('.sq-count'), 'resumes on the same page'
         # Pause goes back, and Life Planning says where he is
         pg.click('.sq-top a'); pg.wait_for_selector('.dir-steps')
-        pg.goto(BASE + '#goals'); pg.wait_for_selector('.dir-card')
-        assert 'page 2 of 12' in pg.inner_text('.dir-card'), pg.inner_text('.dir-card')
+        pg.goto(BASE + '#goals'); pg.wait_for_selector('.circ-row.is-on')
+        assert 'Page 2 of 12' in pg.inner_text('.circ-row.is-on'), pg.inner_text('.circ-row.is-on')
         # fill the rest straight into the data: strong highs on 5 strengths, skips allowed
         pg.evaluate("""() => {
           const s = JSON.parse(localStorage.getItem('personal-io:v1'));
@@ -97,22 +97,29 @@ with sync_playwright() as p:
         pg.reload(); pg.wait_for_selector('#st-text')
         assert pg.input_value('#st-text') == 'Chess for hours', 'a draft survives a reload'
         pg.click('[data-action="story-next"]')  # skip the second
-        pg.click('[data-action="story-next"]')  # skip the third: back to Direction
-        pg.wait_for_selector('.dir-list')
+        pg.click('[data-action="story-next"]')  # skip the third: the results
+        pg.wait_for_selector('.res-top')
+        assert pg.evaluate('location.hash') == '#results', 'the last story opens the results'
+        pg.click('[data-fold="from"] > summary'); pg.wait_for_selector('.dir-list')
         v = pg.inner_text('#view')
-        assert 'STRENGTHS I SEE' in v.upper() and 'Curiosity' in v and 'climate fund model' in v, v[:600]
+        assert 'YOUR TOP STRENGTHS' in v.upper() and 'Curiosity' in v and 'climate fund model' in v, v[:600]
         assert 'WEAKNESSES I SEE' not in v.upper(), 'only strengths: no weaknesses section'
         less = pg.inner_text('.dir-less')
         assert less.startswith('Less used for now:') and 'Spirituality' in less and 'Not weaknesses' in less, less
         assert '1 of 24' not in v and '#1' not in v, 'never a rank'
-        # the CV lines from his own Claude
-        pg.click('[data-action="copy-cv-prompt"]')
+        # v2.9: the CV lines come back through step 3, "Your CV"
+        pg.click('[data-action="cv-go"]'); pg.wait_for_selector('#sum-text')
+        assert pg.evaluate('location.hash') == '#direction'
+        pg.click('[data-action="copy-summary-prompt"] >> nth=0')
         prompt = pg.evaluate('navigator.clipboard.readText()')
         assert 'Strength: <name> |' in prompt and 'Curiosity' in prompt
-        pg.wait_for_selector('#cv-text'); pg.fill('#cv-text', '- Strength: Leadership | Led a team of 6 at the fund\nStrength: Wizardry | no')
-        pg.click('[data-action="cv-add"]'); pg.wait_for_selector('text=Led a team of 6')
+        pg.wait_for_selector('#sum-text')
+        pg.fill('#sum-text', '=== PERSONAL IO START: SUMMARY ===\nCV: read\n- Strength: Leadership | Led a team of 6 at the fund\nStrength: Wizardry | no\nParagraph: You keep asking why.\nAbout: Curiosity | what: Wanting to know | life: The model | good: New ideas | watch: Rabbit holes | from: quiz\n=== PERSONAL IO END ===')
+        pg.click('[data-action="sum-read"]'); pg.wait_for_selector('.res-list')
+        assert pg.evaluate('location.hash') == '#results', 'a good answer opens the results'
         assert len(data(pg)['direction']['cv']['items']) == 1
         # his own: two at most, each with a why
+        if pg.locator('[data-fold="from"][open]').count() == 0: pg.click('[data-fold="from"] > summary')
         for code in ['KIN', 'GRA']:
             pg.click('[data-action="mine-open"][data-side="strength"]'); pg.select_option('#mine-code', code)
             pg.click('[data-action="mine-save"]')
@@ -123,10 +130,10 @@ with sync_playwright() as p:
         assert pg.locator('[data-side="weakness"]').count() == 0, 'no adding weaknesses'
         no_sideways(pg, 'results')
         pg.screenshot(path=f'{OUT}/v27-results-{tag}.png', full_page=True)
-        pg.goto(BASE + '#goals'); pg.wait_for_selector('.dir-card')
-        assert 'Strengths I see' in pg.inner_text('.dir-card')
+        pg.goto(BASE + '#goals'); pg.wait_for_selector('.circ-row.is-on')
+        assert 'Top strengths: Curiosity' in pg.inner_text('.circ-row.is-on'), pg.inner_text('.circ-row.is-on')
         # take it again: answers start fresh, stories stay
-        pg.goto(BASE + '#direction'); pg.wait_for_selector('[data-action="sq-again"]')
+        pg.goto(BASE + '#results'); pg.wait_for_selector('[data-action="sq-again"]')
         pg.click('[data-action="sq-again"]'); pg.click('[data-action="sq-again-yes"]'); pg.wait_for_selector('.sq-item')
         d = data(pg)['direction']
         assert d['round'] == 2 and d['answers'] == {} and len(d['earlier']) == 1 and len(d['stories']) >= 1, d

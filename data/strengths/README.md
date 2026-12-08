@@ -7,7 +7,7 @@ Source: Bluemke, Partsch, Saucier & Lechner (2023), *Human Character in the IPIP
 | File | What it is |
 |---|---|
 | `items.json` | The 96 items in order: position, text, strength code, key (+ or -) |
-| `strength_labels.json` | The 24 strength codes and their display names |
+| `strength_labels.json` | The 24 strength codes, their display names, and one plain line for each (`short_description`, written for Personal IO; the app's copy is `MEANINGS` in `js/strengths-data.js`) |
 | `config.json` | Fit's scoring settings: levels, tiers, quality flags, attention checks, items per page |
 | `strings-en.json` | The questionnaire's screen text from the Fit MVP |
 | `fit-strengths-questions.md` | Instructions, the 1 to 5 answer scale, and the items |

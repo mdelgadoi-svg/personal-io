@@ -1,98 +1,98 @@
 {
   "APP": {
     "display_name": "Appreciation of Beauty & Excellence",
-    "short_description": ""
+    "short_description": "You notice and enjoy beauty and skill: in nature, in art, in work done really well."
   },
   "CUR": {
     "display_name": "Curiosity",
-    "short_description": ""
+    "short_description": "You want to know more. New questions, places and ideas pull you in."
   },
   "EQU": {
     "display_name": "Equity / Fairness",
-    "short_description": ""
+    "short_description": "You treat people the same and give everyone a fair chance."
   },
   "FOR": {
     "display_name": "Forgiveness",
-    "short_description": ""
+    "short_description": "You let go of hurt and give people a second chance."
   },
   "GRA": {
     "display_name": "Gratitude",
-    "short_description": ""
+    "short_description": "You notice the good things in your life and say thank you for them."
   },
   "HOP": {
     "display_name": "Hope",
-    "short_description": ""
+    "short_description": "You expect good things ahead and work to make them happen."
   },
   "HUM": {
     "display_name": "Humor",
-    "short_description": ""
+    "short_description": "You like to laugh and you bring lightness to the people around you."
   },
   "INT": {
     "display_name": "Integrity / Honesty",
-    "short_description": ""
+    "short_description": "You tell the truth and act the way you speak."
   },
   "JUD": {
     "display_name": "Judgment",
-    "short_description": ""
+    "short_description": "You think things through, look at every side and change your mind when the facts say so."
   },
   "KIN": {
     "display_name": "Kindness",
-    "short_description": ""
+    "short_description": "You help people and do good things for them without being asked."
   },
   "LEA": {
     "display_name": "Leadership",
-    "short_description": ""
+    "short_description": "You organize a group, keep it together and help it get things done."
   },
   "LOV": {
     "display_name": "Love (capacity to love and be loved)",
-    "short_description": ""
+    "short_description": "You value close relationships and let people be close to you."
   },
   "LER": {
     "display_name": "Love of Learning",
-    "short_description": ""
+    "short_description": "You enjoy learning new skills and knowledge, on your own or with others."
   },
   "MOD": {
     "display_name": "Modesty",
-    "short_description": ""
+    "short_description": "You let your work speak for itself and do not look for the spotlight."
   },
   "ORI": {
     "display_name": "Originality / Creativity",
-    "short_description": ""
+    "short_description": "You come up with new and useful ways of doing things."
   },
   "PEV": {
     "display_name": "Perseverance (Industry)",
-    "short_description": ""
+    "short_description": "You finish what you start and keep going when it gets hard."
   },
   "PER": {
     "display_name": "Perspective",
-    "short_description": ""
+    "short_description": "You see the bigger picture, and people come to you for advice."
   },
   "PRU": {
     "display_name": "Prudence",
-    "short_description": ""
+    "short_description": "You plan with care and avoid risks you do not need to take."
   },
   "REG": {
     "display_name": "Self-Regulation (Self-Control)",
-    "short_description": ""
+    "short_description": "You manage what you feel and do: habits, impulses and moods."
   },
   "SIQ": {
     "display_name": "Social Intelligence",
-    "short_description": ""
+    "short_description": "You read what people feel and know what to do with people."
   },
   "SPI": {
     "display_name": "Spirituality / Religiousness",
-    "short_description": ""
+    "short_description": "You have a sense of purpose and meaning that guides what you do."
   },
   "TEA": {
     "display_name": "Teamwork (Citizenship)",
-    "short_description": ""
+    "short_description": "You do your share in a group and stay loyal to it."
   },
   "VAL": {
     "display_name": "Valor / Bravery",
-    "short_description": ""
+    "short_description": "You speak up and act for what is right, even when it is hard or scary."
   },
   "ZES": {
     "display_name": "Zest / Vitality",
-    "short_description": ""
+    "short_description": "You go at life with energy and excitement."
   }
 }
