@@ -873,3 +873,17 @@ test('circle 3: the prompt carries his three answers and top strengths, nothing 
   ((d.cv && d.cv.items) || []).forEach((i) => i.why && assert.ok(!p.includes(i.why), 'no CV lines'));
   assert.deepEqual(worldAnswers({}), { now: '', plans: '', more: '' }, 'old data without answers works');
 });
+
+test('circle 3 answers join field by field: an edit on each device survives, whichever saved last', () => {
+  const base = { round: 1, ask: { now: 'a', plans: 'b', more: '', upd: '2026-12-09T09:00:00Z' } };
+  const phone = { round: 1, ask: { now: 'a', plans: 'phone plans', more: '', upd: '2026-12-09T10:00:00Z' } };
+  const comp = { round: 1, ask: { now: 'a', plans: 'b', more: 'computer more', upd: '2026-12-09T10:05:00Z' } };
+  [true, false].forEach((localNewer) => {
+    const m = mergeDirection(base, phone, comp, localNewer);
+    assert.equal(m.ask.plans, 'phone plans');
+    assert.equal(m.ask.more, 'computer more');
+  });
+  const stale = { round: 1, ask: { ...base.ask } };
+  assert.equal(mergeDirection(base, stale, phone, true).ask.plans, 'phone plans', 'an older untouched copy never wins');
+  assert.equal(mergeDirection(base, { round: 1 }, phone, true).ask.plans, 'phone plans', 'one side without answers');
+});

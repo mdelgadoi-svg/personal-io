@@ -1525,7 +1525,8 @@ function stopMic() {
 }
 
 function toggleMic(btn) {
-  if (recognizer) { stopMic(); return; }
+  // A tap on the mic that is listening stops it; a tap on another mic moves the listening there.
+  if (recognizer) { const same = btn.getAttribute('aria-pressed') === 'true'; stopMic(); if (same) return; }
   const box = document.getElementById(btn.dataset.target);
   if (!box) return;
   const single = btn.dataset.single === '1'; // one short line, like a task name
@@ -2321,7 +2322,8 @@ function circleFigureHTML(on) {
 // Where he is in circle 3, in one line.
 function worldStateLine() {
   const a = R.worldAnswers(dirNow());
-  return Object.values(a).some(Boolean) ? 'Answered. Copy the prompt for advice.' : 'Start with three questions.';
+  const n = Object.values(a).filter(Boolean).length;
+  return n === 3 ? 'Answered. Copy the prompt for advice.' : n ? `${n} of 3 answered.` : 'Start with three questions.';
 }
 
 // Where he is in circle 1, in one line.
@@ -2435,7 +2437,8 @@ const LATER_CIRCLES = {
 };
 // Circle 3 (v2.9.1, his words Dec 9): three questions, then a prompt for advice from his own Claude.
 function worldDraft(key, saved) {
-  return ui.worldDraft && typeof ui.worldDraft[key] === 'string' ? ui.worldDraft[key] : saved;
+  const d = worldDrafts();
+  return typeof d[key] === 'string' ? d[key] : saved;
 }
 function renderWorld() {
   const saved = R.worldAnswers(dirNow());
@@ -2451,11 +2454,11 @@ function renderWorld() {
     ${SpeechRec ? `<div class="w-lang">${lang}</div>` : ''}
     <ol class="w-qs">${R.WORLD_QUESTIONS.map(({ key, q }, i) => `<li class="w-q">
       <label class="w-label" for="w-${key}"><span class="dir-step-n" aria-hidden="true">${i + 1}</span>${esc(q)}</label>
-      <textarea class="input" id="w-${key}" rows="3" data-world="${key}" placeholder="Tap the mic and talk, or type.">${esc(worldDraft(key, saved[key]))}</textarea>
+      <textarea class="input" id="w-${key}" rows="3" data-world="${key}" maxlength="${WORLD_MAX}" placeholder="Tap the mic and talk, or type.">${esc(worldDraft(key, saved[key]))}</textarea>
       ${SpeechRec ? `<div class="w-mic"><button type="button" class="btn btn-small mic" data-action="mic" data-target="w-${key}" data-lang="w-lang" aria-pressed="false">${MIC_ICON}<span>Start talking</span></button></div>` : ''}
     </li>`).join('')}</ol>
     <div class="dir-row w-actions">
-      <button type="button" class="btn btn-small ${changed || !any ? 'btn-dark' : ''}" data-action="world-save">${any ? 'Save changes' : 'Save'}</button>
+      <button type="button" class="btn btn-small ${changed || !any ? 'btn-dark' : ''}" data-action="world-save">Save</button>
     </div>
     ${any ? `<div class="w-next">
       <h2 class="pl-head">Advice from your Claude</h2>
@@ -2795,22 +2798,18 @@ const DIRECTION_ACTIONS = {
     window.scrollTo(0, 0);
   },
   'world-save': () => {
-    stopMic();
-    const d = dirEdit();
-    const ask = d.ask && typeof d.ask === 'object' ? { ...d.ask } : {};
-    R.WORLD_QUESTIONS.forEach(({ key }) => {
-      const box = document.getElementById(`w-${key}`);
-      if (box) ask[key] = box.value.trim().slice(0, 4000);
-    });
-    if (!R.WORLD_QUESTIONS.some(({ key }) => ask[key])) { toast('Say or type a few words first.'); return; }
-    ask.upd = new Date().toISOString();
-    d.ask = ask;
-    ui.worldDraft = null;
-    persist(['Saved. Copy the prompt when you are ready.']);
+    const r = saveWorld();
+    if (r === 'empty') toast('Say or type a few words first.');
+    else if (r === 'same') toast('Saved.');
+    else persist([r === 'cleared' ? 'Cleared.' : 'Saved. Copy the prompt when you are ready.']);
   },
+  // Copy takes what is in the boxes now: unsaved changes are saved first, so the prompt is never old.
   'copy-world-prompt': async () => {
-    try { await navigator.clipboard.writeText(R.worldAskPrompt(dirNow())); toast('Copied. Paste it into your Claude.'); }
+    const r = saveWorld();
+    let text = '';
+    try { text = R.worldAskPrompt(dirNow()); await navigator.clipboard.writeText(text); toast(r === 'saved' ? 'Saved and copied. Paste it into your Claude.' : 'Copied. Paste it into your Claude.'); }
     catch { toast('Could not copy here. Try on the computer.'); }
+    if (r === 'saved' || r === 'cleared') { save(state); render(); }
   },
   'copy-summary-prompt': async () => {
     try { await navigator.clipboard.writeText(R.summaryPrompt(dirNow())); toast('Copied. Paste it into your Claude, then paste your CV under it.'); }
@@ -2901,10 +2900,39 @@ function setStoryDraft(kind, text) {
   if (text === null) delete d[kind]; else d[kind] = text;
   try { localStorage.setItem(DRAFTS_KEY, JSON.stringify(d)); } catch { /* storage blocked */ }
 }
-// What he typed or said in circle 3 stays through any redraw until he saves (this sitting only).
+// Saves the three boxes of circle 3. 'saved', 'cleared' (all empty after having answers), 'same' or 'empty'.
+const WORLD_MAX = 10000;
+function saveWorld() {
+  stopMic();
+  const d = dirNow() || {};
+  const old = R.worldAnswers(d);
+  const next = { ...old };
+  R.WORLD_QUESTIONS.forEach(({ key }) => {
+    const box = document.getElementById(`w-${key}`);
+    if (box) next[key] = box.value.trim().slice(0, WORLD_MAX);
+  });
+  const had = Object.values(old).some(Boolean);
+  const has = Object.values(next).some(Boolean);
+  if (!had && !has) return 'empty';
+  setWorldDrafts({});
+  if (R.WORLD_QUESTIONS.every(({ key }) => next[key] === old[key])) return 'same';
+  const e = dirEdit();
+  e.ask = { ...(e.ask && typeof e.ask === 'object' ? e.ask : {}), ...next, upd: new Date().toISOString() };
+  return has ? 'saved' : 'cleared';
+}
+
+// What he typed or said in circle 3 stays through any redraw and a reload until he saves (this device only).
+const WORLD_DRAFTS_KEY = 'personal-io:world-drafts';
+function worldDrafts() {
+  if (!ui.worldDraft) { try { ui.worldDraft = JSON.parse(localStorage.getItem(WORLD_DRAFTS_KEY) || '{}') || {}; } catch { ui.worldDraft = {}; } }
+  return ui.worldDraft;
+}
+function setWorldDrafts(d) {
+  ui.worldDraft = d;
+  try { if (d && Object.keys(d).length) localStorage.setItem(WORLD_DRAFTS_KEY, JSON.stringify(d)); else localStorage.removeItem(WORLD_DRAFTS_KEY); } catch { /* storage blocked */ }
+}
 function keepWorldDraft(box) {
-  ui.worldDraft = ui.worldDraft || {};
-  ui.worldDraft[box.dataset.world] = box.value;
+  setWorldDrafts({ ...worldDrafts(), [box.dataset.world]: box.value });
 }
 function keepStoryDraft() {
   const box = document.getElementById('st-text');
@@ -4669,6 +4697,7 @@ document.addEventListener('pointerup', () => {
 // ---------- start ----------
 
 window.addEventListener('hashchange', () => {
+  if (recognizer) { keepStoryDraft(); stopMic(); } // the mic never keeps listening on a page he left
   render();
   view.focus({ preventScroll: true });
   const to = ui.scrollTo ? document.getElementById(ui.scrollTo) : null;

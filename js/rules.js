@@ -1423,13 +1423,14 @@ export function mergeDirection(base, local, remote, localNewer = true) {
   };
   // "Where I am now" field by field: a field changed on one device only keeps that change, even when
   // the other device changed another field later. Both changed: the later change wins.
-  const nowOf = () => {
-    const [l, r] = [local.now, remote.now];
+  // Field by field against the copy both sides had last (v2.8 "now", v2.9.1 circle 3's answers "ask").
+  const fieldsOf = (name, keys) => {
+    const [l, r] = [local[name], remote[name]];
     if (!l || !r) return l || r || undefined;
-    const bn = b.now && typeof b.now === 'object' ? b.now : null;
+    const bn = b[name] && typeof b[name] === 'object' ? b[name] : null;
     const lw = localWins(l.upd, r.upd);
     const out = { ...(lw ? r : l), ...(lw ? l : r) };
-    NOW_FIELDS.forEach(({ key }) => {
+    keys.forEach((key) => {
       const [bv, lv, rv] = [bn ? bn[key] : undefined, l[key], r[key]];
       let v;
       if (lv === rv) v = lv;
@@ -1441,13 +1442,19 @@ export function mergeDirection(base, local, remote, localNewer = true) {
       if (v === undefined) delete out[key]; else out[key] = v;
     });
     out.upd = lw ? l.upd : r.upd;
-    out.extra = byId(l.extra, r.extra);
+    return out;
+  };
+  const nowOf = () => {
+    const out = fieldsOf('now', NOW_FIELDS.map((f) => f.key));
+    if (out && local.now && remote.now) out.extra = byId(local.now.extra, remote.now.extra);
     return out;
   };
   const extra = {};
   [['summary', 'at'], ['analysis', 'at'], ['world', 'at']].forEach(([k, f]) => { const v = newestBy(k, f); if (v) extra[k] = v; });
   const now = nowOf();
   if (now) extra.now = now;
+  const ask = fieldsOf('ask', WORLD_QUESTIONS.map((q) => q.key));
+  if (ask) extra.ask = ask;
   return {
     ...older,
     ...newer,
@@ -2371,9 +2378,6 @@ Ultimate goal: <one line> | from: <now, cv, extra, y10, y3, m6, chat>
 Every Connection, Open, Resolved and Ultimate goal line needs "from:" with the parts it comes from: now (where I am now), cv (what says "from my CV"), extra (more about me), y10, y3, m6 (the three stories), chat (my answers to you). Write 2 to 6 Connection lines and every Open and Resolved line there is.`;
 }
 
-// Prompt 3, "Research my sector": the strengths summary (names and hard skills, no stories, no CV),
-// where he lives and what he does, the three horizons as his Claude closed them, the ultimate goal,
-// and the titles of his goals. FRED, the Fed and the library go only through his Claude (no new connection).
 // Circle 3 (v2.9.1, his words Dec 9): three questions, then a prompt for advice from his own Claude.
 export const WORLD_QUESTIONS = [
   { key: 'now', q: 'Where are you right now?' },
@@ -2406,6 +2410,9 @@ What to do:
 Plain words, short. No em dashes.`;
 }
 
+// Prompt 3, "Research my sector": the strengths summary (names and hard skills, no stories, no CV),
+// where he lives and what he does, the three horizons as his Claude closed them, the ultimate goal,
+// and the titles of his goals. FRED, the Fed and the library go only through his Claude (no new connection).
 export function worldPrompt(direction, goals = []) {
   const d = direction || {};
   const s = strengthSummary(d);

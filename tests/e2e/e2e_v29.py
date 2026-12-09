@@ -100,15 +100,28 @@ with sync_playwright() as p:
         assert data(pg)['direction']['ask']['plans'] == 'A data role in public health.'
         pg.reload(); pg.wait_for_selector('.w-qs')
         assert pg.input_value('#w-plans') == 'A data role in public health.', 'saved answers stay after a reload'
+        # Typed but not saved: kept through a reload, and Copy saves it first, so the prompt is never old.
+        pg.fill('#w-more', 'I have a visa question.')
+        pg.reload(); pg.wait_for_selector('.w-qs')
+        assert pg.input_value('#w-more') == 'I have a visa question.', 'a draft survives a reload'
         pg.click('[data-action="copy-world-prompt"]')
+        pg.wait_for_selector('.toast:has-text("Saved and copied")')
         wp = pg.evaluate('navigator.clipboard.readText()')
-        assert 'A data role in public health.' in wp and 'Curiosity' in wp and '(not told yet)' in wp, wp[:300]
+        assert 'A data role in public health.' in wp and 'Curiosity' in wp and 'I have a visa question.' in wp and '  (not told yet)' not in wp, wp[:300]
+        assert data(pg)['direction']['ask']['more'] == 'I have a visa question.'
         no_sideways(pg, 'circle 3 saved')
         pg.screenshot(path=f'{OUT}/v29-world-{tag}.png', full_page=True)
         pg.click('.circ-switch a[href="#direction"]'); pg.wait_for_selector('.dir-steps')
         assert pg.get_attribute('.circ-switch a[aria-current="page"]', 'href') == '#direction'
         pg.click('.dir-back'); pg.wait_for_selector('.circ-svg')
         assert pg.inner_text('.circ-row[href="#world"] .circ-state') == 'Answered. Copy the prompt for advice.'
+        # He can clear his answers.
+        pg.goto(BASE + '#world'); pg.wait_for_selector('.w-qs')
+        for k in ('now', 'plans', 'more'): pg.fill(f'#w-{k}', '')
+        pg.click('[data-action="world-save"]'); pg.wait_for_selector('.toast:has-text("Cleared")')
+        assert pg.locator('[data-action="copy-world-prompt"]').count() == 0
+        assert not any(data(pg)['direction']['ask'].get(k) for k in ('now', 'plans', 'more'))
+        pg.goto(BASE + '#goals'); pg.wait_for_selector('.circ-svg')
         tap_circle(pg, 60, 70); pg.wait_for_selector('.dir-steps')
 
         # Circle 1: the three steps, then "See my results".
