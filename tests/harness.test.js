@@ -973,3 +973,47 @@ test('a story about the future is saved only between 150 and 1000 words', () => 
   assert.equal(futureWords(words(1000)).ok, true);
   assert.deepEqual(futureWords(words(1001)), { n: 1001, ok: false, short: false, long: true });
 });
+
+// ---------- Fixes from the v2.10 review ----------
+
+test('quick look in Spanish, and fits written with a colon, are read; "clearly not" is not a yes', () => {
+  const r = readReply(block('WORLD', [
+    'Sector: Datos de salud | lugar: Valencia, España',
+    'Now: Los hospitales contratan',
+    'Verdict: Tiene sentido.',
+    'Fits: 5 a 10 años | Sí | Encaja con tu trabajo',
+    'Fits: mediano plazo | En parte | Falta el certificado',
+    'Fits: corto plazo | Todavía no | Mucho a la vez',
+  ]), { direction: PEOPLE.a.direction, at: AT });
+  assert.equal(r.ok, true, r.message);
+  assert.equal(r.data.place, 'Valencia, España');
+  assert.equal(r.dropped, 0);
+  assert.deepEqual(r.data.fits, {
+    y10: { word: 'yes', why: 'Encaja con tu trabajo' },
+    y3: { word: 'partly', why: 'Falta el certificado' },
+    m6: { word: 'notyet', why: 'Mucho a la vez' },
+  });
+  const one = (line) => readReply(block('WORLD', ['Sector: X', 'Now: Y', 'Verdict: Z', line]), { direction: PEOPLE.a.direction, at: AT }).data.fits;
+  assert.deepEqual(one('Fits: 5 to 10 years: yes, it fits').y10, { word: 'yes', why: 'it fits' });
+  assert.deepEqual(one('Fits: in 3 to 6 months, partly | too much').m6, { word: 'partly', why: 'too much' });
+  assert.equal(one('Fits: 2 to 3 years | Clearly not | no path yet').y3.word, 'notyet');
+  assert.equal(one('Fits: 2 to 3 years | Nothing leads there yet').y3.word, null, '"Nothing" is not "no"');
+  const left = readReply(block('WORLD', ['Sector: X', 'Now: Y', 'Verdict: Z', 'Fits: yes | no horizon']), { direction: PEOPLE.a.direction, at: AT });
+  assert.match(left.note, /the app could not read it/, 'a line left out never blames the person');
+});
+
+test('the assessment asks for the quick look again when any circle changed after it', () => {
+  const d = filled('a');
+  const later = '2026-12-09T10:00:00.000Z';
+  assert.equal(assessment(d).stale, false);
+  assert.equal(assessment({ ...d, doneAt: later }).stale, true, 'the questionnaire was taken again');
+  assert.equal(assessment({ ...d, summary: { ...d.summary, at: later } }).stale, true, 'a new summary (a CV added later)');
+  assert.equal(assessment({ ...d, analysis: { ...d.analysis, at: later } }).stale, true, 'a new direction');
+  assert.equal(assessment({ ...d, world: { ...d.world, at: 'not a date' } }).stale, false, 'a date that cannot be read is never stale');
+});
+
+test('the quick look lists skills by name, with no brackets inside brackets', () => {
+  const text = worldPrompt(filled('a'), PEOPLE.a.goals);
+  const line = text.split('\n').find((l) => l.startsWith('- Hard skills:'));
+  assert.ok(line && !/\([^)]*\(/.test(line), line);
+});

@@ -1535,7 +1535,8 @@ Object.entries(SOURCE_ALIASES).forEach(([code, names]) => names.forEach((n) => {
 // "y10 story", "my 5 to 10 years story" and "the long term" all point to the same horizon.
 // Words first ("3 to 6 months"), then the codes ("y3"), so "my 3 to 6 months" is never read as y3.
 const HORIZON_OF = [
-  ['y10', /5to10year|510year|longterm/], ['y3', /2to3year|23year|midterm|mediumterm/], ['m6', /3to6month|36month|shortterm/],
+  ['y10', /5to10year|510year|longterm|5a10ano|largoplazo/], ['y3', /2to3year|23year|midterm|mediumterm|2a3ano|medianoplazo/],
+  ['m6', /3to6month|36month|shortterm|3a6mes|cortoplazo/],
   ['y10', /(^|[^a-z])(y10|10y)/], ['y3', /(^|[^a-z])(y3|3y)/], ['m6', /(^|[^a-z])(m6|6m)/],
 ];
 export function parseFrom(text) {
@@ -1635,7 +1636,7 @@ const BLOCK_KEYS = {
 };
 const KEY_OF = {};
 Object.entries(BLOCK_KEYS).forEach(([id, names]) => names.forEach((n) => { KEY_OF[n] = id; }));
-const FIELD_LABELS = ['from', 'source', 'date', 'why', 'need', 'goal', 'steps', 'place', 'what', 'life', 'good', 'watch', 'quote', 'strength', 'link'];
+const FIELD_LABELS = ['from', 'source', 'date', 'why', 'need', 'goal', 'steps', 'place', 'what', 'life', 'good', 'watch', 'quote', 'strength', 'link', 'lugar', 'fuente', 'fecha'];
 const KIND_KEYS = {
   summary: ['paragraph', 'about', 'storystrength', 'hardskill', 'softskill', 'personality', 'strength', 'cvmisses', 'live', 'doing', 'before'],
   direction: ['ultimate', 'y10', 'y3', 'm6', 'connection', 'open', 'resolved'],
@@ -1982,10 +1983,11 @@ const realSource = (s) => s.length >= 3 && !NO_SOURCE_START.test(s.trim()) && !N
 
 // "yes", "partly" or "not yet": how much a horizon makes sense with the market now.
 export const FIT_WORDS = { yes: 'Makes sense', partly: 'Partly', notyet: 'Not yet' };
+// A word ends where no letter follows (also after "\u00ed", which \b does not see as a letter).
 const FIT_START = [
-  ['notyet', /^(?:not\s+yet|not\s+really|no\b|not\b|doesn'?t|does\s+not|weak|unclear|todav[i\u00ed]a\s+no|a[u\u00fa]n\s+no)/i],
-  ['partly', /^(?:partly|partially|in\s+part|somewhat|mostly|half|mixed|en\s+parte|parcialmente)\b/i],
-  ['yes', /^(?:yes|s[i\u00ed]\b|it\s+makes\s+sense|makes\s+sense|clear(?:ly)?\b|strong\b)/i],
+  ['notyet', /^(?:not\s+yet|not\s+really|no|not|doesn'?t|does\s+not|clearly\s+not|weak|unclear|todav[i\u00ed]a\s+no|a[u\u00fa]n\s+no)(?!\p{L})/iu],
+  ['partly', /^(?:partly|partially|in\s+part|somewhat|mostly|half|mixed|en\s+parte|parcialmente|a\s+medias)(?!\p{L})/iu],
+  ['yes', /^(?:yes|s[i\u00ed]|it\s+makes\s+sense|makes\s+sense|tiene\s+sentido)(?!\p{L})/iu],
 ];
 function fitWord(s) {
   const t = stripQuotes(String(s || '').trim());
@@ -2005,7 +2007,8 @@ const horizonOf = (s) => {
 // knowledge, so no source is required; a real source or date is kept when there is one, a fake one
 // ("general knowledge", "n/a") is not shown as a source. The same answer brings the final assessment:
 // how each horizon fits the market, a verdict, where to apply, CV changes and this week.
-// Answers in the v2.8 format (research with sources, suggested goals, the quarter) are still read.
+// The lines of the v2.8 format (recommendations, suggested goals, the quarter) are still read, but an
+// answer without a Verdict is turned down (saved v2.8 data keeps working; it just does not make an assessment).
 function worldFrom(block, direction, at) {
   const data = {
     at, v: WORLD_V, estimate: true, inputs: PROMPT_INPUTS.world,
@@ -2026,11 +2029,14 @@ function worldFrom(block, direction, at) {
       return;
     }
     switch (l.key) {
-      case 'sector': data.sector = cleanText(l.parts[0] || '', 120); data.place = cleanText(l.fields.place || l.parts[1] || '', 120); break;
+      case 'sector': data.sector = cleanText(l.parts[0] || '', 120); data.place = cleanText(l.fields.place || l.fields.lugar || l.parts[1] || '', 120); break;
       case 'focus': { const t = cleanText(joinParts(l), 320); if (t && data.focus.length < 2) data.focus.push(t); break; }
       case 'fit': {
         // "Fits: 5 to 10 years | partly | why", also "Fit (long term): Yes, because ...".
-        const parts = [l.note, ...l.parts].filter(Boolean);
+        const parts = [l.note, ...l.parts].filter(Boolean).flatMap((p) => {
+          const m = p.match(/^([^:,]{3,40})[:,]\s*(.+)$/);
+          return m && horizonOf(m[1]) && m[1].trim().split(/\s+/).length <= 6 ? [m[1], m[2]] : [p];
+        });
         const hi = parts.findIndex((p) => horizonOf(p));
         if (hi < 0) { dropped += 1; break; }
         const kind = horizonOf(parts[hi]);
@@ -2133,7 +2139,8 @@ export function readReply(text, { expect = null, direction = {}, at = new Date()
   const elsewhere = !!expect && expect !== block.kind;
   const notes = [];
   if (elsewhere) notes.push(`This is the answer for "${REPLY_KINDS[block.kind].title}", so it went there.`);
-  if (dropped) notes.push(`${dropped} line${dropped === 1 ? ' was' : 's were'} left out because ${dropped === 1 ? 'it' : 'they'} could not be checked against what you wrote.`);
+  if (dropped) notes.push(block.kind === 'world' ? `${dropped} line${dropped === 1 ? ' was' : 's were'} left out because the app could not read ${dropped === 1 ? 'it' : 'them'}.`
+    : `${dropped} line${dropped === 1 ? ' was' : 's were'} left out because ${dropped === 1 ? 'it' : 'they'} could not be checked against what you wrote.`);
   return { ok: true, kind: block.kind, data, dropped, elsewhere, note: notes.join(' ') };
 }
 
@@ -2447,7 +2454,7 @@ export function worldPrompt(direction, goals = []) {
   const hz = (k) => (h[k] && h[k].text ? noEmDash(h[k].text) : '(not set yet)');
   const mine = (goals || []).filter((g) => g && g.id !== 'life' && g.title).map((g) => `  - ${noEmDash(g.title)}`);
   const open = (Array.isArray(a.open) ? a.open : []).filter((o) => o && o.text).map((o) => `  - ${noEmDash(o.text)}`);
-  const skills = (list) => (list.length ? list.map((x) => `${noEmDash(x.skill)} (${x.name})`).join(', ') : '(none yet)');
+  const skills = (list) => (list.length ? list.map((x) => noEmDash(x.skill)).join(', ') : '(none yet)');
   return `Give me a quick, honest assessment of where I am going. Use what you already know about the job market; no long research is needed. You can find my CV at the end, under "My CV", if I added it.
 
 About me:
@@ -2527,11 +2534,13 @@ export function assessment(direction) {
   const hz = (a && a.horizons) || {};
   const fits = (w && w.fits) || {};
   const time = (x) => { const t = Date.parse(x || ''); return Number.isFinite(t) ? t : null; };
-  const [wAt, aAt] = [time(w && w.at), time(a && a.at)];
+  const wAt = time(w && w.at);
+  const sum = d.summary && typeof d.summary === 'object' ? d.summary : null;
+  // Made before a circle changed (the questionnaire finished, a new summary, a new direction): do it again.
+  const later = [time(a && a.at), time(sum && sum.at), time(d.doneAt)].filter((t) => t !== null);
   return {
     ready: !!(w && w.verdict && a && a.ultimate && r.ready),
-    // Made before "Where I'm going" changed: the quick look should be done again.
-    stale: wAt !== null && aAt !== null && wAt < aAt,
+    stale: wAt !== null && later.some((t) => wAt < t),
     strengths: r.top.map((x) => x.name),
     personality: r.made && !r.stale ? r.personality || '' : '',
     hardSkills: r.cv.hard.map((x) => x.skill).slice(0, 5),

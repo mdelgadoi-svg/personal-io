@@ -1800,7 +1800,7 @@ function followTick(section = follow.section) {
       follow.sitMs += delta;
       // Life Planning is the home page now: a tab left open there is not planning. Count it only within 2 min of a tap or key.
       // Answering the strengths questions or telling a story is not over-planning (v2.7).
-      if ((follow.section !== 'life' || now - follow.lastInput < 120000) && !['strengths', 'stories', 'future', 'results', 'assessment'].includes(currentTab())) follow.sinceStartMs += delta;
+      if ((follow.section !== 'life' || now - follow.lastInput < 120000) && !['direction', 'strengths', 'stories', 'results', 'going', 'future', 'world', 'assessment'].includes(currentTab())) follow.sinceStartMs += delta;
     }
   }
   follow.last = now;
@@ -2336,19 +2336,24 @@ const shortText = (t, n) => (t.length > n ? `${t.slice(0, n - 3).trim()}...` : t
 // Which circles are done: 1 strengths results, 2 the ultimate goal, 3 the quick look with its verdict.
 function circlesDone() {
   const d = dirNow();
-  return { 1: R.strengthResults(d).ready, 2: hasUltimate(), 3: !!(d.world && d.world.verdict) };
+  return { 1: R.strengthResults(d).ready, 2: hasUltimate(), 3: !!(d.world && d.world.verdict) && !R.assessment(d).stale };
+}
+// The circles the assessment still needs, by name ("My strengths and Where I'm going").
+function circlesMissing() {
+  const done = circlesDone();
+  return [1, 2].filter((n) => !done[n]).map((n) => CIRCLES[n - 1].name);
 }
 function goingStateLine() {
   const a = dirNow().analysis;
   if (hasUltimate()) return `Ultimate goal: ${esc(shortText(a.ultimate.text, 90))}`;
   const told = futureTold();
   if (told) return `${told} of 3 stories told.`;
-  return R.strengthResults(dirNow()).ready ? 'Next. About 30 minutes, with a short talk with your AI.' : 'After My strengths.';
+  return R.strengthResults(dirNow()).ready ? 'Next. About 30 minutes, with a short talk with your AI.' : 'Best after My strengths. About 30 minutes.';
 }
 function worldStateLine() {
   const v = R.assessment(dirNow());
-  if (v.ready) return v.stale ? 'Your direction changed. Do it again.' : 'Done.';
-  if (dirNow().world && dirNow().world.verdict) return "Done. Your assessment needs Where I'm going too.";
+  if (v.ready) return v.stale ? 'A circle changed after it. Do it again.' : 'Done.';
+  if (dirNow().world && dirNow().world.verdict) return `Done. Your assessment also needs ${esc(andList(circlesMissing()))}.`;
   return hasUltimate() ? 'Next. About 10 minutes.' : "After Where I'm going.";
 }
 
@@ -2506,12 +2511,12 @@ function nowFormHTML() {
   const field = (f) => {
     const val = draft[f.key] !== undefined ? draft[f.key] : f.text;
     return `<label class="field-label" for="now-${f.key}">${esc(f.label)}${f.from === 'cv' ? ' <span class="dir-src">From your CV</span>' : ''}</label>
-      <textarea class="input" id="now-${f.key}" rows="2">${esc(val)}</textarea>`;
+      <textarea class="input" id="now-${f.key}" rows="2" maxlength="300">${esc(val)}</textarea>`;
   };
   return `<div class="dir-cv dir-now" id="now-box">
       ${R.nowView(d).map(field).join('')}
       <label class="field-label" for="now-extra">Anything else your AI should know <span class="dir-src">Optional</span></label>
-      <textarea class="input" id="now-extra" rows="3" placeholder="For example: I want to stay close to my family.">${esc(draft.extra !== undefined ? draft.extra : (extra ? extra.text : ''))}</textarea>
+      <textarea class="input" id="now-extra" rows="3" maxlength="1000" placeholder="For example: I want to stay close to my family.">${esc(draft.extra !== undefined ? draft.extra : (extra ? extra.text : ''))}</textarea>
       <div class="dir-row"><button type="button" class="btn btn-small btn-dark" data-action="now-save">Save</button><button type="button" class="btn-link" data-action="now-cancel">Cancel</button></div>
     </div>`;
 }
@@ -2548,7 +2553,7 @@ function renderGoing() {
     ${circleFigureHTML(2)}
     <p class="dir-lede">Where you are now, where you want to be, and one ultimate goal. Three steps.</p>
     <ol class="dir-steps">
-      ${step(1, nowDone, 'Where I am now', nowText, `<button type="button" class="btn btn-small${nowDone ? '' : ' btn-dark'}" data-action="now-open">${filled ? 'Change' : 'Fill it in'}</button>`)}
+      ${step(1, nowDone, 'Where I am now', nowText, ui.nowOpen ? '' : `<button type="button" class="btn btn-small${nowDone ? '' : ' btn-dark'}" data-action="now-open">${filled ? 'Change' : 'Fill it in'}</button>`)}
       ${ui.nowOpen ? `<li class="dir-step-form">${nowFormHTML()}</li>` : ''}
       ${step(2, told === 3, 'Three stories about your future', storyText, `<a class="btn btn-small${nowDone && told < 3 ? ' btn-dark' : ''}" href="#future">${told === 3 ? 'Edit' : told ? 'Continue' : 'Tell them'}</a>`)}
       ${step(3, !!a, 'Find my direction', dirText, `<button type="button" class="btn btn-small${told === 3 && !a ? ' btn-dark' : ''}" data-action="copy-direction-prompt">Copy the prompt</button>`)}
@@ -2566,7 +2571,7 @@ function renderWorld() {
   const v = R.assessment(d);
   const a = hasUltimate();
   const w = !!(d.world && d.world.verdict);
-  const text = w ? (v.stale ? "You changed Where I'm going after this. Do it again so your assessment matches." : 'Done. You can do it again any time.')
+  const text = w ? (v.stale ? 'One of your circles changed after this. Do it again so your assessment matches.' : 'Done. You can do it again any time.')
     : a ? 'Your AI looks at your sector now and checks if your goals make sense with it. Copy the prompt, add your CV under it if you like (for sharper CV advice), then paste its answer here. About 10 minutes.'
       : "After Where I'm going: it needs your ultimate goal.";
   return `<div class="plan life dir">
@@ -2611,13 +2616,13 @@ function renderAssessment() {
     v.easy.length ? `<h3 class="res-sub">What makes it easier</h3><ul class="res-list">${plain(v.easy)}</ul>` : '',
     v.hard.length ? `<h3 class="res-sub">What makes it harder</h3><ul class="res-list">${plain(v.hard)}</ul>` : '',
   ].join('');
-  const week = v.week.map((x) => `<li><span class="res-name">${esc(x.text)}</span>${x.steps.length ? `<ol class="as-steps">${x.steps.map((st) => `<li>${esc(st.text)} <span class="dir-level">${st.min} min</span></li>`).join('')}</ol>` : ''}</li>`).join('');
+  const week = v.week.map((x) => `<li><span class="res-name">${esc(x.text)}</span>${(x.steps || []).length ? `<ol class="as-steps">${x.steps.map((st) => `<li>${esc(st.text)} <span class="dir-level">${st.min} min</span></li>`).join('')}</ol>` : ''}</li>`).join('');
   const when = dateWord(v.at);
   return `<div class="plan life dir res as">
     ${back}
     <h1 class="plan-title">Your assessment</h1>
     <p class="res-lead">Where your three circles meet.</p>
-    ${v.stale ? `<p class="res-alert">You changed Where I'm going after this. <a href="#world">Do the quick look again</a> so it matches.</p>` : ''}
+    ${v.stale ? `<p class="res-alert">One of your circles changed after this. <a href="#world">Do the quick look again</a> so it matches.</p>` : ''}
     <section class="res-part">
       <h2 class="pl-head">What you do well</h2>
       <p class="as-big">${esc(andList(v.strengths))}</p>
@@ -2960,7 +2965,8 @@ const DIRECTION_ACTIONS = {
     // A story about the future is saved only between 150 and 1000 words (his decision, Dec 8). The draft stays.
     if (R.FUTURE_KINDS.some((k) => k.kind === kind)) {
       const w = R.futureWords(text);
-      if (!w.ok) { keepStoryDraft(); toast(w.short ? `Save opens at ${R.FUTURE_WORDS.min} words. You have ${w.n}, and your draft is kept.` : `${R.FUTURE_WORDS.max} words at most. You have ${w.n}, and your draft is kept.`); return; }
+      const clearing = !text && R.latestStory(dirNow().stories, kind);
+      if (!w.ok && !clearing) { keepStoryDraft(); toast(w.short ? `Save opens at ${R.FUTURE_WORDS.min} words. You have ${w.n}, and your draft is kept.` : `${R.FUTURE_WORDS.max} words at most. You have ${w.n}, and your draft is kept.`); return; }
     }
     const d = dirEdit();
     let st = R.latestStory(d.stories, kind);
@@ -3044,14 +3050,17 @@ const DIRECTION_ACTIONS = {
     const here = r.kind === expect;
     ui.sumOpen = !here;
     const noCv = r.kind === 'summary' && r.data.cvRead === false;
+    const assessed = R.assessment(dirNow()).ready;
     const said = !here ? `This answer is for another step, "${R.REPLY_KINDS[r.kind].title}", so it is kept there. Paste the answer for this step here.`
       : noCv ? 'Your results are ready. No CV came through: to add it, copy the prompt again and paste your CV under it.'
+      : r.kind === 'world' && !assessed ? `Saved. Your assessment also needs ${andList(circlesMissing())}.`
       : { summary: 'Your results are ready.', direction: 'Your ultimate goal is ready.', world: 'Your assessment is ready.' }[r.kind];
     const left = here && r.note && !noCv ? ` ${r.note}` : '';
     persist([`${said}${left}`]);
     if (!here) return;
     if (r.kind === 'direction') document.getElementById('going-goal')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    else location.hash = r.kind === 'summary' ? 'results' : 'assessment';
+    else if (r.kind === 'summary') location.hash = 'results';
+    else if (assessed) location.hash = 'assessment';
   },
   'copy-fix-note': async () => {
     const text = ui.sumFix || R.fixNote(pasteFor());
@@ -3077,10 +3086,11 @@ const DIRECTION_ACTIONS = {
     const ex = own.extra.find((x) => x && !x.gone);
     if (ex && ex.text !== text) { if (text) ex.text = text; else ex.gone = true; ex.upd = at; changed = true; }
     else if (!ex && text) { own.extra.push({ id: newId(), text, at, upd: at }); changed = true; }
-    if (changed || !own.upd) own.upd = at;
-    d.now = own;
     ui.nowOpen = false;
     ui.nowDraft = null;
+    if (!changed && own.upd) { render(); return; } // nothing new: no save
+    own.upd = at;
+    d.now = own;
     persist(['Saved.']);
   },
   // The assessment, to send to someone. His choice: the phone's share sheet, or copied.

@@ -57,7 +57,7 @@ with sync_playwright() as p:
         intro = pg.inner_text('.lp-intro')
         assert 'ChatGPT' in intro and 'stays in this browser' in intro, intro
         assert pg.locator('text=Connect').count() == 0, 'no Connect before any goal'
-        assert pg.inner_text('.circ-row[href="#going"] .circ-state') == 'After My strengths.'
+        assert pg.inner_text('.circ-row[href="#going"] .circ-state') == 'Best after My strengths. About 30 minutes.'
         assert pg.inner_text('.circ-row[href="#world"] .circ-state') == "After Where I'm going."
         assert pg.locator('a[href="#assessment"]').count() == 0
         assert pg.locator('dialog[open]').count() == 0, 'no morning question for someone new'
@@ -84,6 +84,7 @@ with sync_playwright() as p:
         assert [t for t in pg.locator('.dir-step h3').all_inner_texts()] == ['Where I am now', 'Three stories about your future', 'Find my direction']
         pg.click('[data-action="now-open"]'); pg.wait_for_selector('#now-box')
         assert pg.input_value('#now-live') == 'Valencia, Spain', pg.input_value('#now-live')
+        assert pg.locator('[data-action="now-open"]').count() == 0, 'one main button while the form is open'
         assert 'FROM YOUR CV' in pg.inner_text('#now-box').upper()
         pg.fill('#now-extra', 'My manager said a regional data team may open next year.')
         pg.locator('#now-extra').blur(); redraw(pg)
@@ -168,6 +169,13 @@ with sync_playwright() as p:
         assert 'Lead a public health data team' in pg.inner_text('.lp-ultimate')
         assert pg.locator('.lp-intro').count() == 0
         pg.screenshot(path=f'{OUT}/v210-life-{tag}.png', full_page=True)
+
+        # Clearing a saved story about the future works, like the other stories.
+        pg.goto(BASE + '#future'); pg.wait_for_selector('#st-text')
+        pg.fill('#st-text', ''); pg.click('[data-action="story-save"]')
+        y10 = [x for x in data(pg)['direction']['stories'] if x['kind'] == 'y10']
+        assert y10 and y10[-1]['text'] == '', 'cleared'
+        pg.fill('#st-text', future['y10']); pg.click('[data-action="story-save"]')
 
         # She changes her direction later: the assessment asks for the quick look again.
         pg.goto(BASE + '#going'); pg.wait_for_selector('.dir-steps')
