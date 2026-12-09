@@ -83,10 +83,32 @@ with sync_playwright() as p:
         assert 'LIFE' in pg.locator(f'{nav}[aria-current="page"]').inner_text().upper(), 'a circle lights up Life Planning'
         no_sideways(pg, 'circle 2')
         pg.screenshot(path=f'{OUT}/v29-circle2-{tag}.png', full_page=True)
-        pg.click('.dir-back'); pg.wait_for_selector('.circ-svg')
-        pg.click('.circ-row[href="#world"]'); pg.wait_for_selector('.circ-soon')
+        # The switch: from circle 2, straight to circle 3, then to circle 1 and back (his ask, Dec 9).
+        assert pg.locator('.circ-switch a').all_inner_texts() == ['My strengths', "Where I'm going", 'What the world needs']
+        assert pg.get_attribute('.circ-switch a[aria-current="page"]', 'href') == '#going'
+        pg.click('.circ-switch a[href="#world"]'); pg.wait_for_selector('.w-qs')
         assert pg.inner_text('.plan-title') == 'What the world needs'
+        assert pg.locator('.w-q').count() == 3 and pg.locator('[data-action="copy-world-prompt"]').count() == 0
+        qs = [t.strip() for t in pg.locator('.w-label').all_inner_texts()]
+        assert any('Where are you right now?' in q for q in qs) and any('professionally' in q for q in qs) and any('before giving you my advice' in q for q in qs), qs
+        no_sideways(pg, 'circle 3')
+        pg.fill('#w-now', 'Studying in California, last year of the program.')
+        pg.fill('#w-plans', 'A data role in public health.')
+        redraw(pg); pg.wait_for_selector('.w-qs')
+        assert pg.input_value('#w-now').startswith('Studying'), 'typed text survives a redraw'
+        pg.click('[data-action="world-save"]'); pg.wait_for_selector('[data-action="copy-world-prompt"]')
+        assert data(pg)['direction']['ask']['plans'] == 'A data role in public health.'
+        pg.reload(); pg.wait_for_selector('.w-qs')
+        assert pg.input_value('#w-plans') == 'A data role in public health.', 'saved answers stay after a reload'
+        pg.click('[data-action="copy-world-prompt"]')
+        wp = pg.evaluate('navigator.clipboard.readText()')
+        assert 'A data role in public health.' in wp and 'Curiosity' in wp and '(not told yet)' in wp, wp[:300]
+        no_sideways(pg, 'circle 3 saved')
+        pg.screenshot(path=f'{OUT}/v29-world-{tag}.png', full_page=True)
+        pg.click('.circ-switch a[href="#direction"]'); pg.wait_for_selector('.dir-steps')
+        assert pg.get_attribute('.circ-switch a[aria-current="page"]', 'href') == '#direction'
         pg.click('.dir-back'); pg.wait_for_selector('.circ-svg')
+        assert pg.inner_text('.circ-row[href="#world"] .circ-state') == 'Answered. Copy the prompt for advice.'
         tap_circle(pg, 60, 70); pg.wait_for_selector('.dir-steps')
 
         # Circle 1: the three steps, then "See my results".
@@ -100,6 +122,7 @@ with sync_playwright() as p:
 
         # Results before his Claude: the top strengths with what each means, and a way to add the CV.
         pg.click('a.btn[href="#results"]'); pg.wait_for_selector('.res-top')
+        assert pg.locator('.circ-switch a').count() == 3, 'the switch on the results too'
         assert heads(pg) == ['YOUR TOP STRENGTHS', 'YOUR CV AND YOUR STRENGTHS', 'MORE'], heads(pg)
         assert pg.locator('.res-item h3').all_inner_texts() == TOP
         assert all(t.strip() for t in pg.locator('.res-mean').all_inner_texts()), 'what each one means'

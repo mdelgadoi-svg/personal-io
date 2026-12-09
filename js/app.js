@@ -276,7 +276,8 @@ function render() {
   else if (tab === 'strengths') view.innerHTML = renderStrengths();
   else if (tab === 'stories') view.innerHTML = renderStories();
   else if (tab === 'results') view.innerHTML = renderResults();
-  else if (tab === 'going' || tab === 'world') view.innerHTML = renderCircleLater(tab);
+  else if (tab === 'going') view.innerHTML = renderCircleLater(tab);
+  else if (tab === 'world') view.innerHTML = renderWorld();
   else if (tab === 'backlog') view.innerHTML = renderBacklog();
   else if (tab === 'plan') view.innerHTML = renderPlan();
   else if (tab === 'play') view.innerHTML = Play.render();
@@ -1545,6 +1546,7 @@ function toggleMic(btn) {
     }
     box.value = (committed + interim).replace(/\s+$/, single ? '' : ' ');
     if (box.id === 'st-text') keepStoryDraft(); // a spoken story survives any redraw (v2.7)
+    if (box.dataset.world) keepWorldDraft(box); // and so does a spoken answer in circle 3
   };
   recognizer.onerror = (ev) => { toast(ev.error === 'not-allowed' ? 'Microphone permission was blocked.' : 'Voice stopped. You can keep typing.'); stopMic(); };
   recognizer.onend = () => {
@@ -1796,7 +1798,7 @@ function followTick(section = follow.section) {
       follow.sitMs += delta;
       // Life Planning is the home page now: a tab left open there is not planning. Count it only within 2 min of a tap or key.
       // Answering the strengths questions or telling a story is not over-planning (v2.7).
-      if ((follow.section !== 'life' || now - follow.lastInput < 120000) && !['strengths', 'stories', 'results'].includes(currentTab())) follow.sinceStartMs += delta;
+      if ((follow.section !== 'life' || now - follow.lastInput < 120000) && !['strengths', 'stories', 'results', 'world'].includes(currentTab())) follow.sinceStartMs += delta;
     }
   }
   follow.last = now;
@@ -2294,7 +2296,7 @@ function flushStrengthTimer() {
 const CIRCLES = [
   { n: 1, hash: 'direction', name: 'My strengths', what: 'What you do well and enjoy using.' },
   { n: 2, hash: 'going', name: "Where I'm going", what: 'Where you are now, where you want to be, and one ultimate goal.' },
-  { n: 3, hash: 'world', name: 'What the world needs', what: 'Your sector and the economy: what is growing and where you are needed.' },
+  { n: 3, hash: 'world', name: 'What the world needs', what: 'Where you are now, what you want next, and advice from your Claude.' },
 ];
 const GO_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>';
 
@@ -2302,14 +2304,24 @@ const GO_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" str
 function circlesSVG(cls = '', on = 1) {
   const at = { 1: [42, 38], 2: [78, 38], 3: [60, 68] };
   return `<svg class="dir-svg ${cls}" viewBox="0 0 120 106" aria-hidden="true" focusable="false">
-    ${[1, 2, 3].filter((n) => n !== on).concat(on).map((n) => `<circle class="${n === on ? 'c-on' : 'c-later'}" cx="${at[n][0]}" cy="${at[n][1]}" r="30"></circle>`).join('')}
+    ${[1, 2, 3].filter((n) => n !== on).concat(on).map((n) => `<a href="#${CIRCLES[n - 1].hash}" class="circ" tabindex="-1"><circle class="${n === on ? 'c-on' : 'c-later'}" cx="${at[n][0]}" cy="${at[n][1]}" r="30"></circle></a>`).join('')}
   </svg>`;
 }
+// The three circles as a switch, on every circle page (his ask, Dec 9: change to any circle any time).
+function circleSwitchHTML(on) {
+  return `<nav class="circ-switch" aria-label="The three circles">${CIRCLES.map((c) => `<a href="#${c.hash}"${c.n === on ? ' aria-current="page"' : ''}>${esc(c.name)}</a>`).join('')}</nav>`;
+}
 function circleFigureHTML(on) {
-  return `<figure class="dir-figure">
+  return `<div class="dir-figure">
       ${circlesSVG('dir-svg-big', on)}
-      <figcaption>${CIRCLES.map((c) => `<span${c.n === on ? ' class="on"' : ''}>${esc(c.name)}</span>`).join('')}</figcaption>
-    </figure>`;
+      ${circleSwitchHTML(on)}
+    </div>`;
+}
+
+// Where he is in circle 3, in one line.
+function worldStateLine() {
+  const a = R.worldAnswers(dirNow());
+  return Object.values(a).some(Boolean) ? 'Answered. Copy the prompt for advice.' : 'Start with three questions.';
 }
 
 // Where he is in circle 1, in one line.
@@ -2328,7 +2340,7 @@ function strengthsStateLine() {
 // Direction on Life Planning (his review of v2.9): the three circles, each one a way in, and under them
 // what each one is. The drawing is for the eye and the finger; the list is the same three, for everyone.
 function circlesNavHTML() {
-  const states = { 1: strengthsStateLine(), 2: 'Coming next.', 3: 'Coming after that.' };
+  const states = { 1: strengthsStateLine(), 2: 'Coming next.', 3: worldStateLine() };
   const pos = { 1: [106, 96], 2: [194, 96], 3: [150, 176] };
   const label = { 1: [68, 86, ['My', 'strengths']], 2: [234, 86, ["Where I'm", 'going']], 3: [150, 218, ['What the', 'world needs']] };
   const circle = (c) => {
@@ -2420,14 +2432,39 @@ const LATER_CIRCLES = {
       ['Three stories about your future', 'In 5 to 10 years, in 2 to 3 years, and in 3 to 6 months. Said out loud or typed.'],
       ['Find my direction', 'Your Claude interviews you and closes with one ultimate goal.']],
   },
-  world: {
-    n: 3, soon: "Coming after Where I'm going",
-    lede: 'Your sector and the economy: what is growing, what is hard, and where your strengths are needed. Your own Claude researches it, with a source and a date for every fact.',
-    steps: [['Research my sector', 'Your Claude searches the web and public data, and gives you 2 or 3 library searches to run yourself.'],
-      ['Suggested goals', 'Goals that join your strengths, your direction and what the world needs. You choose which ones.'],
-      ['This quarter and this week', 'Down to first steps of 15 minutes or less.']],
-  },
 };
+// Circle 3 (v2.9.1, his words Dec 9): three questions, then a prompt for advice from his own Claude.
+function worldDraft(key, saved) {
+  return ui.worldDraft && typeof ui.worldDraft[key] === 'string' ? ui.worldDraft[key] : saved;
+}
+function renderWorld() {
+  const saved = R.worldAnswers(dirNow());
+  const any = Object.values(saved).some(Boolean);
+  const changed = R.WORLD_QUESTIONS.some(({ key }) => worldDraft(key, saved[key]).trim() !== saved[key]);
+  const lang = SpeechRec ? `<label class="visually-hidden" for="w-lang">Language</label>
+    <select class="input st-lang" id="w-lang"><option value="en-US">English</option><option value="es-PE" ${voiceLang() === 'es-PE' ? 'selected' : ''}>Español</option></select>` : '';
+  return `<div class="plan life dir">
+    <a class="dir-back btn-link" href="#goals">${BACK_ICON}<span>Life Planning</span></a>
+    <h1 class="plan-title">What the world needs</h1>
+    ${circleFigureHTML(3)}
+    <p class="dir-lede">A few questions first. Then your own Claude gives you advice.</p>
+    ${SpeechRec ? `<div class="w-lang">${lang}</div>` : ''}
+    <ol class="w-qs">${R.WORLD_QUESTIONS.map(({ key, q }, i) => `<li class="w-q">
+      <label class="w-label" for="w-${key}"><span class="dir-step-n" aria-hidden="true">${i + 1}</span>${esc(q)}</label>
+      <textarea class="input" id="w-${key}" rows="3" data-world="${key}" placeholder="Tap the mic and talk, or type.">${esc(worldDraft(key, saved[key]))}</textarea>
+      ${SpeechRec ? `<div class="w-mic"><button type="button" class="btn btn-small mic" data-action="mic" data-target="w-${key}" data-lang="w-lang" aria-pressed="false">${MIC_ICON}<span>Start talking</span></button></div>` : ''}
+    </li>`).join('')}</ol>
+    <div class="dir-row w-actions">
+      <button type="button" class="btn btn-small ${changed || !any ? 'btn-dark' : ''}" data-action="world-save">${any ? 'Save changes' : 'Save'}</button>
+    </div>
+    ${any ? `<div class="w-next">
+      <h2 class="pl-head">Advice from your Claude</h2>
+      <p class="dir-note">Copy the prompt, paste it into your own Claude, and talk it through there. It carries your answers and your top strengths, nothing else.</p>
+      <div class="dir-go"><button type="button" class="btn btn-dark" data-action="copy-world-prompt">Copy the prompt</button></div>
+    </div>` : ''}
+  </div>`;
+}
+
 function renderCircleLater(hash) {
   const c = LATER_CIRCLES[hash];
   return `<div class="plan life dir">
@@ -2486,7 +2523,7 @@ function renderResults() {
   const r = R.strengthResults(d);
   const back = `<a class="dir-back btn-link" href="#direction">${BACK_ICON}<span>My strengths</span></a>`;
   if (!r.ready) {
-    return `<div class="plan life dir">${back}<h1 class="plan-title">Your results</h1>
+    return `<div class="plan life dir">${back}${circleSwitchHTML(1)}<h1 class="plan-title">Your results</h1>
       <p class="dir-note">${d.doneAt ? 'A few more answers are needed to see them.' : 'Finish the questionnaire to see them.'}</p>
       <div class="dir-go"><button type="button" class="btn btn-dark" data-action="${d.doneAt ? 'sq-change' : 'sq-start'}">${d.doneAt ? 'Answer more' : 'Continue the questionnaire'}</button></div></div>`;
   }
@@ -2547,6 +2584,7 @@ function renderResults() {
     : '<button type="button" class="btn-link" data-action="sq-again">Take it again</button>';
   return `<div class="plan life dir res">
     ${back}
+    ${circleSwitchHTML(1)}
     <h1 class="plan-title">Your results</h1>
     ${notes.map((n) => `<p class="dir-note">${n}</p>`).join('')}
     <section class="res-part">
@@ -2756,6 +2794,24 @@ const DIRECTION_ACTIONS = {
     render();
     window.scrollTo(0, 0);
   },
+  'world-save': () => {
+    stopMic();
+    const d = dirEdit();
+    const ask = d.ask && typeof d.ask === 'object' ? { ...d.ask } : {};
+    R.WORLD_QUESTIONS.forEach(({ key }) => {
+      const box = document.getElementById(`w-${key}`);
+      if (box) ask[key] = box.value.trim().slice(0, 4000);
+    });
+    if (!R.WORLD_QUESTIONS.some(({ key }) => ask[key])) { toast('Say or type a few words first.'); return; }
+    ask.upd = new Date().toISOString();
+    d.ask = ask;
+    ui.worldDraft = null;
+    persist(['Saved. Copy the prompt when you are ready.']);
+  },
+  'copy-world-prompt': async () => {
+    try { await navigator.clipboard.writeText(R.worldAskPrompt(dirNow())); toast('Copied. Paste it into your Claude.'); }
+    catch { toast('Could not copy here. Try on the computer.'); }
+  },
   'copy-summary-prompt': async () => {
     try { await navigator.clipboard.writeText(R.summaryPrompt(dirNow())); toast('Copied. Paste it into your Claude, then paste your CV under it.'); }
     catch { toast('Could not copy here. Try on the computer.'); }
@@ -2845,6 +2901,11 @@ function setStoryDraft(kind, text) {
   if (text === null) delete d[kind]; else d[kind] = text;
   try { localStorage.setItem(DRAFTS_KEY, JSON.stringify(d)); } catch { /* storage blocked */ }
 }
+// What he typed or said in circle 3 stays through any redraw until he saves (this sitting only).
+function keepWorldDraft(box) {
+  ui.worldDraft = ui.worldDraft || {};
+  ui.worldDraft[box.dataset.world] = box.value;
+}
 function keepStoryDraft() {
   const box = document.getElementById('st-text');
   if (box) setStoryDraft(box.dataset.kind, box.value);
@@ -2856,6 +2917,7 @@ document.addEventListener('toggle', (e) => {
 }, true);
 document.addEventListener('input', (e) => {
   if (e.target && e.target.id === 'st-text') setStoryDraft(e.target.dataset.kind, e.target.value);
+  if (e.target && e.target.dataset && e.target.dataset.world) keepWorldDraft(e.target);
   if (e.target && e.target.id === 'sum-text') {
     ui.sumDraft = e.target.value;
     // A new paste: the message about the last one goes away.

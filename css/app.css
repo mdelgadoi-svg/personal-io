@@ -943,8 +943,24 @@ select.pl-pill { appearance: none; -webkit-appearance: none; padding-right: 12px
 
 .dir .dir-back { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; text-decoration: none; font-size: 14px; letter-spacing: var(--track); text-transform: uppercase; }
 .dir-figure { margin: 4px 0 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.dir-figure figcaption { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; font-size: 13px; letter-spacing: var(--track); text-transform: uppercase; color: var(--ink-2); }
-.dir-figure figcaption .on { color: var(--primary-ink); }
+/* v2.9.1: the three circles as a switch on every circle page. */
+.circ-switch { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 4px 0; }
+.circ-switch a { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 14px; border: 1px solid var(--field); border-radius: 999px; color: var(--ink-2); font-size: 14px; text-decoration: none; white-space: nowrap; }
+.circ-switch a:hover { border-color: var(--primary); color: var(--primary-ink); }
+.circ-switch a[aria-current="page"] { border-color: var(--primary); background: var(--gold-soft); color: var(--primary-ink); }
+.circ-switch a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+@media (max-width: 420px) { .circ-switch a { padding: 6px 10px; font-size: 13px; } }
+/* Circle 3: three questions. */
+.w-lang { display: flex; justify-content: flex-end; }
+.w-lang select.input { width: auto; flex: 0 0 auto; }
+.w-qs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 22px; }
+.w-q { display: flex; flex-direction: column; gap: 8px; }
+.w-label { display: flex; gap: 12px; align-items: flex-start; font-size: 17px; color: var(--ink); }
+.w-label .dir-step-n { flex: 0 0 auto; }
+.w-q textarea { font-size: 16px; line-height: 1.5; resize: vertical; min-height: 96px; }
+.w-mic { display: flex; justify-content: flex-end; }
+.w-mic .mic { white-space: nowrap; }
+.w-next { display: flex; flex-direction: column; gap: 10px; }
 .dir-lede { text-align: center; color: var(--ink-2); margin: 0 auto; max-width: 30em; }
 
 .dir-steps { list-style: none; margin: 8px 0 0; padding: 0; }

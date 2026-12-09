@@ -7,7 +7,7 @@ import {
   readReply, readBlock, parseFrom, cleanText, verifyQuote, withSummary, strengthSummary, nowView, nowExtra,
   summaryPrompt, directionPrompt, worldPrompt, mergeDirection, strengthResult, latestStory, strengthsISee, summaryEvidence,
   ESTIMATE_NOTICE, PASTE_AGAIN, PROMPT_INPUTS, FUTURE_KINDS, FUTURE_WORDS, SUMMARY_MIN, SUMMARY_MAX,
-  STRENGTH_NAMES, STORY_KINDS, SOURCE_CODES, summaryStale, strengthResults, STRENGTH_MEANINGS,
+  STRENGTH_NAMES, STORY_KINDS, SOURCE_CODES, summaryStale, strengthResults, STRENGTH_MEANINGS, worldAskPrompt, worldAnswers, WORLD_QUESTIONS,
 } from '../js/rules.js';
 
 const ROOT = new URL('../', import.meta.url);
@@ -858,4 +858,18 @@ test('soft skills: read like hard skills, left out with "CV: none", asked for in
 test('the 24 meanings: one plain line each, no em dash', () => {
   assert.deepEqual(Object.keys(STRENGTH_MEANINGS).sort(), Object.keys(STRENGTH_NAMES).sort());
   Object.values(STRENGTH_MEANINGS).forEach((m) => { assert.ok(m.length > 20 && m.length < 120, m); assert.ok(!m.includes('\u2014'), m); });
+});
+
+test('circle 3: the prompt carries his three answers and top strengths, nothing else', () => {
+  const d = { ...filled('a'), ask: { now: 'Studying in California \u2014 last year', plans: 'A data team in public health', upd: AT } };
+  const p = worldAskPrompt(d);
+  assert.equal(WORLD_QUESTIONS.length, 3);
+  WORLD_QUESTIONS.forEach(({ q }) => assert.ok(p.includes(q), q));
+  assert.ok(p.includes('Studying in California, last year') && p.includes('A data team in public health'));
+  assert.ok(p.includes('(not told yet)'), 'the third is missing and never filled in');
+  strengthResults(d).top.forEach((x) => assert.ok(p.includes(x.name), x.name));
+  assert.ok(!p.includes('\u2014'), 'no em dash');
+  (d.stories || []).forEach((st) => assert.ok(!p.includes(st.text.slice(0, 30)), 'no stories'));
+  ((d.cv && d.cv.items) || []).forEach((i) => i.why && assert.ok(!p.includes(i.why), 'no CV lines'));
+  assert.deepEqual(worldAnswers({}), { now: '', plans: '', more: '' }, 'old data without answers works');
 });

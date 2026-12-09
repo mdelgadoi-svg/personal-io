@@ -1486,6 +1486,7 @@ export const PROMPT_INPUTS = {
   summary: ['quiz', 'story', 'mine', 'cv'],
   direction: ['now', 'cv', 'extra', 'y10', 'y3', 'm6', 'chat'],
   world: ['strengths', 'now', 'ultimate', 'y10', 'y3', 'm6', 'goals', 'web'],
+  ask: ['strengths', 'ask'],
 };
 
 // Circle 2: three stories about the future (his words, Dec 8). Saved only between 150 and 1000 words.
@@ -2373,6 +2374,38 @@ Every Connection, Open, Resolved and Ultimate goal line needs "from:" with the p
 // Prompt 3, "Research my sector": the strengths summary (names and hard skills, no stories, no CV),
 // where he lives and what he does, the three horizons as his Claude closed them, the ultimate goal,
 // and the titles of his goals. FRED, the Fed and the library go only through his Claude (no new connection).
+// Circle 3 (v2.9.1, his words Dec 9): three questions, then a prompt for advice from his own Claude.
+export const WORLD_QUESTIONS = [
+  { key: 'now', q: 'Where are you right now?' },
+  { key: 'plans', q: 'What plans are you looking for professionally?' },
+  { key: 'more', q: 'Anything else important I need to know before giving you my advice?' },
+];
+// His answers, cleaned. Missing ones are empty strings.
+export function worldAnswers(direction) {
+  const a = direction && direction.ask && typeof direction.ask === 'object' ? direction.ask : {};
+  const out = {};
+  WORLD_QUESTIONS.forEach(({ key }) => { out[key] = typeof a[key] === 'string' ? a[key].trim() : ''; });
+  return out;
+}
+// The prompt carries only his three answers and his top strengths (names): no CV lines, no stories.
+export function worldAskPrompt(direction) {
+  const a = worldAnswers(direction);
+  const top = strengthResults(direction || {}).top.map((x) => x.name);
+  return `I want your advice on what the world needs from me, in my field and where I live, and where my strengths can be most useful.
+
+My answers:
+${WORLD_QUESTIONS.map(({ key, q }) => `- ${q}\n  ${a[key] ? noEmDash(a[key]) : '(not told yet)'}`).join('\n')}
+
+My top strengths (from a questionnaire, my own view, an estimate): ${top.length ? top.join(', ') : '(not ready yet)'}
+
+What to do:
+1. If something above says "(not told yet)" or is not clear, ask me first and wait for my answer. Never fill it in yourself.
+2. Then give me your advice: what is needed in my field now, where I could be useful, and 2 or 3 concrete next steps.
+3. Please search the web. Every fact, number or trend needs its source (a link or the report's name) and its date. Never invent a fact, a number or a source; if you cannot find something, say so.
+
+Plain words, short. No em dashes.`;
+}
+
 export function worldPrompt(direction, goals = []) {
   const d = direction || {};
   const s = strengthSummary(d);
