@@ -8,6 +8,7 @@ import {
   summaryPrompt, directionPrompt, worldPrompt, mergeDirection, strengthResult, latestStory, strengthsISee, summaryEvidence,
   ESTIMATE_NOTICE, PASTE_AGAIN, PROMPT_INPUTS, FUTURE_KINDS, FUTURE_WORDS, SUMMARY_MIN, SUMMARY_MAX,
   STRENGTH_NAMES, STORY_KINDS, SOURCE_CODES, summaryStale, strengthResults, STRENGTH_MEANINGS,
+  assessment, shareText, futureWords, wordCount, FIT_WORDS, MARKET_NOTICE,
 } from '../js/rules.js';
 
 const ROOT = new URL('../', import.meta.url);
@@ -50,10 +51,10 @@ test('broken answers are turned down with a kind message, and bring no data', ()
   const broken = {
     'a-summary-broken-chatty': PASTE_AGAIN,
     'a-direction-broken-nohorizon': 'In 3 to 6 months',
-    'a-world-broken-nosources': 'facts with a source and a date',
+    'a-world-broken-noverdict': 'Verdict',
     'b-summary-broken-badnames': 'About lines',
     'b-direction-broken-cut': 'The end of this answer is missing',
-    'b-world-broken-nodates': 'facts with a source and a date',
+    'b-world-broken-nonow': 'Now',
     'c-direction-broken-empty': PASTE_AGAIN,
     'c-world-broken-nosector': 'Sector',
   };
@@ -67,7 +68,7 @@ test('broken answers are turned down with a kind message, and bring no data', ()
     assert.match(r.fix, /=== PERSONAL IO START/, `${file}: a note for his Claude, in case pasting again does not help`);
     assert.ok(!/[\u2014\u2015]/.test(r.message + r.fix));
   });
-  assert.equal(readReply('   ').message, 'Paste the answer from your Claude first.');
+  assert.equal(readReply('   ').message, 'Paste the answer from your AI first.');
 });
 
 test('each person has at least one good and one broken answer', () => {
@@ -135,7 +136,9 @@ test('every line that came back keeps where it came from', () => {
     [...d.connections, ...d.open, ...d.resolved, d.ultimate].forEach((x) => assert.ok(x.from.length && x.from.every((c) => PROMPT_INPUTS.direction.includes(c))));
     Object.values(d.horizons).forEach((x) => assert.ok(x.from.length));
     const w = ask(who, 'world-good').data;
-    [...w.facts, ...w.easy, ...w.hard].forEach((x) => { assert.ok(x.source.length >= 3); assert.match(x.date, /20\d\d/); });
+    assert.ok(w.facts.length && w.verdict && w.apply.length && w.cvChanges.length, `${who}: the quick look and the assessment`);
+    assert.deepEqual(Object.keys(w.fits).sort(), ['m6', 'y10', 'y3'], `${who}: a fit for each horizon`);
+    Object.values(w.fits).forEach((f) => assert.ok(['yes', 'partly', 'notyet'].includes(f.word) && f.why.length > 10, who));
     w.goals.forEach((g) => assert.ok(g.from.length && g.from.every((c) => PROMPT_INPUTS.world.includes(c))));
   });
 });
@@ -279,7 +282,7 @@ test('prompt 2 (direction): where he is and the three future stories; no strengt
   });
 });
 
-test('prompt 3 (world): strengths summary, present, horizons, ultimate goal, goal titles; no stories, no CV lines', () => {
+test('prompt 3 (quick look): strengths summary, present, horizons, ultimate goal, what is open, goal titles; no stories, no CV lines', () => {
   ['a', 'b', 'c'].forEach((who) => {
     const d = filled(who);
     const text = worldPrompt(d, PEOPLE[who].goals);
@@ -292,8 +295,12 @@ test('prompt 3 (world): strengths summary, present, horizons, ultimate goal, goa
     d.cv.items.forEach((i) => assert.ok(!text.includes(i.why), `CV line must stay out: ${i.why}`));
     nowExtra(d).forEach((x) => assert.ok(!text.includes(x.text)));
     assert.ok(!text.includes(d.summary.paragraph));
-    assert.match(text, /FRED/);
-    assert.match(text, /library database/);
+    assert.match(text, /Use what you already know about the job market/);
+    assert.match(text, /Fits: 5 to 10 years/);
+    assert.match(text, /Verdict:/);
+    assert.match(text, /My CV \(optional/);
+    d.analysis.open.forEach((o) => assert.ok(text.includes(o.text), 'what is still open goes to the assessment'));
+    strengthResults(d).cv.missing.forEach((x) => assert.ok(text.includes(x.name), 'what the CV does not show yet'));
     noPrivate(text, `${who} world prompt`);
     assert.match(text, /ask me about it first/);
     assert.match(text, /Keep the words before each colon in English/);
@@ -436,6 +443,7 @@ test('an answer cut before its end is turned down, never half saved', () => {
 
 test('headings and unknown lines are ignored, never glued onto the line before', () => {
   const r = readReply(block('WORLD', [
+    'Verdict: Your goals make sense.',
     'Sector: Health data | place: Valencia',
     '## Facts',
     'Now: Hospitals hire data roles | source: Example report | date: 2026-10',
@@ -495,6 +503,7 @@ test('the ultimate goal needs its source like every other line', () => {
 
 test('micro-steps: minutes and hours are read; a step with no time is left out', () => {
   const r = readReply(block('WORLD', [
+    'Verdict: Your goals make sense.',
     'Sector: Health data | place: Valencia',
     'Now: Hospitals hire data roles | source: Example report | date: 2026-10',
     'Week: Prepare | goal: Lead a team | steps: Write the list (5-minute); Read the report (1 hour); Plan it (half an hour); Call Ana (2 hrs); Think about it; Send it (15 mins)',
@@ -504,21 +513,25 @@ test('micro-steps: minutes and hours are read; a step with no time is left out',
   assert.equal(r.data.stepsOut, 4);
 });
 
-test('a fact with no real source, or no date, is left out', () => {
+test('quick look (Dec 9): a fact with no real source is kept as the AI\'s own knowledge, its fake source is not shown', () => {
   ['n/a', 'none found', 'general knowledge', 'Unknown', 'my own estimate'].forEach((src) => {
     const r = readReply(block('WORLD', [
+    'Verdict: Your goals make sense.',
       'Sector: Health data | place: Valencia',
       `Now: A fact | source: ${src} | date: 2026-10`,
       'Now: Another fact | source: Example report | date: 2026-10',
     ]), { direction: PEOPLE.a.direction, at: AT });
     assert.equal(r.ok, true, r.message);
-    assert.equal(r.data.facts.length, 1, src);
-    assert.equal(r.dropped, 1, src);
+    assert.equal(r.data.facts.length, 2, src);
+    assert.equal(r.data.facts[0].source, '', src);
+    assert.equal(r.data.facts[1].source, 'Example report', src);
+    assert.equal(r.dropped, 0, src);
   });
 });
 
 test('recommendations, needs and Spanish keys are read', () => {
   const r = readReply(block('WORLD', [
+    'Verdict: Your goals make sense.',
     'Sector: Datos de salud | place: Valencia',
     'Now: Hospitals hire data roles | source: Example report | date: 2026-10',
     'Recommendation (niche): Patient flow analytics',
@@ -625,19 +638,21 @@ test('"CV: read" in other words, also in Spanish, counts as read', () => {
   ['none', 'No', 'sin CV', 'no lo recibí', 'not read', 'I did not get it'].forEach((v) => assert.equal(ans(v).cvRead, false, v));
 });
 
-test('real sources are kept, empty ones are left out, a link in <...> is a link', () => {
+test('real sources are kept, empty ones are not shown as a source, a link in <...> is a link', () => {
   const facts = (src) => readReply(block('WORLD', [
+    'Verdict: Your goals make sense.',
     'Sector: Health data | place: Valencia',
     `Now: A fact | source: ${src} | date: 2026-10`,
     'Now: Another fact | source: Example report | date: 2026-10',
   ]), { direction: PEOPLE.a.direction, at: AT }).data.facts;
   ['Personal Consumption Expenditures (FRED)', 'Personal Income and Outlays, BEA', 'General Social Survey', 'Estimates of the BLS', 'National Accounts, INE'].forEach((s) => assert.equal(facts(s).length, 2, s));
-  ['N.A.', 'NA', 'TBD', 'unverified', 'no reliable source', 'None', 'my estimate', 'from my training data'].forEach((s) => assert.equal(facts(s).length, 1, s));
+  ['N.A.', 'NA', 'TBD', 'unverified', 'no reliable source', 'None', 'my estimate', 'from my training data'].forEach((s) => assert.equal(facts(s)[0].source, '', s));
   assert.equal(facts('<https://fred.stlouisfed.org/series/PCE>')[0].source, 'https://fred.stlouisfed.org/series/PCE');
 });
 
 test('a line still holding a "<...>" of the prompt is counted as left out', () => {
   const r = readReply(block('WORLD', [
+    'Verdict: Your goals make sense.',
     'Sector: Health data | place: Valencia',
     'Now: A fact | source: Example report | date: 2026-10',
     'Test: <one small step to test the sector>',
@@ -666,6 +681,7 @@ test('other ways of writing the end mark are read', () => {
 
 test('lists with "*", bold headings and "Step 1:" lines', () => {
   const r = readReply(block('WORLD', [
+    'Verdict: Your goals make sense.',
     'Sector: Health data | place: Valencia',
     'Now: A fact | source: Example report | date: 2026-10',
     '**This week**',
@@ -683,6 +699,7 @@ test('lists with "*", bold headings and "Step 1:" lines', () => {
 
 test('steps: ranges take the longer end, Spanish units, commas between steps', () => {
   const r = readReply(block('WORLD', [
+    'Verdict: Your goals make sense.',
     'Sector: Health data | place: Valencia',
     'Now: A fact | source: Example report | date: 2026-10',
     'Week: Prepare | goal: Lead a team | steps: Write the questions (10-15 min), Send it (5 minutos); Read (10 to 20 min)',
@@ -858,4 +875,101 @@ test('soft skills: read like hard skills, left out with "CV: none", asked for in
 test('the 24 meanings: one plain line each, no em dash', () => {
   assert.deepEqual(Object.keys(STRENGTH_MEANINGS).sort(), Object.keys(STRENGTH_NAMES).sort());
   Object.values(STRENGTH_MEANINGS).forEach((m) => { assert.ok(m.length > 20 && m.length < 120, m); assert.ok(!m.includes('\u2014'), m); });
+});
+
+// ---------- v2.10: the whole path, the quick look and the final assessment ----------
+
+test('quick look: each horizon gets yes, partly or not yet, written in many ways', () => {
+  const fit = (line) => readReply(block('WORLD', [
+    'Sector: Health data | place: Valencia', 'Now: Hospitals hire', 'Verdict: It makes sense.', line,
+  ]), { direction: PEOPLE.a.direction, at: AT }).data;
+  assert.deepEqual(fit('Fits: 5 to 10 years | yes | It builds on your work').fits.y10, { word: 'yes', why: 'It builds on your work' });
+  assert.deepEqual(fit('Fits (2 to 3 years): Partly | needs a certificate').fits.y3, { word: 'partly', why: 'needs a certificate' });
+  assert.deepEqual(fit('Fits: short term | Not yet, because nothing practises English').fits.m6, { word: 'notyet', why: 'nothing practises English' });
+  assert.deepEqual(fit('Fit: Yes | long term | it fits').fits.y10, { word: 'yes', why: 'it fits' });
+  assert.deepEqual(fit('Fits: in 3 to 6 months | no | too much at once').fits.m6, { word: 'notyet', why: 'too much at once' });
+  assert.deepEqual(fit('Fits: 3 to 6 months | It is a lot for one quarter').fits.m6, { word: null, why: 'It is a lot for one quarter' });
+  const none = readReply(block('WORLD', ['Sector: X', 'Now: Y', 'Verdict: Z', 'Fits: yes | no horizon here']), { direction: PEOPLE.a.direction, at: AT });
+  assert.deepEqual(none.data.fits, {});
+  assert.equal(none.dropped, 1);
+  assert.deepEqual(FIT_WORDS, { yes: 'Makes sense', partly: 'Partly', notyet: 'Not yet' });
+});
+
+test('quick look: apply, CV changes, focus and "As of" are read, with caps', () => {
+  const r = readReply(block('WORLD', [
+    'Sector: Health data | place: Valencia', 'Now: Hospitals hire', 'Focus: Waiting lists', 'Focus: Patient flow', 'Focus: A third',
+    'Verdict: It makes sense.',
+    ...[1, 2, 3, 4, 5, 6].map((n) => `Apply: Place ${n} | why: reason ${n}`),
+    'CV change: Put the tracker first | It shows impact',
+    'As of: June 2026',
+  ]), { direction: PEOPLE.a.direction, at: AT });
+  assert.equal(r.ok, true, r.message);
+  assert.deepEqual(r.data.focus, ['Waiting lists', 'Patient flow']);
+  assert.equal(r.data.apply.length, 5);
+  assert.deepEqual(r.data.apply[0], { text: 'Place 1', why: 'reason 1' });
+  assert.deepEqual(r.data.cvChanges, [{ text: 'Put the tracker first', why: 'It shows impact' }]);
+  assert.equal(r.data.asOf, 'June 2026');
+  assert.equal(r.data.v, 2);
+});
+
+test('the assessment joins the three circles, and says nothing that did not come back', () => {
+  ['a', 'b', 'c'].forEach((who) => {
+    const d = filled(who);
+    const v = assessment(d);
+    assert.equal(v.ready, true, who);
+    assert.equal(v.stale, false, who);
+    assert.deepEqual(v.strengths, strengthResults(d).top.map((x) => x.name));
+    assert.equal(v.ultimate, d.analysis.ultimate.text);
+    assert.deepEqual(v.horizons.map((h) => h.kind), ['y10', 'y3', 'm6'], 'long, mid, short term, in his order');
+    v.horizons.forEach((h) => { assert.ok(h.text); assert.ok(h.fit && h.fit.label && h.fit.why); });
+    assert.equal(v.verdict, d.world.verdict);
+    assert.ok(v.apply.length && v.cvChanges.length && v.now.length);
+    assert.equal(v.notice, ESTIMATE_NOTICE);
+    assert.equal(v.market, MARKET_NOTICE);
+  });
+  // Person b: the gap stays visible, and her CV gap shows for c.
+  const b = assessment(filled('b'));
+  assert.ok(b.horizons.some((h) => h.fit.word === 'notyet'));
+  assert.ok(b.open.some((o) => /Anthropic/.test(o)));
+  assert.deepEqual(assessment(filled('c')).cvMissing.length > 0, true);
+  // Before the last step: not ready, and empty parts stay empty.
+  const d = filled('a');
+  const before = assessment({ ...d, world: undefined });
+  assert.equal(before.ready, false);
+  assert.equal(before.verdict, '');
+  assert.deepEqual(before.apply, []);
+  assert.ok(before.horizons.every((h) => h.fit === null));
+  assert.equal(assessment({}).ready, false);
+  // "Where I'm going" changed after the quick look: it asks to be done again.
+  const later = { ...d, analysis: { ...d.analysis, at: '2026-12-09T10:00:00.000Z' } };
+  assert.equal(assessment(later).stale, true);
+});
+
+test('the share text is plain, has no em dash, and carries only the assessment', () => {
+  const d = filled('a');
+  const v = assessment(d);
+  const t = shareText(v, 'Dec 9, 2026');
+  assert.match(t, /^My Personal IO assessment \(Dec 9, 2026\)/);
+  assert.ok(t.includes(v.ultimate));
+  assert.ok(t.includes('Do my goals make sense?'));
+  assert.ok(t.includes('Where to apply:'));
+  assert.ok(t.includes('What to change in my CV:'));
+  assert.match(t, /Write the 3 questions to ask \(10 min\)/);
+  assert.match(t, /\(Makes sense: /);
+  assert.ok(!/[—―]/.test(t));
+  [...STORY_KINDS, ...FUTURE_KINDS].forEach((k) => assert.ok(!t.includes(piece(storyText('a', k.kind))), 'no story text'));
+  d.cv.items.forEach((i) => assert.ok(!t.includes(i.why), 'no CV line'));
+  noPrivate(t, 'share text');
+  assert.match(t, /An estimate from an AI, not a verdict\.$/);
+  assert.equal(shareText({}), 'My Personal IO assessment\n\nAn estimate from an AI, not a verdict.');
+});
+
+test('a story about the future is saved only between 150 and 1000 words', () => {
+  assert.equal(wordCount('  one two\nthree  '), 3);
+  assert.equal(wordCount(''), 0);
+  const words = (n) => Array.from({ length: n }, () => 'word').join(' ');
+  assert.deepEqual(futureWords(words(149)), { n: 149, ok: false, short: true, long: false });
+  assert.equal(futureWords(words(150)).ok, true);
+  assert.equal(futureWords(words(1000)).ok, true);
+  assert.deepEqual(futureWords(words(1001)), { n: 1001, ok: false, short: false, long: true });
 });

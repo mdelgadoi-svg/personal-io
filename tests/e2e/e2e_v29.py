@@ -66,25 +66,22 @@ with sync_playwright() as p:
         names = pg.locator('.circ-name').all_inner_texts()
         assert names == ['My strengths', "Where I'm going", 'What the world needs'], names
         assert all(t.strip() for t in pg.locator('.circ-what').all_inner_texts())
-        state = pg.inner_text('.circ-row.is-on .circ-state')
+        state = pg.inner_text('.circ-row[href="#direction"] .circ-state')
         assert state == 'Top strengths: Curiosity, Kindness and 3 more.', state
         no_sideways(pg, 'life planning')
         pg.evaluate("window.scrollTo(0, document.querySelector('.circ-svg').getBoundingClientRect().top + scrollY - 140)")
         pg.wait_for_timeout(150)
         pg.screenshot(path=f'{OUT}/v29-life-{tag}.png')
-        # Circle 2 by tapping the drawing, circle 3 from the list: what each will be, coming next.
-        tap_circle(pg, 236, 70); pg.wait_for_selector('.circ-soon')
+        # Circle 2 by tapping the drawing, circle 3 from the list (built in v2.10, see e2e_v210.py).
+        tap_circle(pg, 236, 70); pg.wait_for_selector('.dir-steps')
         assert pg.evaluate('location.hash') == '#going', pg.evaluate('location.hash')
         assert pg.inner_text('.plan-title') == "Where I'm going"
-        assert pg.inner_text('.circ-soon').upper() == 'COMING NEXT'
-        assert pg.locator('.dir-step').count() == 3 and pg.locator('.dir-step button, .dir-step a').count() == 0, 'nothing to press yet'
-        assert pg.inner_text('.dir-go a[href="#direction"]') == 'Back to My strengths', 'one way on, no dead end'
+        assert pg.locator('.dir-step').count() == 3
         nav = '.tabs a' if w > 800 else '.bottom-nav a'
         assert 'LIFE' in pg.locator(f'{nav}[aria-current="page"]').inner_text().upper(), 'a circle lights up Life Planning'
         no_sideways(pg, 'circle 2')
-        pg.screenshot(path=f'{OUT}/v29-circle2-{tag}.png', full_page=True)
         pg.click('.dir-back'); pg.wait_for_selector('.circ-svg')
-        pg.click('.circ-row[href="#world"]'); pg.wait_for_selector('.circ-soon')
+        pg.click('.circ-row[href="#world"]'); pg.wait_for_selector('.dir-steps')
         assert pg.inner_text('.plan-title') == 'What the world needs'
         pg.click('.dir-back'); pg.wait_for_selector('.circ-svg')
         tap_circle(pg, 60, 70); pg.wait_for_selector('.dir-steps')
@@ -131,9 +128,9 @@ with sync_playwright() as p:
         pg.fill('#sum-text', 'x')
         assert pg.locator('#sum-msg[hidden]').count() == 1, 'a new paste clears the old message'
 
-        # An answer for a later step is kept for then; the box stays open.
+        # An answer for another step is kept there; the box stays open.
         paste(pg, reply('a-direction-good'))
-        pg.wait_for_selector('.toast:has-text("kept for then")')
+        pg.wait_for_selector('.toast:has-text("so it is kept there")')
         assert data(pg)['direction']['analysis']['ultimate']['text'].startswith('Lead a public health data team')
         assert not data(pg)['direction'].get('summary')
         assert pg.input_value('#sum-text') == ''
@@ -156,7 +153,7 @@ with sync_playwright() as p:
         # 3. More, folded; the date and the notice at the end.
         assert pg.locator('.res-folds > .res-fold').count() == 3 and pg.locator('.res-folds > .res-fold[open]').count() == 0
         assert pg.inner_text('.dir-notice').strip() == NOTICE
-        assert 'From your Claude, Dec 8, 2026.' in pg.inner_text('.dir-when')
+        assert 'From your AI, Dec 8, 2026.' in pg.inner_text('.dir-when')
         assert '—' not in v, 'no em dash on screen'
         d = data(pg)['direction']
         assert d['summary']['estimate'] is True and d['summary']['cvAt'] and d['summary']['soft'], d['summary'].keys()
