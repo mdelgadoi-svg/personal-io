@@ -1,0 +1,22 @@
+founder,company,excel_row,show,passages,founder_words,pct_obsessive,pct_harmonious,pct_neither,mean_obsessive_style,mean_harmonious_style,mean_engagement,tilt_obsessive_minus_harmonious,biz_passages_unprompted,biz_mean_obsessive,biz_mean_harmonious,himself_passages,prompted_passages,deal_date,deal_type,deal_size_musd,post_valuation_musd,big7_investors,lead_investors_excel
+Ion Stoica,Arena,226,Sequoia Training Data,38,6938,0,29,71,0.05,1.55,3.63,-1.5,37,0.05,1.49,1,0,2025-05-21,Seed Round,100,600,a16z,"Andreessen Horowitz (Anjney Midha), UC Investments (Jagdeep Bachher)"
+John Sarihan,Crosby,195,Sequoia Training Data,23,3325,0,13,87,0,1.35,4.04,-1.35,23,0,1.35,0,0,2025-08-18,Seed Round,5.8,27,Sequoia,Sequoia Capital (Josephine Chen)
+Ryan Daniel,Crosby,195,Sequoia Training Data,30,5036,0,40,60,0.03,2.17,4.7,-2.13,30,0.03,2.17,0,0,2025-08-18,Seed Round,5.8,27,Sequoia,Sequoia Capital (Josephine Chen)
+Dara Ladjevardian,Delphi,194,Sequoia Training Data,40,4936,0,12,88,0.1,1.07,3.92,-0.97,35,0.06,0.91,5,0,2025-08-19,Early Stage VC,16.4,67,Sequoia,Sequoia Capital
+Scott Chacon,GitButler,80,Changelog,76,13496,0,62,38,0.17,2.83,4.67,-2.66,63,0.17,2.94,13,0,2026-04-08,Early Stage VC,17,,a16z,Andreessen Horowitz (Peter Levine)
+David Silver,Ineffable Intelligence,66,Sequoia Training Data,39,6933,3,44,56,0.56,2.36,4.97,-1.79,34,0.47,2.24,5,0,2026-04-27,Seed Round,1099.99,5100,Sequoia; Lightspeed,"Lightspeed Venture Partners (Ravi Mhatre), Sequoia Capital (Alfred Lin)"
+Lasse Espeholt,Ineffable Intelligence,66,Sequoia Training Data,13,1411,0,15,85,0,1.38,3.54,-1.38,11,0,1.36,2,0,2026-04-27,Seed Round,1099.99,5100,Sequoia; Lightspeed,"Lightspeed Venture Partners (Ravi Mhatre), Sequoia Capital (Alfred Lin)"
+Dan Lahav,Irregular,183,Sequoia Training Data,33,6748,0,9,91,0,1.36,4.18,-1.36,33,0,1.36,0,0,2025-09-17,Early Stage VC,80,450,Sequoia,"Redpoint Ventures, Sequoia Capital (Shaun Maguire)"
+Anton Osika,Lovable,205,Sequoia Training Data,22,1677,5,32,64,0.59,1.68,3.59,-1.09,12,0.58,1.42,9,1,2025-07-17,Early Stage VC,200,1869,Accel,Accel
+Jamie Cuffe,Pace,131,Sequoia Training Data,42,7728,2,14,83,0.5,1.26,4.19,-0.76,39,0.54,1.26,3,0,2026-01-27,Early Stage VC,10,340,Sequoia,Sequoia Capital
+Manny Medina,Paid,176,Sequoia Training Data,56,7201,0,16,84,0.2,1.12,4.18,-0.93,49,0.14,1.04,7,0,2025-09-28,Seed Round,21.03,117.88,Lightspeed,Lightspeed Venture Partners (Alexander Schmitt)
+Raviv Pryluk,PhaseV,236,Key Executives,13,2181,15,46,46,0.69,2.15,4.85,-1.46,9,0.44,1.89,3,1,2025-05-13,Early Stage VC,50,,Accel,"Accel, Insight Partners (New York)"
+Birk Jernström,Polar,215,Changelog,56,9156,0,36,64,0.21,1.89,3.98,-1.68,51,0.22,1.88,5,0,2025-06-17,Seed Round,11.38,,Accel,Accel (Andrei Brasoveanu)
+Ioannis Antonoglou,Reflection AI,259,Sequoia Training Data,42,6966,0,12,88,0.07,0.71,3.43,-0.64,42,0.07,0.71,0,0,2025-03-07,Early Stage VC,130,545,Lightspeed,"CRV (Brian Zhan), Lightspeed Venture Partners (Raviraj Jain)"
+Misha Laskin,Reflection AI,259,Sequoia Training Data,46,8780,0,22,78,0.15,1.63,4.13,-1.48,36,0.19,1.25,10,1,2025-03-07,Early Stage VC,130,545,Lightspeed,"CRV (Brian Zhan), Lightspeed Venture Partners (Raviraj Jain)"
+Anna Goldie,Ricursive Intelligence,132,Sequoia Training Data,19,2031,0,32,68,0.11,1.53,3.42,-1.42,16,0.12,1.06,1,2,2026-01-26,Early Stage VC,300,4000,Lightspeed,Lightspeed Venture Partners (Guru Chahal)
+Azalia Mirhoseini,Ricursive Intelligence,132,Sequoia Training Data,14,2043,7,7,86,0.36,0.79,3.5,-0.43,13,0.23,0.77,1,0,2026-01-26,Early Stage VC,300,4000,Lightspeed,Lightspeed Venture Partners (Guru Chahal)
+Arjun,Trajectory,15,Sequoia Training Data,17,3328,0,0,100,0,0.53,4.35,-0.53,17,0,0.53,0,0,2026-08-11,Seed Round,65,300,Sequoia,"Conviction Partners, Sequoia Capital"
+Ronak Malde,Trajectory,15,Sequoia Training Data,23,4612,0,4,96,0,0.96,4.48,-0.96,23,0,0.96,0,0,2026-08-11,Seed Round,65,300,Sequoia,"Conviction Partners, Sequoia Capital"
+Anish Agarwal,Traversal,102,Sequoia Training Data,21,3825,0,33,67,0,1.67,4.19,-1.67,20,0,1.6,1,0,2026-03-04,Early Stage VC,53,309.5,Sequoia; Kleiner Perkins,"AMEX Ventures (Kevin Weber), Kleiner Perkins, Sequoia Capital"
+Raj Agrawal,Traversal,102,Sequoia Training Data,10,1646,0,20,80,0,1.4,3.6,-1.4,10,0,1.4,0,0,2026-03-04,Early Stage VC,53,309.5,Sequoia; Kleiner Perkins,"AMEX Ventures (Kevin Weber), Kleiner Perkins, Sequoia Capital"
