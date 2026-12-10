@@ -11,6 +11,6 @@ Everything here is invented. The repo is public, so real answers, stories or CVs
 
 Each person has the questionnaire answers (made from the tiers we wanted), three strength stories with tags, three stories about the future (150 to 1000 words), "Where I am now", goals, a short made-up CV, and `expect` (the summary and CV gaps after the summary answer).
 
-`replies/` holds what "their Claude" could send back, one file per answer: `<person>-<summary|direction|world>-<good|markdown|nomarkers|nofrom|broken-...>.txt`. The good ones were written by following the prompts in `js/rules.js`; the broken ones are cut, chatty, missing sources or dates, with made-up names or a quote that is not in the story.
+`replies/` holds what "their Claude" could send back, one file per answer: `<person>-<summary|direction|world>-<good|markdown|nomarkers|nofrom|broken-...>.txt`. The good ones were written by following the prompts in `js/rules.js`; the broken ones are cut, chatty, missing a part (the verdict, the Now lines, the sector), with made-up names or a quote that is not in the story. From v2.10 the world answers follow the quick look (no sources needed; fits, verdict, where to apply, CV changes).
 
 To try a prompt for real: load a person's `direction` into the app (or call `summaryPrompt`, `directionPrompt`, `worldPrompt` from `js/rules.js` in Node), paste the prompt into your own Claude (with the made-up CV for the summary), and paste its answer back. A test cannot check that a real Claude finds person b's gap; this is how to see it.

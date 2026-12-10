@@ -1,15 +1,16 @@
 === PERSONAL IO START: WORLD ===
 Sector: Illustration and visual communication for companies | place: Rotterdam, Netherlands
-Now: Example fact for a test: companies use more visual internal communication | source: Example public report (test fixture) | date: 2026-10
-Easy: Example reason: few illustrators also understand office life | source: Example report (test fixture) | date: 2026-09
-Hard: Example reason: freelance illustration pay is uneven | source: Example report (test fixture) | date: 2026-08
-Recommendation: niche | Comics for safety and onboarding at logistics companies
-Recommendation: place | Amsterdam, with more design studios
-Recommendation: sector | Learning and training departments, which need the same skill
-Test: Make one onboarding comic for your own company and ask five people what they remember a week later
-Library search: comics workplace learning effectiveness
-Goal: Finish a portfolio of ten work comics | why: It is what studios and clients ask to see | need: High, the first step to every other goal | from: m6, ultimate, web
-Need: Work as an illustrator | High, it is the path to the studio
-Quarter: Ten finished comics and one internal newsletter with drawings | goal: Finish a portfolio of ten work comics
-Week: Draw the next comic | goal: Finish a portfolio of ten work comics | steps: Pick the funny moment from this week (5 min); Sketch the first panel (15 min); Ink all pages (90 min)
+Now: Example for a test: companies use more visual internal communication
+Focus: Example for a test: short visual training for new staff
+Easy: Example reason: few illustrators also understand office life
+Hard: Example reason: freelance illustration pay is uneven
+Fits: long term | yes | A studio that makes comics for companies joins your drawing and your people sense
+Fits: mid term | partly | An in house illustrator role fits, but running a studio later needs business practice too
+Fits: short term | yes | Ten comics and a course build the portfolio studios ask for
+Verdict: Your goals make sense. Your CV hides your best side, so the portfolio is the most important step.
+Apply: Logistics companies with large training teams | why: They need safety and onboarding material people remember
+Apply: Design studios that work for companies | why: A first in house job
+CV change: Add a link to your comics | why: Your CV does not show Creativity or Humor
+Week: Draw the next comic | steps: Pick the funny moment from this week (5 min); Sketch the first panel (15 min); Ink all pages (90 min)
+As of: mid 2026
 === PERSONAL IO END ===

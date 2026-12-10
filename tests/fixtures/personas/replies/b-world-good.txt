@@ -1,19 +1,20 @@
 === PERSONAL IO START: WORLD ===
 Sector: AI for small businesses | place: Arequipa, Peru
-Now: Example fact for a test: small shops in the region are starting to sell online | source: Example public report (test fixture) | date: 2026-10
-Now: Example fact for a test: AI companies are hiring people who know small businesses | source: https://fred.stlouisfed.org/ (test fixture) | date: 2026-11
-Easy: Example reason: few people know both a family shop and the new tools | source: Example report (test fixture) | date: 2026-09
-Hard: Example reason: most roles ask for fluent English and a technical degree | source: Example report (test fixture) | date: 2026-10
-Recommendation: niche | Teaching AI tools to artisan shops in Peru
-Recommendation: place | Lima or a city with a startup scene, like Mexico City
-Recommendation: sector | Retail technology companies that sell to small shops
-Test: Use one AI tool for a month to write the shop's product descriptions and count the sales
-Test: Talk with two people who help small businesses with technology
-Library search: small business AI adoption Latin America
-Library search: artisan retail digital tools
-Goal: Practise English three times a week | why: Every AI company works in English | need: High, without it the ultimate goal cannot start | from: y10, ultimate, web
-Goal: Help three shops in Arequipa use an AI tool | why: Shows you can do the work, not only want it | need: High, it is the first proof | from: ultimate, now, web
-Need: Grow the family shop | Medium, it pays the bills and is your proof of knowing small businesses
-Quarter: Use one AI tool in the family shop and show the results | goal: Help three shops in Arequipa use an AI tool
-Week: Try an AI tool for product descriptions | goal: Help three shops in Arequipa use an AI tool | steps: Pick one sweater to describe (5 min); Write the description with the tool (15 min)
+Now: Example for a test: small shops in the region are starting to sell online
+Now: Example for a test: AI companies hire people who know small businesses, mostly in English
+Focus: Example for a test: simple AI tools for sales and stock in shops, in Spanish
+Easy: Example reason: few people know both a family shop and the new tools
+Hard: Example reason: most roles ask for fluent English and a technical degree
+Fits (5 to 10 years): Partly | Working on AI for small businesses fits you, but Anthropic needs English and technical proof you are not building yet
+Fits: 2 to 3 years | not yet | A second shop in Cusco is a good business goal, but it does not move you toward technology
+Fits: 3 to 6 months | not yet, because nothing in these months practises English or an AI tool
+Verdict: Your long-term goal and your next months point in different directions. The market wants people who know small shops and AI tools, so your shop is an asset. Start using one AI tool in the shop now so the path to your goal begins.
+Apply: Retail technology companies that sell to small shops in Peru | why: They need people who know shop owners
+Apply: Programs that help small businesses go online in Latin America | why: Your shop experience is the proof they look for
+Apply: Remote support roles at AI companies with Spanish speaking customers | why: A first step inside the industry
+CV change: Add what you did in the shop with numbers: sales, sellers, stock | why: Shows Leadership and Perseverance with facts
+CV change: Add one AI tool you used and what it changed | why: Shows you already use the tools
+CV change: Write your English level honestly and your plan to improve it | why: Every AI company asks
+Week: Try an AI tool for product descriptions | steps: Pick one sweater to describe (5 min); Write the description with the tool (15 min)
+As of: 2026-05
 === PERSONAL IO END ===

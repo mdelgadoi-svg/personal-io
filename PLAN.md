@@ -76,6 +76,12 @@ Decided on Dec 8: circle 2 is one prompt, not several round trips; CV and summar
 
 The old step "2 to 3 directions, he picks one" is replaced by the one ultimate goal from circle 2. "What I care about" became "Where I'm going".
 
+**Dec 9 update: the last proof (his words).** "It needs to do the whole process and then give the final assessment: this is what you like and this is what you do. For what is happening in the industry right now, only a quick assessment, using the AI's world information on the situation and the short-term focus. Then a summary: your long-term, mid-term and short-term goals make sense (or not), this is the market now, and the best idea for you is to apply in those places and change these things in your CV." Then he sends the link to friends and family to try it (`TESTERS.md`).
+
+- **Built in v2.10:** stage 2 as planned (Where I am now, three stories about the future of 150 to 1000 words, Find my direction). Stage 3 made quick: one prompt, the AI's own knowledge (no FRED, Fed or library searches; facts need no source or date; the person may paste their CV under it for sharper CV advice), and the same answer brings the final assessment (how each horizon fits the market, a verdict, where to apply, CV changes, this week's micro-steps). The assessment page joins the three circles, and the person can share it as plain text.
+- **Not built (stage 4, the cascade):** suggested goals with Mine / Suggested, the quarter, and micro-steps into tasks. The assessment's "This week" is the bridge for now. Build it after the testers' feedback, if he still wants it.
+- The words on the Life Planning pages say "your AI" (friends may use ChatGPT or Gemini).
+
 ### The harness (v2.8)
 
 So the information is used well: nothing invented, every result comes from something he gave, and each step gets only what it needs. The rules are in `js/rules.js` and checked in `tests/harness.test.js` with three made-up people (`tests/fixtures/personas/`).
@@ -105,21 +111,21 @@ So the information is used well: nothing invented, every result comes from somet
 |---|---|---|---|---|
 | 1. Make my summary (`R.summaryPrompt`, his CV pasted under it) | Core list names, the 3 strength stories and his tags, his own picks | `SUMMARY`: `CV: read/none`, `Strength:`, `Story strength: <name> \| from: story:<kind> \| quote: "..."`, `Hard skill: <skill> \| strength: <name> \| <link>`, `CV misses:`, `Lives in:`, `Does now:`, `Did before:`, `Paragraph:`, `About: <name> \| what \| life \| good \| watch \| from`, `Personality:` | Paragraph, at least one About | Turned down, nothing replaced |
 | 2. Find my direction (`R.directionPrompt`) | Where I am now, extra notes, the 3 future stories | `DIRECTION`: `Connection:`, `Open:`, `Resolved:` (each with `from:`), `In 5 to 10 years:`, `In 2 to 3 years:`, `In 3 to 6 months:`, `Ultimate goal:` | Ultimate goal and the 3 horizons | Turned down, nothing replaced |
-| 3. Research my sector (`R.worldPrompt`) | Summary names and hard skills, where he lives and what he does, the 3 closed horizons, the ultimate goal, his goal titles | `WORLD`: `Sector: \| place:`, `Now:`, `Easy:`, `Hard:` (each `\| source: \| date:`), `Recommendation: niche/place/sector \|`, `Test:`, `Library search:`, `Goal: \| why: \| need: \| from:`, `Need:`, `Quarter: \| goal:`, `Week: \| goal: \| steps: <step> (10 min); ...` | Sector, at least one fact with a source and a date | Turned down, nothing replaced |
+| 3. Quick look at my sector (`R.worldPrompt`, v2.10; his CV may go under it, in his AI only) | Summary names, hard and soft skills, what the CV does not show yet, where he is now, the 3 closed horizons, the ultimate goal, what is still open, his goal titles | `WORLD` (v2): `Sector: \| place:`, `Now:`, `Focus:`, `Easy:`, `Hard:`, `Fits: <horizon> \| yes/partly/not yet \| <why>`, `Verdict:`, `Apply: \| why:`, `CV change: \| why:`, `Week: \| steps: <step> (10 min); ...`, `As of:` | Sector, at least one Now, Verdict | Turned down, nothing replaced |
 
 - Every block sits between `=== PERSONAL IO START: <KIND> ===` and `=== PERSONAL IO END ===`, one `Key: value | label: detail` per line.
 - One reader for all (`R.readReply`, built on `R.readBlock`): tolerates chat around the block, missing marks, bullets, numbers, bold, headings, code fences, any case, "(from: ...)" in brackets and long lines wrapped in two. With several blocks, the last one counts. Strength names go through `R.strengthCode` (codes, full names, parts like "Creativity").
 - An answer pasted in the wrong box is read anyway and says where it went.
 - When it comes back wrong: a kind message ("This answer did not come through. Copy it again from your Claude and paste it here.", which parts are missing, "The end of this answer is missing", or "This is the prompt itself" when he pastes the prompt back), the box keeps what he pasted, and nothing saved is replaced. If pasting again does not help, he can copy a short note for his Claude (`fix`) that asks for the block only, with the keys in English.
 - Micro-steps need their minutes (hours, "half an hour", ranges like "10-15 min" by their longer end, and "minutos" are read) and 15 or less; the others are not kept (counted in `stepsOut`).
-- Research sources: FRED and the Fed cover the United States; for another country the prompt asks for its own central bank or statistics office. A fact with "n/a", "TBD", "unverified" or "general knowledge" as its source is left out; real names like "General Social Survey" stay.
+- Research sources (v2.8 only): FRED and the Fed cover the United States; for another country the prompt asked for its own central bank or statistics office. From v2.10 (his decision, Dec 9) the quick look uses the AI's own knowledge: a fact needs no source; a real source is kept, and "n/a", "TBD", "unverified" or "general knowledge" is not shown as one. The assessment says the market part can be out of date.
 
 **Made-up people** (`tests/fixtures/personas/`, all marked fictional): (a) Ana, coherent; (b) Diego, lives in Peru, not studying, wants to work at Anthropic in the long term, nothing toward technology in the short and mid term (the answer must keep that gap open); (c) Sara, whose CV does not show her strengths ("Your CV does not show ..." must come out). Each has good and broken answers from "their Claude". A test cannot check that a real Claude finds b's gap: the tests check that the prompt asks for it and that the app reads it; he can paste b's prompt into his own Claude to see it for real.
 
 **Checks** (`node --test tests/*.test.js`): the readers take the good answers and turn down the broken ones with a message; the summary shows 3 to 7; the estimate notice is always there; no app text has an em dash; the fixtures have no emails, phone numbers or private words (`tests/fixtures/.private-words`, on his machine only, ignored by git); each prompt carries only its minimum.
 
-2. **Where I'm going** (stage 2 above, not built yet).
-3. **What the world needs** (stage 3 above, not built yet).
+2. **Where I'm going** (stage 2 above, built in v2.10).
+3. **What the world needs** (stage 3 above, built quick in v2.10, with the final assessment).
 4. **The cascade** (stage 4 above, not built yet).
 
 ### Phase D: later
@@ -135,7 +141,7 @@ So the information is used well: nothing invented, every result comes from somet
 - Outside the app, once a week: Instagram minutes from the phone's Digital Wellbeing (he notes it by hand).
 
 ## Testers
-Marcelo, his fiancee, and one friend. Each uses their own copy (their own browser data and their own Google bridge). No shared server.
+Marcelo, his fiancee, and one friend. Each uses their own copy (their own browser data and their own Google bridge). No shared server. From Dec 9, friends and family try Life Planning from the live link: see `TESTERS.md`.
 
 ## Rules that still hold
 No AI key and no server for now. Plain HTML, CSS and JavaScript, logic in `rules.js` with tests, old data keeps working. The calm look in `DESIGN.md`. Kind words, no shame, every message ends in one small action; the play nudges show the time spent (approved exception). No em dashes. Times in 12-hour AM/PM.

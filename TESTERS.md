@@ -1,0 +1,60 @@
+# Friends and family trying Life Planning (from Dec 9, 2026)
+
+Marcelo sends the live link to friends and family so they can try the whole Life Planning path (the three circles and the final assessment) and tell him what worked. This file is the setup, the message to send, and how to review what comes back.
+
+## The link
+
+https://mdelgadoi-svg.github.io/personal-io/
+
+It opens on Life Planning. It works for everyone once the version is merged into `main` (GitHub Pages publishes from `main`). Nothing to install and no account in the app. On a phone it can be added to the home screen (Chrome: menu, Add to home screen; Safari: Share, Add to Home Screen).
+
+## What a tester needs
+
+- A phone or a computer with a normal browser (Chrome, Safari, Edge). Better to open the link in the browser itself, not inside WhatsApp or Instagram.
+- An AI chat they already use: ChatGPT, Claude or Gemini (a free plan works). Three steps copy a prompt to it and paste its answer back.
+- Their CV as text, if they have one (optional).
+- About an hour, in as many sittings as they like, on the same device and the same browser.
+
+## Where their information is kept
+
+- Only in their own browser, on that device (`localStorage`). There is no server: it never reaches Marcelo, his Google Drive, or anyone else. He cannot see their answers unless they send them.
+- Their CV is never saved by the app. It goes only into their own AI chat, under their own account.
+- It is lost if they clear the browser's data, use a private or incognito window, or change browser or device. On an iPhone, Safari can clear a site's data after about 7 days without opening it: finish within a week, or add it to the home screen.
+- What comes back to Marcelo is only what they choose to send: the text from "Share my assessment" and their answers to the three questions below.
+- **Never put a tester's answers in this repository: it is public.** Keep them in his own Drive or a private document.
+
+## The message to send
+
+English:
+
+> Hi! I'm building a small app that helps people find their direction: what you do well, where you want to go, and what the market needs now. Could you try it and tell me what you think?
+>
+> https://mdelgadoi-svg.github.io/personal-io/
+>
+> Start in Life Planning with circle 1. It takes about an hour and you can stop and come back (same phone or computer, same browser). You will need an AI chat you already use (ChatGPT, Claude or Gemini) and your CV as text if you have one. Your answers stay in your browser: I can't see them, and your CV is never saved.
+>
+> When you finish, tap "Share my assessment" and send it to me if you're comfortable, with three short answers:
+> 1. Where did you get stuck or confused?
+> 2. Did the assessment feel true and useful? What was off?
+> 3. Would you use it again, or recommend it? Why?
+
+Spanish:
+
+> ¡Hola! Estoy construyendo una app que ayuda a encontrar tu dirección: en qué eres bueno, a dónde quieres llegar y qué necesita el mercado hoy. ¿La puedes probar y decirme qué te parece?
+>
+> https://mdelgadoi-svg.github.io/personal-io/
+>
+> Empieza en Life Planning, con el círculo 1. Toma más o menos una hora y puedes parar y volver (mismo celular o computadora, mismo navegador). La app está en inglés, pero puedes hablar con tu IA en español. Necesitas un chat de IA que ya uses (ChatGPT, Claude o Gemini) y tu CV en texto si tienes uno. Tus respuestas se quedan en tu navegador: yo no las veo, y tu CV nunca se guarda.
+>
+> Cuando termines, toca "Share my assessment" y mándamelo si te sientes cómodo, con tres respuestas cortas:
+> 1. ¿Dónde te trabaste o te confundiste?
+> 2. ¿El resultado se sintió cierto y útil? ¿Qué no cuadró?
+> 3. ¿Lo usarías otra vez o lo recomendarías? ¿Por qué?
+
+## How to review what comes back
+
+1. Collect each reply (the shared assessment and the three answers) in one private document, one section per person, with their first name or an initial.
+2. Open a session and paste the replies in, with: "Review the tester feedback (see TESTERS.md)".
+3. The review groups what came back: where people got stuck (which circle, which step), whether the assessment felt true, what the AI got wrong or left out, and what to change first. Every suggested change goes through the working agreement in `CLAUDE.md` (smallest version first, his decision).
+
+Things worth watching in the replies: the 150-word minimum for the stories about the future, how long the interview with their AI took, answers their AI sent in another format (the paste box turned them down), and whether "Where to apply" and "What to change in your CV" felt concrete.

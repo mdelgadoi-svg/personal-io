@@ -1472,20 +1472,22 @@ export function mergeDirection(base, local, remote, localNewer = true) {
 // The map of inputs and the contracts are in PLAN.md ("The harness").
 
 export const ESTIMATE_NOTICE = "This is an estimate. AI can be wrong. It is also your own view of yourself, so other people's view is missing. Still, this is where you can start working from.";
-export const PASTE_AGAIN = 'This answer did not come through. Copy it again from your Claude and paste it here.';
+export const PASTE_AGAIN = 'This answer did not come through. Copy it again from your AI and paste it here.';
 export const PROMPT_V = 1;
+// v2.10: circle 3 is a quick look from his AI's own knowledge (his decision, Dec 9), with the final assessment.
+export const WORLD_V = 2;
 
 export const REPLY_KINDS = {
   summary: { title: 'Make my summary' },
   direction: { title: 'Find my direction' },
-  world: { title: 'Research my sector' },
+  world: { title: 'Quick look at my sector' },
 };
 
 // What each prompt may carry, and nothing else (tests check it).
 export const PROMPT_INPUTS = {
   summary: ['quiz', 'story', 'mine', 'cv'],
   direction: ['now', 'cv', 'extra', 'y10', 'y3', 'm6', 'chat'],
-  world: ['strengths', 'now', 'ultimate', 'y10', 'y3', 'm6', 'goals', 'web'],
+  world: ['strengths', 'cv', 'now', 'ultimate', 'y10', 'y3', 'm6', 'chat', 'goals', 'web'],
 };
 
 // Circle 2: three stories about the future (his words, Dec 8). Saved only between 150 and 1000 words.
@@ -1533,7 +1535,8 @@ Object.entries(SOURCE_ALIASES).forEach(([code, names]) => names.forEach((n) => {
 // "y10 story", "my 5 to 10 years story" and "the long term" all point to the same horizon.
 // Words first ("3 to 6 months"), then the codes ("y3"), so "my 3 to 6 months" is never read as y3.
 const HORIZON_OF = [
-  ['y10', /5to10year|510year|longterm/], ['y3', /2to3year|23year|midterm|mediumterm/], ['m6', /3to6month|36month|shortterm/],
+  ['y10', /5to10year|510year|longterm|5a10ano|largoplazo/], ['y3', /2to3year|23year|midterm|mediumterm|2a3ano|medianoplazo/],
+  ['m6', /3to6month|36month|shortterm|3a6mes|cortoplazo/],
   ['y10', /(^|[^a-z])(y10|10y)/], ['y3', /(^|[^a-z])(y3|3y)/], ['m6', /(^|[^a-z])(m6|6m)/],
 ];
 export function parseFrom(text) {
@@ -1624,14 +1627,20 @@ const BLOCK_KEYS = {
   need: ['need'],
   quarter: ['quarter', 'thisquarter'],
   week: ['week', 'thisweek', 'weekaction'],
+  focus: ['focus', 'shorttermfocus', 'nextfocus', 'foco'],
+  fit: ['fit', 'fits', 'makessense', 'goalfit'],
+  verdict: ['verdict', 'assessment', 'overall', 'overallverdict', 'veredicto'],
+  apply: ['apply', 'applyto', 'wheretoapply', 'whereapply', 'aplicar'],
+  cvchange: ['cvchange', 'cvchanges', 'changeinmycv', 'cvedit', 'cvtip', 'resumechange', 'cambioencv'],
+  asof: ['asof', 'knowledgeasof', 'datedas'],
 };
 const KEY_OF = {};
 Object.entries(BLOCK_KEYS).forEach(([id, names]) => names.forEach((n) => { KEY_OF[n] = id; }));
-const FIELD_LABELS = ['from', 'source', 'date', 'why', 'need', 'goal', 'steps', 'place', 'what', 'life', 'good', 'watch', 'quote', 'strength', 'link'];
+const FIELD_LABELS = ['from', 'source', 'date', 'why', 'need', 'goal', 'steps', 'place', 'what', 'life', 'good', 'watch', 'quote', 'strength', 'link', 'lugar', 'fuente', 'fecha'];
 const KIND_KEYS = {
   summary: ['paragraph', 'about', 'storystrength', 'hardskill', 'softskill', 'personality', 'strength', 'cvmisses', 'live', 'doing', 'before'],
   direction: ['ultimate', 'y10', 'y3', 'm6', 'connection', 'open', 'resolved'],
-  world: ['sector', 'fact', 'easy', 'hard', 'rec', 'test', 'library', 'goal', 'need', 'quarter', 'week'],
+  world: ['sector', 'fact', 'easy', 'hard', 'rec', 'test', 'library', 'goal', 'need', 'quarter', 'week', 'focus', 'fit', 'verdict', 'apply', 'cvchange', 'asof'],
 };
 // "<one line>" and the like: a line of the prompt's own template, never an answer.
 const PLACEHOLDER = /<(?!\s*(?:https?:|www\.|mailto:))[^<>\n]{2,}>/;
@@ -1972,27 +1981,85 @@ const NO_SOURCE_ALL = /^(?:various|internal|estimates?|estimated|my (?:own )?(?:
 const NO_SOURCE_ANY = /\b(?:general|common|my own|personal|model|own) knowledge\b|\btraining data\b/i;
 const realSource = (s) => s.length >= 3 && !NO_SOURCE_START.test(s.trim()) && !NO_SOURCE_ALL.test(s.trim()) && !NO_SOURCE_ANY.test(s);
 
-// Circle 3 and the cascade: "Research my sector" (with the web), suggested goals and the sprint.
+// "yes", "partly" or "not yet": how much a horizon makes sense with the market now.
+export const FIT_WORDS = { yes: 'Makes sense', partly: 'Partly', notyet: 'Not yet' };
+// A word ends where no letter follows (also after "\u00ed", which \b does not see as a letter).
+const FIT_START = [
+  ['notyet', /^(?:not\s+yet|not\s+really|no|not|doesn'?t|does\s+not|clearly\s+not|weak|unclear|todav[i\u00ed]a\s+no|a[u\u00fa]n\s+no)(?!\p{L})/iu],
+  ['partly', /^(?:partly|partially|in\s+part|somewhat|mostly|half|mixed|en\s+parte|parcialmente|a\s+medias)(?!\p{L})/iu],
+  ['yes', /^(?:yes|s[i\u00ed]|it\s+makes\s+sense|makes\s+sense|tiene\s+sentido)(?!\p{L})/iu],
+];
+function fitWord(s) {
+  const t = stripQuotes(String(s || '').trim());
+  for (const [word, re] of FIT_START) {
+    const m = t.match(re);
+    if (m) return { word, rest: t.slice(m[0].length).replace(/^[\s,.;:!-]+/, '').replace(/^(?:because|since|porque)\s+/i, '').trim() };
+  }
+  return null;
+}
+const horizonOf = (s) => {
+  const n = normKey(s);
+  const h = n ? HORIZON_OF.find(([, re]) => re.test(n)) : null;
+  return h ? h[0] : null;
+};
+
+// Circle 3, a quick look (his decision, Dec 9): "Now", "Focus" and the reasons come from his AI's own
+// knowledge, so no source is required; a real source or date is kept when there is one, a fake one
+// ("general knowledge", "n/a") is not shown as a source. The same answer brings the final assessment:
+// how each horizon fits the market, a verdict, where to apply, CV changes and this week.
+// The lines of the v2.8 format (recommendations, suggested goals, the quarter) are still read, but an
+// answer without a Verdict is turned down (saved v2.8 data keeps working; it just does not make an assessment).
 function worldFrom(block, direction, at) {
   const data = {
-    at, v: PROMPT_V, estimate: true, inputs: PROMPT_INPUTS.world,
-    sector: '', place: '', facts: [], easy: [], hard: [], recs: [], test: [], library: [], goals: [], needs: [], quarter: null, week: [], stepsOut: 0,
+    at, v: WORLD_V, estimate: true, inputs: PROMPT_INPUTS.world,
+    sector: '', place: '', facts: [], focus: [], easy: [], hard: [], fits: {}, verdict: '', apply: [], cvChanges: [], asOf: '',
+    recs: [], test: [], library: [], goals: [], needs: [], quarter: null, week: [], stepsOut: 0,
   };
   let dropped = 0;
   const okFrom = PROMPT_INPUTS.world;
-  const sourced = { fact: ['facts', 6], easy: ['easy', 3], hard: ['hard', 3] };
+  const factual = { fact: ['facts', 6], easy: ['easy', 3], hard: ['hard', 3] };
   block.lines.forEach((l) => {
-    if (sourced[l.key]) {
+    if (factual[l.key]) {
       const text = cleanText(l.parts[0] || '', 320);
-      const source = cleanText(l.fields.source || l.fields.from || '', 240);
+      if (!text) { dropped += 1; return; }
+      const src = cleanText(l.fields.source || '', 240);
       const date = cleanText(l.fields.date || '', 40);
-      if (!text || !realSource(source) || !yearIn(date)) { dropped += 1; return; }
-      const [name, cap] = sourced[l.key];
-      if (data[name].length < cap) data[name].push({ text, source, date });
+      const [name, cap] = factual[l.key];
+      if (data[name].length < cap) data[name].push({ text, source: realSource(src) ? src : '', date: yearIn(date) ? date : '' });
       return;
     }
     switch (l.key) {
-      case 'sector': data.sector = cleanText(l.parts[0] || '', 120); data.place = cleanText(l.fields.place || l.parts[1] || '', 120); break;
+      case 'sector': data.sector = cleanText(l.parts[0] || '', 120); data.place = cleanText(l.fields.place || l.fields.lugar || l.parts[1] || '', 120); break;
+      case 'focus': { const t = cleanText(joinParts(l), 320); if (t && data.focus.length < 2) data.focus.push(t); break; }
+      case 'fit': {
+        // "Fits: 5 to 10 years | partly | why", also "Fit (long term): Yes, because ...".
+        const parts = [l.note, ...l.parts].filter(Boolean).flatMap((p) => {
+          const m = p.match(/^([^:,]{3,40})[:,]\s*(.+)$/);
+          return m && horizonOf(m[1]) && m[1].trim().split(/\s+/).length <= 6 ? [m[1], m[2]] : [p];
+        });
+        const hi = parts.findIndex((p) => horizonOf(p));
+        if (hi < 0) { dropped += 1; break; }
+        const kind = horizonOf(parts[hi]);
+        let word = null; const why = [];
+        parts.forEach((p, i) => {
+          if (i === hi) return;
+          const f = word ? null : fitWord(p);
+          if (f) { word = f.word; if (f.rest.length > 3) why.push(f.rest); } else why.push(p);
+        });
+        const text = cleanText(l.fields.why || why.join(', '), 320);
+        if (!word && !text) { dropped += 1; break; }
+        data.fits[kind] = { word, why: text };
+        break;
+      }
+      case 'verdict': data.verdict = cleanText(joinParts(l), 700); break;
+      case 'apply': case 'cvchange': {
+        const text = cleanText(l.parts[0] || '', 200);
+        if (!text) { dropped += 1; break; }
+        const list = l.key === 'apply' ? data.apply : data.cvChanges;
+        if (list.length < 5) list.push({ text, why: cleanText(l.fields.why || l.parts.slice(1).join(', '), 300) });
+        break;
+      }
+      case 'asof': data.asOf = cleanText(joinParts(l), 40); break;
       case 'rec': {
         // "Recommendation: niche | ..." or "Recommendation (niche): ...".
         const first = REC_TYPES[normKey(l.parts[0])];
@@ -2035,7 +2102,8 @@ function worldFrom(block, direction, at) {
   });
   const missing = [];
   if (!data.sector) missing.push('Sector');
-  if (!data.facts.length) missing.push('facts with a source and a date');
+  if (!data.facts.length) missing.push('Now');
+  if (!data.verdict) missing.push('Verdict');
   return { data, dropped, missing };
 }
 
@@ -2045,33 +2113,34 @@ const BLOCK_NAMES = { summary: 'SUMMARY', direction: 'DIRECTION', world: 'WORLD'
 // When pasting again cannot help (his Claude keeps another format), he can send it this note instead.
 export function fixNote(kind, missing = []) {
   const name = BLOCK_NAMES[kind];
-  return `Please send your answer again, as only the block from "=== PERSONAL IO START${name ? `: ${name}` : ''} ===" to "=== PERSONAL IO END ===", with nothing before or after it. Keep the words before each colon in English, exactly as in my first message, one line each, and keep every "from:" (and every "source:" and "date:").${missing.length ? ` These parts were missing: ${missing.join(', ')}.` : ''}`;
+  return `Please send your answer again, as only the block from "=== PERSONAL IO START${name ? `: ${name}` : ''} ===" to "=== PERSONAL IO END ===", with nothing before or after it. Keep the words before each colon in English, exactly as in my first message, one line each, and keep every "from:".${missing.length ? ` These parts were missing: ${missing.join(', ')}.` : ''}`;
 }
 
 // The one entry for any answer he pastes. `expect` is the box he used: an answer for another step
 // is read anyway and said where it goes. Nothing is ever replaced when ok is false; `fix` is a note
 // he can copy for his Claude when pasting again would not help.
 export function readReply(text, { expect = null, direction = {}, at = new Date().toISOString() } = {}) {
-  if (!String(text || '').trim()) return { ok: false, kind: null, missing: [], message: 'Paste the answer from your Claude first.', fix: '' };
+  if (!String(text || '').trim()) return { ok: false, kind: null, missing: [], message: 'Paste the answer from your AI first.', fix: '' };
   const block = readBlock(text);
   const fail = (message, missing = [], kind = block.kind || expect) => ({ ok: false, kind: block.kind, missing, message, fix: fixNote(kind, missing) });
   // The prompt itself (its block is all "<...>"), pasted back before going to his Claude.
   const isPrompt = block.template && (!block.lines.length || (!block.marked && block.template >= 3)
     || (block.pickTemplate >= 3 && block.pickTemplate >= block.lines.length));
-  if (isPrompt) return fail('This is the prompt itself. Paste it into your Claude first, then paste its answer here.');
+  if (isPrompt) return fail('This is the prompt itself. Paste it into your AI first, then paste its answer here.');
   if (!block.kind || !block.lines.length) return fail(PASTE_AGAIN);
-  if (block.marked && !block.closed) return fail('The end of this answer is missing. Copy all of it from your Claude and paste it here.');
+  if (block.marked && !block.closed) return fail('The end of this answer is missing. Copy all of it from your AI and paste it here.');
   const read = READERS[block.kind](block, direction || {}, at);
   const { data, missing } = read;
   // A line that still holds a "<...>" of the prompt is left out too.
   const dropped = read.dropped + (block.pickTemplate || 0);
   if (missing.length) {
-    return fail(`Some parts did not come through (${missing.join(', ')}). Copy the note for your Claude, paste it there, then paste its new answer here.`, missing);
+    return fail(`Some parts did not come through (${missing.join(', ')}). Copy the note for your AI, paste it there, then paste its new answer here.`, missing);
   }
   const elsewhere = !!expect && expect !== block.kind;
   const notes = [];
   if (elsewhere) notes.push(`This is the answer for "${REPLY_KINDS[block.kind].title}", so it went there.`);
-  if (dropped) notes.push(`${dropped} line${dropped === 1 ? ' was' : 's were'} left out because ${dropped === 1 ? 'it' : 'they'} could not be checked against ${block.kind === 'world' ? 'a source with a date, or what you wrote' : 'what you wrote'}.`);
+  if (dropped) notes.push(block.kind === 'world' ? `${dropped} line${dropped === 1 ? ' was' : 's were'} left out because the app could not read ${dropped === 1 ? 'it' : 'them'}.`
+    : `${dropped} line${dropped === 1 ? ' was' : 's were'} left out because ${dropped === 1 ? 'it' : 'they'} could not be checked against what you wrote.`);
   return { ok: true, kind: block.kind, data, dropped, elsewhere, note: notes.join(' ') };
 }
 
@@ -2370,60 +2439,165 @@ Ultimate goal: <one line> | from: <now, cv, extra, y10, y3, m6, chat>
 Every Connection, Open, Resolved and Ultimate goal line needs "from:" with the parts it comes from: now (where I am now), cv (what says "from my CV"), extra (more about me), y10, y3, m6 (the three stories), chat (my answers to you). Write 2 to 6 Connection lines and every Open and Resolved line there is.`;
 }
 
-// Prompt 3, "Research my sector": the strengths summary (names and hard skills, no stories, no CV),
-// where he lives and what he does, the three horizons as his Claude closed them, the ultimate goal,
-// and the titles of his goals. FRED, the Fed and the library go only through his Claude (no new connection).
+// Prompt 3, "Quick look at my sector" (his decision, Dec 9: a quick assessment from his AI's own
+// knowledge of the situation now and the short-term focus, then the final assessment). It carries the
+// strengths summary (names, hard and soft skills, what his CV does not show yet; no stories, no CV
+// lines), where he is now, the three horizons and the ultimate goal as his AI closed them, what is still
+// open from the interview, and the titles of his goals. His CV may go under it, in his AI only.
 export function worldPrompt(direction, goals = []) {
   const d = direction || {};
   const s = strengthSummary(d);
-  const now = nowView(d).filter((f) => f.key !== 'before');
+  const res = strengthResults(d);
+  const now = nowView(d);
   const a = d.analysis && typeof d.analysis === 'object' ? d.analysis : {};
   const h = a.horizons || {};
   const hz = (k) => (h[k] && h[k].text ? noEmDash(h[k].text) : '(not set yet)');
   const mine = (goals || []).filter((g) => g && g.id !== 'life' && g.title).map((g) => `  - ${noEmDash(g.title)}`);
-  return `Help me see what the world needs in my field. Please search the web.
+  const open = (Array.isArray(a.open) ? a.open : []).filter((o) => o && o.text).map((o) => `  - ${noEmDash(o.text)}`);
+  const skills = (list) => (list.length ? list.map((x) => noEmDash(x.skill)).join(', ') : '(none yet)');
+  return `Give me a quick, honest assessment of where I am going. Use what you already know about the job market; no long research is needed. You can find my CV at the end, under "My CV", if I added it.
 
 About me:
 - Strengths (my own view, an estimate): ${s.list.length ? s.list.map((x) => x.name).join(', ') : '(not ready yet)'}
-- Hard skills: ${s.hard.length ? s.hard.map((x) => `${noEmDash(x.skill)} (${x.name})`).join(', ') : '(none yet)'}
+- Hard skills: ${skills(s.hard)}
+- Soft skills: ${skills(res.cv.soft)}
+- What my CV does not show yet: ${res.cv.missing.length ? res.cv.missing.map((x) => x.name).join(', ') : '(nothing found)'}
 ${now.map((f) => `- ${f.label}: ${f.text ? noEmDash(f.text) : '(not told yet)'}`).join('\n')}
+
+Where I want to go:
 - Ultimate goal: ${a.ultimate && a.ultimate.text ? noEmDash(a.ultimate.text) : '(not set yet)'}
-- In 3 to 6 months: ${hz('m6')}
-- In 2 to 3 years: ${hz('y3')}
 - In 5 to 10 years: ${hz('y10')}
+- In 2 to 3 years: ${hz('y3')}
+- In 3 to 6 months: ${hz('m6')}
+- Still open from my interview:
+${open.length ? open.join('\n') : '  (nothing)'}
 - My goals now:
 ${mine.length ? mine.join('\n') : '  (none yet)'}
 
 What to do:
-0. If something above says "(not told yet)" or "(not set yet)", ask me about it first and wait for my answer. Never fill it in yourself. If I do not know, leave the parts that need it out.
-1. Name the sector that fits my ultimate goal and my strengths, and the place to look at (where I live).
-2. Describe the sector now, in that place. Use macro data from FRED (fred.stlouisfed.org) and Federal Reserve reports (for example the Beige Book), plus other public sources. Every fact needs its source (a link or the report's name) and its date.
-3. Give the reasons it is easier or harder to get in now, 1 to 3 of each, each with its source and date.
-4. Give three kinds of recommendation: a specific niche; a place with more focus on this sector (for example London); taking my current tools to another sector.
-5. Give a simple way to test if this sector is for me, in 3 to 5 small steps.
-6. Give 2 or 3 searches I can run myself in my university library database (EBSCO or similar). Do not invent results from it.
-7. Suggest up to 3 goals that serve my ultimate goal and are not already mine. For each of my goals, say in one line how much my ultimate goal needs it.
-8. For the next 3 to 6 months: one outcome for this quarter, and up to 3 actions for this week. Split each action into steps of 15 minutes or less, with the minutes.
+0. If something above says "(not told yet)" or "(not set yet)", ask me about it first and wait for my answer. Never fill it in yourself.
+1. Name the sector that fits my ultimate goal and my strengths, and the place to look at (where I live, unless my goals point somewhere else).
+2. Say briefly how that sector is doing now in that place, and what it is focused on in the next 6 to 12 months.
+3. Say if each of my three horizons makes sense with the market as it is now: yes, partly or not yet, and why in one line. Then say in 2 or 3 sentences if they make sense together.
+4. The best idea for me: 3 to 5 places to apply (kinds of organizations, or real ones only if you are sure they exist), and 3 to 5 changes to make in my CV for those places. Without my CV, base the changes on what my CV does not show yet and on my skills.
+5. One to three actions for this week, each split into steps of 15 minutes or less, with the minutes.
 
-Rules: never invent a fact, a number or a source; if you cannot find something, leave it out. FRED and the Federal Reserve cover the United States; for another country, use its own central bank or statistics office. Plain words. No em dashes.
+Rules: be honest and kind. If you are not sure of a fact, leave it out; never invent a number or a source. Plain words. No em dashes.
 
 Answer with only this block, nothing before or after it. Keep the words before each colon in English, exactly as written here, even if you write the rest in another language.
 
 === PERSONAL IO START: WORLD ===
 Sector: <the sector> | place: <the place>
-Now: <one fact about the sector in that place> | source: <link or report name> | date: <YYYY-MM>
-Easy: <a reason it is easier now> | source: <link or report name> | date: <YYYY-MM>
-Hard: <a reason it is harder now> | source: <link or report name> | date: <YYYY-MM>
-Recommendation: niche | <a specific niche>
-Recommendation: place | <a place with more focus on this sector>
-Recommendation: sector | <another sector where my tools work>
-Test: <one small step to test the sector>
-Library search: <a search for my library database>
-Goal: <a suggested goal> | why: <why it matters> | need: <how much my ultimate goal needs it> | from: <strengths, now, ultimate, y10, y3, m6, goals, web>
-Need: <one of my goals, written exactly as above> | <how much my ultimate goal needs it>
-Quarter: <one outcome for this quarter> | goal: <the goal it serves>
-Week: <an action for this week> | goal: <the goal it serves> | steps: <a step> (10 min); <a step> (5 min)
+Now: <how the sector is doing now in that place, one line>
+Focus: <what the sector is focused on in the next 6 to 12 months, one line>
+Easy: <a reason it is easier to get in now>
+Hard: <a reason it is harder to get in now>
+Fits: 5 to 10 years | <yes, partly or not yet> | <why, one line>
+Fits: 2 to 3 years | <yes, partly or not yet> | <why, one line>
+Fits: 3 to 6 months | <yes, partly or not yet> | <why, one line>
+Verdict: <2 or 3 sentences: do my goals make sense together, with the market as it is now?>
+Apply: <a place to apply> | why: <why it fits my strengths and my goal>
+CV change: <one change to make in my CV> | why: <why it helps for these places>
+Week: <one action for this week> | steps: <a step> (10 min); <a step> (5 min)
+As of: <the month and year your knowledge of the market reaches>
 === PERSONAL IO END ===
 
-Write 2 to 6 Now lines.`;
+How many lines: Now 1 to 3, Focus 1 or 2, Easy 1 or 2, Hard 1 or 2, Apply 3 to 5, CV change 3 to 5, Week 1 to 3. Keep each line under 40 words.
+
+My CV (optional, for sharper CV advice):
+`;
+}
+
+// ---------- v2.10: the whole path, the quick look and the final assessment ----------
+
+// Circle 2: a story about the future is saved only between 150 and 1000 words (his decision, Dec 8).
+export function wordCount(text) {
+  const t = String(text || '').trim();
+  return t ? t.split(/\s+/).length : 0;
+}
+export function futureWords(text) {
+  const n = wordCount(text);
+  return { n, ok: n >= FUTURE_WORDS.min && n <= FUTURE_WORDS.max, short: n < FUTURE_WORDS.min, long: n > FUTURE_WORDS.max };
+}
+
+export const MARKET_NOTICE = "The market part comes from your AI's general knowledge, not a fresh search. It can be out of date, so check it before you act.";
+
+// The final assessment (his words, Dec 9): what you do well and what you want, whether your three
+// horizons make sense, the market now, and the best idea for you (where to apply, what to change in
+// your CV, this week). Everything here came from his answers or from his AI; nothing is filled in.
+export function assessment(direction) {
+  const d = direction || {};
+  const arr = (x) => (Array.isArray(x) ? x : []);
+  const r = strengthResults(d);
+  const a = d.analysis && typeof d.analysis === 'object' ? d.analysis : null;
+  const w = d.world && typeof d.world === 'object' ? d.world : null;
+  const hz = (a && a.horizons) || {};
+  const fits = (w && w.fits) || {};
+  const time = (x) => { const t = Date.parse(x || ''); return Number.isFinite(t) ? t : null; };
+  const wAt = time(w && w.at);
+  const sum = d.summary && typeof d.summary === 'object' ? d.summary : null;
+  // Made before a circle changed (the questionnaire finished, a new summary, a new direction): do it again.
+  const later = [time(a && a.at), time(sum && sum.at), time(d.doneAt)].filter((t) => t !== null);
+  return {
+    ready: !!(w && w.verdict && a && a.ultimate && r.ready),
+    stale: wAt !== null && later.some((t) => wAt < t),
+    strengths: r.top.map((x) => x.name),
+    personality: r.made && !r.stale ? r.personality || '' : '',
+    hardSkills: r.cv.hard.map((x) => x.skill).slice(0, 5),
+    ultimate: a && a.ultimate ? a.ultimate.text || '' : '',
+    horizons: FUTURE_KINDS.map((k) => {
+      const f = fits[k.kind];
+      return { kind: k.kind, when: k.when, text: (hz[k.kind] && hz[k.kind].text) || '',
+        fit: f ? { word: f.word || null, label: FIT_WORDS[f.word] || '', why: f.why || '' } : null };
+    }),
+    open: arr(a && a.open).map((o) => o && o.text).filter(Boolean),
+    verdict: (w && w.verdict) || '',
+    sector: (w && w.sector) || '',
+    place: (w && w.place) || '',
+    now: arr(w && w.facts).map((x) => x.text).filter(Boolean),
+    focus: arr(w && w.focus).filter(Boolean),
+    easy: arr(w && w.easy).map((x) => x.text).filter(Boolean),
+    hard: arr(w && w.hard).map((x) => x.text).filter(Boolean),
+    apply: arr(w && w.apply),
+    cvChanges: arr(w && w.cvChanges),
+    cvMissing: r.cv.missing.map((x) => x.name),
+    week: arr(w && w.week),
+    asOf: (w && w.asOf) || '',
+    at: (w && w.at) || null,
+    notice: ESTIMATE_NOTICE,
+    market: MARKET_NOTICE,
+  };
+}
+
+// The assessment as plain text, to send to someone (a message or an email). His choice to share it.
+export function shareText(view, dateText = '') {
+  const v = view || {};
+  const out = [`My Personal IO assessment${dateText ? ` (${dateText})` : ''}`, ''];
+  const andJoin = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+  if (v.strengths && v.strengths.length) out.push(`What I do well: ${andJoin(v.strengths)}.`);
+  if (v.ultimate) out.push(`My ultimate goal: ${v.ultimate}`);
+  (v.horizons || []).filter((h) => h.text).forEach((h) => {
+    out.push(`- ${h.when}: ${h.text}${h.fit && (h.fit.label || h.fit.why) ? ` (${[h.fit.label, h.fit.why].filter(Boolean).join(': ')})` : ''}`);
+  });
+  if (v.verdict) out.push('', `Do my goals make sense? ${v.verdict}`);
+  if (v.sector) {
+    out.push('', `The market now (${[v.sector, v.place].filter(Boolean).join(', ')}):`);
+    (v.now || []).forEach((x) => out.push(`- ${x}`));
+    (v.focus || []).forEach((x) => out.push(`- Next 6 to 12 months: ${x}`));
+    (v.easy || []).forEach((x) => out.push(`- Easier: ${x}`));
+    (v.hard || []).forEach((x) => out.push(`- Harder: ${x}`));
+  }
+  const list = (title, xs) => {
+    if (!xs || !xs.length) return;
+    out.push('', title);
+    xs.forEach((x) => out.push(`- ${x.text}${x.why ? `: ${x.why}` : ''}`));
+  };
+  list('Where to apply:', v.apply);
+  list('What to change in my CV:', v.cvChanges);
+  if (v.week && v.week.length) {
+    out.push('', 'This week:');
+    v.week.forEach((x) => out.push(`- ${x.text}${x.steps && x.steps.length ? `: ${x.steps.map((st) => `${st.text} (${st.min} min)`).join(', ')}` : ''}`));
+  }
+  out.push('', 'An estimate from an AI, not a verdict.');
+  return noEmDash(out.join('\n')).replace(/\n{3,}/g, '\n\n');
 }

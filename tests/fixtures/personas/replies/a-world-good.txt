@@ -1,21 +1,23 @@
-I searched FRED, the Federal Reserve and public health sources. Here is the block.
+Here is a quick look, from what I know up to the middle of 2026.
 
 === PERSONAL IO START: WORLD ===
 Sector: Public health data and analytics | place: Valencia, Spain
-Now: Example fact for a test: hospitals in the region are hiring data roles | source: https://fred.stlouisfed.org/ (test fixture) | date: 2026-10
-Now: Example fact for a test: health spending keeps rising in Spain | source: Example public report (test fixture) | date: 2026-09
-Easy: Example reason: hospitals need people who know both the ward and the data | source: Example report (test fixture) | date: 2026-08
-Hard: Example reason: public hiring is slow | source: Example report (test fixture) | date: 2026-07
-Recommendation: niche | Waiting time and patient flow analytics
-Recommendation: place | A regional health service with a central data team
-Recommendation: sector | Health insurers, who need the same patient flow skills
-Test: Ask two people in the regional data team what a normal week looks like
-Test: Rebuild one public waiting time chart from open data
-Library search: patient flow analytics AND nurse-led
-Library search: hospital waiting times dashboard evaluation
-Goal: Finish a certificate in health data science | why: It opens the senior roles | need: High, the regional team asks for it | from: y3, ultimate, web
-Need: Lead a health data team | It is the ultimate goal itself
-Quarter: Ship the waiting time dashboard and present it to management | goal: Lead a health data team
-Week: Test the dashboard with the night nurses | goal: Lead a health data team | steps: Write the 3 questions to ask (10 min); Send the message to the night head nurse (5 min); Book the room for the test (45 min)
-Week: Practise the March presentation | goal: Lead a health data team | steps: Write the 3 numbers on one card (15 min)
+Now: Example for a test: regional hospitals are building small data teams and look for people who know the wards
+Now: Example for a test: public budgets for health technology grew, but hiring stays slow
+Focus: Example for a test: waiting lists and patient flow are the top topic for the next year
+Easy: Example reason: few analysts know both the ward and the data
+Hard: Example reason: public hiring takes months and asks for certificates
+Fits: 5 to 10 years | yes | Leading a health data team is a natural next step from building tools nurses already use
+Fits: 2 to 3 years | yes | A senior analyst role with a certificate is what regional teams ask for
+Fits: 3 to 6 months | partly | Shipping the dashboard fits, but the course and the presentation in the same months are a lot
+Verdict: Your goals make sense together: each step builds the next one. The market rewards people who know the wards and the data. The risk is doing too much in the next months, so pick the dashboard first.
+Apply: The regional health service data team | why: It is the team you want to lead one day, and they value ward experience
+Apply: University hospitals with research data units | why: They need analysts who talk with nurses
+Apply: Health technology companies that sell to hospitals | why: Your waiting list tracker is the kind of tool they build
+CV change: Put the waiting list tracker first, with how many wards use it | why: It shows Perseverance and impact in one line
+CV change: Add that you trained 20 nurses | why: Your CV does not show Kindness and teaching, which these teams value
+CV change: Name the certificate you are taking and its date | why: Public jobs filter by certificates
+Week: Test the dashboard with the night nurses | steps: Write the 3 questions to ask (10 min); Send the message to the night head nurse (5 min); Book the room for the test (45 min)
+Week: Update the first line of your CV | steps: Write the tracker line with the number of wards (15 min)
+As of: June 2026
 === PERSONAL IO END ===
