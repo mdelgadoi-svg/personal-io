@@ -2636,7 +2636,7 @@ export function summaryPrompt(direction, files = {}) {
 
 How to work:
 - Think as long as you need. Then write short: every message to me 100 words at most, and each part of a block line (between the | marks) 25 words at most. The only exceptions: the block itself is one message, and its Paragraph is 80 to 120 words.
-- First, compare how I see myself with what my CV shows. If something does not add up (for example, kindness on top but years in a cutthroat field, or a CV that is all operations while I am curious), ask me up to 3 short questions about it, one at a time, and wait for each answer. Ask why I chose that path, or what you are missing. If everything adds up, ask nothing.
+- First, compare how I see myself with what my CV shows. If something does not add up (for example, kindness on top but years in a cutthroat field, or a CV that is all operations while I am curious), ask me up to 3 short questions about it, one at a time, and wait for each answer. Ask why I chose that path, or what you are missing. If everything adds up, ask only what I want next.
 - Then answer with the block below.
 
 Rules:
