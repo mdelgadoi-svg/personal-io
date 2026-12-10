@@ -1695,7 +1695,7 @@ const BLOCK_KEYS = {
   // v2.11: the field most of the CV is in, what it usually rewards (an assumption), and the questions asked.
   field: ['field', 'workfield', 'cvfield', 'campo', 'industry'],
   asked: ['asked', 'question', 'iasked', 'youasked', 'pregunta', 'preguntado'],
-  answered: ['answered', 'youranswer', 'myanswer', 'respondido', 'respondi'],
+  answered: ['answered', 'respondido', 'respondi'],
   cvread: ['cv', 'cvread'],
   live: ['livesin', 'whereilive', 'live'],
   doing: ['doesnow', 'whatidonow', 'doing', 'doingnow'],
@@ -1951,7 +1951,7 @@ function summaryFrom(block, direction, at) {
       // "Answered: Is the workshop a hobby? | answer: More than a hobby: it is where you teach."
       case 'answered': {
         const q = line(l.parts[0] || '', 300);
-        const a = line(l.fields.answer || l.fields.respuesta || l.parts[1] || '', 300);
+        const a = line(l.fields.answer || l.fields.respuesta || l.parts.slice(1).join(' ') || '', 300);
         if (!q || !a) { dropped += 1; break; }
         if (data.answered.length < 2) data.answered.push({ q, a });
         break;
@@ -1969,7 +1969,11 @@ function summaryFrom(block, direction, at) {
         }
         const code = nameCode(name);
         if (!code) { dropped += 1; break; }
-        if (!data.cvItems.some((i) => i.code === code)) data.cvItems.push({ code, side: 'strength', why: line(rest, 240) });
+        const item = { code, side: 'strength', why: line(rest, 240) };
+        const had = data.cvItems.findIndex((i) => i.code === code);
+        // One line per strength. A CV line wins over a LinkedIn line, whichever came first.
+        if (had < 0) data.cvItems.push(item);
+        else if (fromLinkedIn(data.cvItems[had]) && !fromLinkedIn(item)) data.cvItems[had] = item;
         break;
       }
       case 'storystrength': {
@@ -2401,7 +2405,8 @@ export function strengthSummary(direction, config = CONFIG) {
 // 2. His CV and his strengths: what it shows (with the CV line), what it does not (and why that matters),
 //    and the hard and soft skills, each tied to a strength. Only while CV lines are there.
 // 3. More: what his Claude sees in him, where each strength shows up, and his own picks.
-const LINKEDIN_MARK = /^\s*linkedin\s*[:,-]\s*/i;
+// "LinkedIn:", "LinkedIn -", "(LinkedIn)", "From LinkedIn:", "LinkedIn profile:" at the start of a line.
+const LINKEDIN_MARK = /^\s*(?:[([]\s*(?:from\s+)?linkedin(?:\s+profile)?\s*[)\]]\s*[:,-]?|(?:from\s+(?:my\s+|your\s+|the\s+)?)?linkedin(?:\s+profile)?\s*[:,-])\s*/i;
 const fromLinkedIn = (item) => LINKEDIN_MARK.test(String((item && item.why) || ''));
 export function strengthResults(direction, config = CONFIG) {
   const d = direction || {};
@@ -2424,7 +2429,9 @@ export function strengthResults(direction, config = CONFIG) {
   // The CV lines (from the last summary that read a CV, or the v2.7 CV step). Cleared lines mean no CV.
   const cvItems = arr(d.cv && d.cv.items).filter((i) => i && i.side === 'strength' && NAMES[i.code]);
   if (cvItems.length) {
-    const cvCodes = new Set(cvItems.map((i) => i.code));
+    // A line his AI marked "LinkedIn:" is not in the CV: a top strength only LinkedIn shows is still missing from the CV.
+    const cvCodes = new Set(cvItems.filter((i) => !fromLinkedIn(i)).map((i) => i.code));
+    const linkedLine = (c) => { const i = cvItems.find((x) => x.code === c && fromLinkedIn(x)); return i ? String(i.why || '').replace(LINKEDIN_MARK, '') : ''; };
     const facts = sum && sum.cvAt ? sum : null;
     const misses = (facts && facts.misses) || {};
     const skills = (list) => arr(list).filter((h) => h && h.skill && NAMES[h.code]).map((h) => ({ skill: h.skill, code: h.code, name: NAMES[h.code], line: h.line || '' }));
@@ -2439,7 +2446,7 @@ export function strengthResults(direction, config = CONFIG) {
       // a top strength with no CV line is not shown by the CV, said or not in "CV misses"; the why comes
       // from his AI. Lines from the v2.7 step alone never say what is missing.
       missing: (facts ? [...new Set([...top.filter((c) => !cvCodes.has(c)), ...Object.keys(misses).filter((c) => NAMES[c] && !cvCodes.has(c))])] : [])
-        .sort(byName).map((c) => ({ code: c, name: NAMES[c], why: misses[c] || '', place: placeOf(c) })),
+        .sort(byName).map((c) => ({ code: c, name: NAMES[c], why: misses[c] || (linkedLine(c) ? `Only your LinkedIn shows it: ${linkedLine(c)}` : ''), place: placeOf(c) })),
       // "What your CV says about you that you do not say": strengths the CV shows that are not in his top.
       says: facts ? cvItems.filter((i) => !top.includes(i.code) && !fromLinkedIn(i)).sort(byName).map((i) => ({ code: i.code, name: NAMES[i.code], line: i.why || '', place: placeOf(i.code) })) : [],
       // v2.11: "Your LinkedIn shows this, and your CV does not": lines his AI marked "LinkedIn:".
@@ -2451,10 +2458,10 @@ export function strengthResults(direction, config = CONFIG) {
         const fits = rewards.filter((x) => x.top).length;
         // "Where you want to go: Product management": the field he wants to move to, not the one he is in.
         const goal = String(f.text).match(/^\s*where (?:you|i) want to go\s*[:,-]\s*(.+)$/i);
-        // His AI's read (fit: yes, partly or no) wins; without it, none of what the field rewards in his top.
+        // His AI's read (fit: yes, partly or no). It pulls apart when his AI says no, or when none of what
+        // the field rewards is in his top and his AI did not say yes; "partly" with some in it is partly.
         const fit = ['yes', 'partly', 'no'].includes(f.fit) ? f.fit : null;
-        // His AI's "no", or none of what the field rewards in his top, pulls apart; "partly" with some in it is partly.
-        return { text: goal ? goal[1].trim() : f.text, target: !!goal, assumption: f.assumption || '', rewards, fits, fit, apart: fit === 'no' || (rewards.length > 0 && fits === 0) };
+        return { text: goal ? goal[1].trim() : f.text, target: !!goal, assumption: f.assumption || '', rewards, fits, fit, apart: fit === 'no' || (fit !== 'yes' && rewards.length > 0 && fits === 0) };
       }),
       hard: skills(facts && facts.hard),
       soft: skills(facts && facts.soft),
@@ -2497,6 +2504,11 @@ export const SHORT_NAMES = {
   REG: 'Self-control', SPI: 'Spirituality', TEA: 'Teamwork', VAL: 'Bravery', ZES: 'Zest',
 };
 const shortName = (x) => SHORT_NAMES[x && x.code] || (x && x.name) || '';
+// Up to 4 names; past that, 3 names and how many more (the full list is right under the review).
+const someNames = (xs, and = 'and') => {
+  const names = xs.length <= 4 ? xs.map((x) => x.name) : [...xs.slice(0, 3).map((x) => x.name), `${xs.length - 3} more`];
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} ${and} ${names[names.length - 1]}`;
+};
 export function cvReview(results) {
   const r = results || {};
   const cv = r.cv || {};
@@ -2507,7 +2519,12 @@ export function cvReview(results) {
   // The first three places, and everyone tied with the third: never cut by the alphabet.
   const third = top.length >= 3 ? top[2].place : null;
   const first = third ? top.filter((x) => !x.place || x.place <= third) : top.slice(0, 3);
-  const seeLine = `You see yourself first as ${andWords(first.map((x) => x.name))}`;
+  // Many ties (6 or more) would make "first" a long list: then the number 1 group is named, and the rest counted.
+  const lead = first.length > 5 && first[0].place ? first.filter((x) => x.place === first[0].place) : first;
+  const behind = first.filter((x) => !lead.includes(x));
+  const behindAt = behind.length && behind.every((x) => x.place === behind[0].place) ? `tied at number ${behind[0].place}` : 'close behind';
+  const seeLine = behind.length === 0 && lead.length > 5 ? `You see yourself first as ${lead.length} strengths tied at number ${lead[0].place}`
+    : `You see yourself first as ${andWords(lead.map((x) => x.name))}${behind.length ? `, with ${behind.length} more ${behindAt}` : ''}`;
   if (!cv.read || cv.old) return [first.length ? `${seeLine}.` : '', storyLine].filter(Boolean);
   const missing = (Array.isArray(cv.missing) ? cv.missing : []).map((x) => ({ ...x, name: shortName(x) }));
   const says = (Array.isArray(cv.says) ? cv.says : []).map((x) => ({ ...x, name: shortName(x) }));
@@ -2516,10 +2533,13 @@ export function cvReview(results) {
   const rest = missing.filter((x) => !first.some((f) => f.code === x.code));
   if (first.length && firstGone.length === first.length) {
     out.push(`${seeLine}, and your CV shows ${first.length === 1 ? 'it' : 'none of them'}.`.replace('shows it.', 'does not show it.'));
-    if (rest.length) out.push(`It does not show ${andWords(rest.map((x) => x.name))} either.`);
+    if (rest.length) out.push(`It does not show ${someNames(rest)} either.`);
   } else {
     if (first.length) out.push(`${seeLine}.`);
-    if (missing.length) out.push(`Your CV does not show ${andWords(missing.map((x) => x.name))}.`);
+    // What the CV shows of his top comes first, then what it leaves out.
+    const shownTop = top.filter((x) => !gone.has(x.code));
+    if (missing.length && shownTop.length) out.push(`Your CV shows ${someNames(shownTop)}, but not ${someNames(missing, 'or')}.`);
+    else if (missing.length) out.push(`Your CV does not show ${someNames(missing)}.`);
     else if (top.length) out.push('Your CV shows your top strengths.');
   }
   if (says.length) out.push(`Your CV says ${andWords(says.slice(0, 3).map((x) => x.name))} about you, and you did not put ${says.length === 1 ? 'it' : 'them'} on top.`);
@@ -2533,8 +2553,15 @@ export function cvReview(results) {
   const rewards = (f) => andWords(f.rewards.map((x) => x.name));
   const apart = fields.find((f) => f.apart && !f.target);
   const partly = fields.find((f) => f.fit === 'partly' && !f.apart && !f.target);
-  if (apart) out.push(`${apart.text} usually rewards ${rewards(apart)}, which may pull against how you see yourself. That is an assumption to check.`);
+  const inTopNames = (f) => andWords(f.rewards.filter((x) => x.top).map((x) => x.name));
+  if (apart && apart.fits) out.push(`${apart.text} usually rewards ${rewards(apart)}. ${inTopNames(apart)} ${apart.fits === 1 ? 'is' : 'are'} in your top ${TOP_PLACES}, yet your AI sees a gap with how you see yourself. That is an assumption to check.`);
+  else if (apart) out.push(`${apart.text} usually rewards ${rewards(apart)}, which may pull against how you see yourself. That is an assumption to check.`);
   else if (partly) out.push(`${partly.text} usually rewards ${rewards(partly)}, which fits you only in part. That is an assumption to check.`);
+  else {
+    // The work he is in fits how he sees himself: said too, so a CV that fits does not read only as gaps.
+    const fits = fields.find((f) => !f.apart && !f.target && f.fits > 0 && f.fit !== 'partly');
+    if (fits) out.push(`${fits.text} usually rewards ${rewards(fits)}, which fits how you see yourself. That is an assumption to check.`);
+  }
   const goal = fields.find((f) => f.target && f.rewards.length);
   if (goal) out.push(`Where you want to go, ${goal.text} usually rewards ${rewards(goal)}, and ${goal.fits ? `${goal.fits} of ${goal.rewards.length === 1 ? 'it is' : 'them'} ${goal.fits === 1 ? 'is' : 'are'}` : 'none is'} in your top ${TOP_PLACES}. Also an assumption.`);
   return out.map((t) => cleanText(t));
@@ -2665,7 +2692,8 @@ Rules:
 - Use only what is written here, my CV${li ? ', my LinkedIn' : ''} and my answers to your questions. Do not guess. If something is missing, leave it out.${li ? `
 - My CV and my LinkedIn count together as "my CV". When a line comes only from my LinkedIn, start its text with "LinkedIn:". If they tell different stories about me, say so in the Paragraph.` : ''}
 - A strength is shown when my CV names a duty or a result that clearly needs it (leading 9 teachers shows leadership, a design award shows appreciation of beauty). It is not shown when my CV only names it as a word or a skill in a list; then say in CV misses what the CV hides.
-- If I have not said what I want next, ask it. If I have, use a question to dig into my answer (what would feel safe, for whom, what exactly). If I ask you something, answer it briefly before you go on.
+- If I have not said what I want next, ask it. If I have, ask your own question about one thing I said. Ask what would feel safe only if I named money or risk. If I ask you something, answer it briefly before you go on.
+- If a strength I rank low is one the work I want usually needs, say so in one Paragraph sentence, as an assumption to plan for, never as a weakness.
 - Every About line names something specific from my stories, my CV or my answers, never a general phrase like "people trust you".
 - When you use what is generally known about a field (what it usually rewards, what it is like), say it as an assumption ("usually", "I assume"), never as a fact about me. This holds in the Paragraph too.
 - Name strengths only with these 24 names, written exactly like this:

@@ -71,3 +71,15 @@ test('docxXmlText: a text box is read once, and a carriage return is a new line'
   assert.equal(text.match(/In a box/g).length, 1);
   assert.match(text, /Lead\nSecond line/);
 });
+
+test('readDoc: a Spanish text CV in the old Windows encoding or in UTF-16 is read with its accents', async () => {
+  const body = `Rosa Ejemplo, jefa de operaciones en Lima. ${Array.from({ length: 40 }, () => 'Gestión logística, años de práctica, diseño').join('. ')}.`;
+  const latin = Buffer.from(body, 'latin1');
+  const a = await readDoc(asFile(latin, 'cv.txt', 'text/plain'));
+  assert.equal(a.ok, true, a.message);
+  assert.match(a.text, /Gestión logística, años/);
+  const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(body, 'utf16le')]);
+  const b = await readDoc(asFile(utf16, 'cv.txt', 'text/plain'));
+  assert.equal(b.ok, true, b.message);
+  assert.match(b.text, /diseño/);
+});

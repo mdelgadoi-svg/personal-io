@@ -2797,7 +2797,8 @@ function renderResults() {
   const skill = (h) => `<li><span class="res-name">${esc(h.skill)}</span><span class="dir-src">${esc(h.name)}</span>${h.line ? `<span class="res-line">${esc(h.line)}</span>` : ''}</li>`;
   const review = R.cvReview(r);
   const inTop = (f) => (f.fits ? `${f.fits} of these ${f.fits === 1 ? 'is' : 'are'} in your top ${R.TOP_PLACES}.` : `None of these is in your top ${R.TOP_PLACES}${f.target ? ' yet' : ''}.`);
-  const fieldLine = (f) => (f.apart && !f.target ? `${inTop(f)}${f.fits ? ' Your AI still sees a gap.' : ''} Why this field? Something here may be missing.` : inTop(f));
+  const fieldLine = (f) => (f.apart && !f.target ? `${inTop(f)}${f.fits ? ' Your AI still sees a gap.' : ''} Why this field? Something here may be missing.`
+    : !f.target && f.fit === 'yes' && !f.fits ? `${inTop(f).slice(0, -1)}, yet your AI sees a fit.` : inTop(f));
   const fieldHTML = (f) => `<li><span class="res-name">${f.target ? '<span class="dir-src">Where you want to go</span> ' : ''}${esc(f.text)}</span>
       <span class="res-line">Usually rewards ${f.rewards.map((x) => `${esc(x.name)}${x.place ? ` (your number ${x.place})` : ''}`).join(', ')}.</span>
       ${f.assumption ? `<span class="res-line"><span class="res-tag">Assumption</span> ${esc(f.assumption)}</span>` : ''}
@@ -2806,7 +2807,7 @@ function renderResults() {
       ${review.length ? `<p class="res-review">${review.map(esc).join(' ')}</p>` : ''}
       ${cv.missing.length ? `<h3 class="res-sub">In you, not in your CV</h3>
         <p class="res-alert">You may not be selling yourself well here.</p>
-        ${cv.missing.some((x) => x.why) ? `<ul class="res-list">${cv.missing.filter((x) => x.why).map((x) => row(nameAt(x), x.why)).join('')}</ul>` : ''}` : ''}
+        <ul class="res-list">${cv.missing.map((x) => row(nameAt(x), x.why)).join('')}</ul>` : ''}
       ${cv.says.length ? `<h3 class="res-sub">Your CV says this, and you don't</h3>
         <p class="res-lead">Your CV shows these, but you did not put them on top.</p>
         <ul class="res-list">${cv.says.map((x) => row(nameAt(x), x.line)).join('')}</ul>` : ''}
@@ -2832,7 +2833,7 @@ function renderResults() {
   const aiHTML = r.made && (r.paragraph || r.personality || r.asked.length || r.answered.length) ? `<section class="res-part">
       <h2 class="pl-head">What your AI sees</h2>
       ${r.paragraph ? `<p class="dir-par">${esc(r.paragraph)}</p>` : ''}${r.personality ? `<p class="dir-par">${esc(r.personality)}</p>` : ''}
-      ${r.asked.length || r.answered.length ? `<div class="res-folds"><details class="res-fold" data-fold="asked"${foldOpen('asked')}><summary>${r.asked.length ? 'Questions your AI asked you' : 'What you asked your AI'}</summary>
+      ${r.asked.length || r.answered.length ? `<div class="res-folds"><details class="res-fold" data-fold="asked"${foldOpen('asked')}><summary>${r.asked.length && r.answered.length ? 'Questions between you and your AI' : r.asked.length ? 'Questions your AI asked you' : 'What you asked your AI'}</summary>
         ${r.asked.length ? `<ul class="res-list">${r.asked.map((x) => row(esc(x.q), x.a ? `You said: ${x.a}` : '')).join('')}</ul>` : ''}
         ${r.answered.length ? `${r.asked.length ? '<h4 class="res-mini">What you asked your AI</h4>' : ''}<ul class="res-list">${r.answered.map((x) => row(esc(x.q), `Your AI said: ${x.a}`)).join('')}</ul>` : ''}</details></div>` : ''}
     </section>` : '';
@@ -3019,8 +3020,9 @@ const DIRECTION_ACTIONS = {
     if (!d.startedAt) d.startedAt = new Date().toISOString();
     if (d.answers[pos] === v) delete d.answers[pos]; else d.answers[pos] = v;
     el.parentElement.querySelectorAll('.sq-dot').forEach((b) => b.setAttribute('aria-pressed', String(d.answers[pos] === Number(b.dataset.v))));
-    if (d.answers[pos]) document.getElementById(`sqi-${pos}`)?.classList.remove('sq-missing');
     const msg = document.getElementById('sq-msg');
+    // Once the missing ones are marked, clearing an answer marks that statement again.
+    document.getElementById(`sqi-${pos}`)?.classList.toggle('sq-missing', !d.answers[pos] && !!(msg && !msg.hidden));
     if (msg && !msg.hidden) {
       const left = document.querySelectorAll('.sq-item.sq-missing').length;
       if (!left) msg.hidden = true;
@@ -4618,10 +4620,10 @@ document.addEventListener('change', async (e) => {
     const kind = el.dataset.doc;
     const file = el.files && el.files[0];
     if (!file) return;
-    ui.docBusy = true;
+    ui.docBusy = (ui.docBusy || 0) + 1; // a count, so a second file still being read keeps "Copy" waiting
     render();
     const r = await Docs.readDoc(file);
-    ui.docBusy = false;
+    ui.docBusy = Math.max(0, ui.docBusy - 1);
     if (r.ok) {
       setCvFile(kind, { name: r.name, text: r.text, words: r.words, pages: r.pages, cut: r.cut, at: new Date().toISOString() });
       toast(`${kind === 'cv' ? 'Your CV' : 'Your LinkedIn'} is in: ${r.words} words read. Now copy the prompt.`);

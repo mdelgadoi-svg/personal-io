@@ -59,6 +59,17 @@ async function pdfText(file) {
 }
 
 // { ok, name, text, words, pages, cut } or { ok: false, message }. Messages are plain and kind.
+// A text file is read as UTF-8; one saved as UTF-16 (it starts with a mark) or in the old Windows
+// encoding (accents come out unreadable) is read again that way.
+async function textOf(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (bytes[0] === 0xFF && bytes[1] === 0xFE) return new TextDecoder('utf-16le').decode(bytes);
+  if (bytes[0] === 0xFE && bytes[1] === 0xFF) return new TextDecoder('utf-16be').decode(bytes);
+  const utf8 = new TextDecoder('utf-8').decode(bytes);
+  if (!/\uFFFD/.test(utf8)) return utf8;
+  try { return new TextDecoder('windows-1252').decode(bytes); } catch (e) { return utf8; }
+}
+
 export async function readDoc(file) {
   if (!file) return { ok: false, message: 'Pick a file first.' };
   const name = String(file.name || 'file');
@@ -79,12 +90,12 @@ export async function readDoc(file) {
     } else if (/^(image|video|audio)\//.test(file.type || '') || ['jpg', 'jpeg', 'png', 'heic', 'heif', 'webp', 'gif'].includes(ext)) {
       return { ok: false, message: 'A photo of a CV cannot be read here. Attach it in your AI chat instead, or use a PDF or Word file.' };
     } else if (TEXT_EXT.includes(ext) || /^text\//.test(file.type || '')) {
-      raw = await file.text();
+      raw = await textOf(file);
     } else {
       return { ok: false, message: 'This kind of file cannot be read here. Use a PDF, Word (.docx) or text file.' };
     }
     // Text that is really a binary file (many unreadable characters) is not sent to anyone.
-    const odd = (raw.match(/[\uFFFD\u0000]/g) || []).length;
+    const odd = (raw.match(/[\uFFFD\u0000-\u0008\u000E-\u001F\u0080-\u009F]/g) || []).length;
     if (odd > 20 && odd > raw.length / 50) return { ok: false, message: 'This file could not be read as text. Use a PDF, Word (.docx) or text file.' };
   } catch (e) {
     if (e && /password/i.test(String(e.name || e.message))) return { ok: false, message: 'This PDF has a password. Save a copy without it, or attach it in your AI chat.' };

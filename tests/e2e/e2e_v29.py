@@ -152,7 +152,7 @@ with sync_playwright() as p:
         alert = pg.inner_text('.res-alert')
         assert alert == 'You may not be selling yourself well here.', alert
         review = pg.inner_text('.res-review')
-        assert review.startswith('You see yourself first as Curiosity, Kindness and Love of Learning.') and 'Your CV does not show Kindness.' in review, review
+        assert review.startswith('You see yourself first as Curiosity, Kindness and Love of Learning.') and 'but not Kindness.' in review, review
         subs = [t.strip() for t in pg.locator('.res-sub').all_inner_texts()]
         assert subs[0] == 'In you, not in your CV', subs
         # What the CV shows and the skills are folded (v2.11).
