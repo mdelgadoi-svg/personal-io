@@ -1243,6 +1243,9 @@ test('v2.11 LinkedIn lines: kept apart from the CV, with their own line in the r
   assert.ok(r.cv.says.some((x) => x.code === 'HUM'));
   const lines = cvReview(r);
   assert.ok(lines.includes('Your LinkedIn shows Zest, and your CV does not.'), lines.join(' | '));
+  const both = cvReview({ top: [{ code: 'JUD', name: 'Judgment' }], storySays: [{ code: 'ORI', name: 'Originality / Creativity' }, { code: 'EQU', name: 'Equity / Fairness' }],
+    cv: { read: true, missing: [], says: [], linkedin: [{ code: 'ORI', name: 'Originality / Creativity' }], fields: [] } });
+  assert.ok(both.includes('Your stories show Fairness, and you did not put it on top.'), 'LinkedIn already named Creativity: ' + both.join(' | '));
 });
 
 test('v2.11 Answered: what the person asked their AI reaches the results, and needs both parts', () => {

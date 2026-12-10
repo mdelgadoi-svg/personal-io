@@ -2525,8 +2525,8 @@ export function cvReview(results) {
   if (says.length) out.push(`Your CV says ${andWords(says.slice(0, 3).map((x) => x.name))} about you, and you did not put ${says.length === 1 ? 'it' : 'them'} on top.`);
   const linked = (Array.isArray(cv.linkedin) ? cv.linkedin : []).map((x) => ({ ...x, name: shortName(x) }));
   if (linked.length) out.push(`Your LinkedIn shows ${andWords(linked.slice(0, 3).map((x) => x.name))}, and your CV does not.`);
-  // The stories line names only what the CV line did not already name.
-  const saidByCv = new Set(says.map((x) => x.code));
+  // The stories line names only what the CV or LinkedIn line did not already name.
+  const saidByCv = new Set([...says, ...linked].map((x) => x.code));
   const storyOnly = storySays.filter((x) => !saidByCv.has(x.code));
   if (storyOnly.length) out.push(`Your stories show ${andWords(storyOnly.slice(0, 3).map((x) => x.name))}, and you did not put ${storyOnly.length === 1 ? 'it' : 'them'} on top.`);
   const fields = (Array.isArray(cv.fields) ? cv.fields : []).map((f) => ({ ...f, rewards: (f.rewards || []).map((x) => ({ ...x, name: shortName(x) })) }));

@@ -108,7 +108,7 @@ if (mode === 'read') {
       ...r.cv.linkedin.map((x) => `- ${x.name} (number ${x.place}): ${x.line}`),
       '',
       '### Your work and your strengths',
-      ...r.cv.fields.map((f) => `- ${f.text}: usually rewards ${f.rewards.map((x) => `${x.name} (number ${x.place})`).join(', ')}. Assumption: ${f.assumption}. ${f.fits} in the top${f.fit ? `, AI fit: ${f.fit}` : ''}${f.apart ? ' (pulls apart)' : ''}.`),
+      ...r.cv.fields.map((f) => `- ${f.text}: usually rewards ${f.rewards.map((x) => `${x.name} (number ${x.place})`).join(', ')}. Assumption: ${f.assumption.replace(/\.+$/, '')}. ${f.fits} in the top${f.fit ? `, AI fit: ${f.fit}` : ''}${f.apart ? ' (pulls apart)' : ''}.`),
       '',
       '### Skills',
       ...r.cv.hard.map((h) => `- Hard: ${h.skill} (${h.name}): ${h.line}`),
