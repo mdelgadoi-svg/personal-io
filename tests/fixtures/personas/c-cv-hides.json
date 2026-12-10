@@ -3,18 +3,8 @@
   "name": "Sara (fictional)",
   "about": "Her CV does not show her strengths: the stories are full of creativity, humor and people sense; the CV is a plain list of office tasks.",
   "expect": {
-    "summary": [
-      "Humor",
-      "Kindness",
-      "Originality / Creativity",
-      "Perspective",
-      "Social Intelligence"
-    ],
-    "cvGaps": [
-      "Humor",
-      "Originality / Creativity",
-      "Social Intelligence"
-    ]
+    "summary": ["Originality / Creativity", "Perspective", "Social Intelligence", "Humor", "Kindness"],
+    "cvGaps": ["Originality / Creativity", "Social Intelligence", "Humor"]
   },
   "goals": [
     {

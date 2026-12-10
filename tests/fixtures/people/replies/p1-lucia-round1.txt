@@ -1,0 +1,39 @@
+=== PERSONAL IO START: SUMMARY ===
+CV: read
+Strength: Integrity / Honesty | Identified a double-counted revenue line in a buyer's model before signing, which led to a revised purchase price.
+Strength: Judgment | Built and reviewed valuation models (DCF, trading comparables, precedent transactions) for boards and investment committees.
+Strength: Leadership | Co-led execution of 4 transactions worth USD 640 million, and supervised and trained 4 analysts.
+Strength: Teamwork (Citizenship) | Coordinated due diligence with legal, tax and accounting advisors in Peru, Chile and Colombia.
+Strength: Perseverance (Industry) | Supported 9 M&A and debt transactions and ranked in the top quartile of the analyst class in 2022.
+Story strength: Integrity / Honesty | from: story:best | quote: "In the morning I showed my VP the two lines."
+Story strength: Judgment | from: story:best | quote: "something in the revenue felt too smooth"
+Story strength: Equity / Fairness | from: story:flow | quote: "I wanted it to be fair."
+Story strength: Kindness | from: story:flow | quote: "On Sundays I help my aunt's sewing cooperative"
+Story strength: Kindness | from: story:help | quote: "I sat with him on the steps and did not say much."
+Story strength: Gratitude | from: story:help | quote: "I wrote a short note to Carmen, the MD's assistant, to thank her"
+Hard skill: Valuation and financial modelling | strength: Judgment | Choosing sound assumptions in DCF and comparables models takes careful judgment.
+Hard skill: Due diligence | strength: Integrity / Honesty | Checking that a company's numbers are true, as when you caught the double-counted revenue.
+Hard skill: Credit analysis | strength: Equity / Fairness | A scoring template gives every small business the same clear rules.
+Hard skill: Transaction execution | strength: Perseverance (Industry) | Carrying deals from first model to signing takes long, steady effort.
+Soft skill: Mentoring | strength: Leadership | Supervised and trained 4 analysts on modelling standards and model review.
+Soft skill: Cross-border coordination | strength: Teamwork (Citizenship) | Coordinated due diligence with legal, tax and accounting advisors in Peru, Chile and Colombia.
+Soft skill: Attention to detail | strength: Judgment | Caught a double-counted revenue line in a buyer's model before signing.
+Soft skill: Checking facts on the ground | strength: Prudence | Visited clients in Ate and San Juan de Lurigancho to verify business information.
+CV misses: Kindness | Your stories show you sitting with Rodrigo and giving Sundays to the cooperative; your CV never shows that care.
+CV misses: Equity / Fairness | Your Sunday work making the cooperative's loans fair is missing; only your thesis hints at it.
+CV misses: Gratitude | You wrote Carmen a thank-you note for telling you about Rodrigo; your CV does not show how you notice people.
+Field: Investment banking (M&A) | rewards: Judgment, Perseverance (Industry), Leadership | assumption: It usually means long hours and pressure, and rewards winning clients and deals.
+Asked: Why banking, with kindness and fairness on top? | answer: Parents wanted a serious career; salary paid my sister's school; she finishes next year.
+Asked: What am I missing about your fairness side? | answer: Sunday cooperative accounts; I'd like microfinance or impact investing, but fear half the pay.
+Asked: How do you feel about leading? | answer: I don't enjoy big teams or pitching; I prefer checking things are right and fair.
+Lives in: Lima, Peru
+Does now: Associate, Mergers & Acquisitions, at Halvorsen Prado Advisory in Lima, since January 2024.
+Did before: Corporate finance analyst at Banco Montehierro (2021 to 2023); credit analyst at Financiera Tambo Real (2019 to 2020).
+Paragraph: You see yourself first as kind, fair, grateful and honest, with good judgment, and your stories back that up: the 3 AM check, the cooperative's loans, sitting with Rodrigo. Your CV shows your honesty and judgment well, but not your kindness, your fairness or your gratitude, and it leaves out your Sundays with the cooperative. It also says things you do not say about yourself: you co-led deals, trained analysts and ranked near the top of your class. Your work and your strengths pull apart in one place: banking usually rewards pitching and leading, while you prefer checking that things are right and fair, and you would like to move toward microfinance or impact investing.
+About: Kindness | life: sitting with Rodrigo on the stairs | good: people trust you | watch: you may put yourself last | from: story:help
+About: Equity / Fairness | life: fair cooperative loans | good: your rules feel just | watch: hard bargaining may tire you | from: story:flow
+About: Gratitude | life: your note thanking Carmen | good: people feel seen | watch: you may feel you owe too much | from: story:help
+About: Integrity / Honesty | life: flagging the error | good: prices end up right | watch: speaking up may cost you | from: story:best
+About: Judgment | life: reviewing models line by line | good: you catch errors | watch: checking everything takes long nights | from: story:best
+Personality: You are kind, fair and honest, with sharp judgment, and you work very well where careful checking protects real people, like credit review.
+=== PERSONAL IO END ===

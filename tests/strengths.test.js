@@ -263,3 +263,68 @@ test('review fixes: Direction counts as content, too few answers, odd data, more
   assert.equal(r.ok, true, r.message);
   assert.deepEqual(r.data.cvItems.map((i) => [i.code, i.why]), [['MOD', 'quiet leader'], ['PER', 'advised founders'], ['APP', 'design']]);
 });
+
+// ---------- v2.11: a ranking by score, ties share a place, no alphabet ----------
+
+// Answers that give each strength the score asked for: + statements get the score, - statements get 6 minus it.
+const answersFor = (scores, rest = 3) => {
+  const a = {};
+  STRENGTH_ITEMS.forEach((i) => { const s = scores[i.c] ?? rest; a[i.p] = i.k === '+' ? s : 6 - s; });
+  return a;
+};
+const done = (answers) => ({ answers, doneAt: '2026-12-10T10:00:00.000Z' });
+
+test('v2.11: places by score, equal scores share a place, the top is every strength placed 1 to 5', () => {
+  const r = strengthResult(done(answersFor({ ZES: 5, KIN: 4, JUD: 4 })));
+  // KIN and JUD share place 2 (both 4), the other 21 share place 4.
+  assert.deepEqual(r.ranked.slice(0, 3).map((x) => [x.code, x.place]), [['ZES', 1], ['JUD', 2], ['KIN', 2]]);
+  assert.equal(r.ranked[3].place, 4);
+  assert.equal(r.top.length, 24, 'a tie on place 4 brings everyone tied there into the top, never cut by the alphabet');
+  const r2 = strengthResult(done(answersFor({ ZES: 5, VAL: 5, TEA: 5, SPI: 4, SIQ: 4, APP: 2, CUR: 2 })));
+  assert.deepEqual(r2.top, ['SIQ', 'SPI', 'TEA', 'VAL', 'ZES'].sort((a, b) => r2.strengths[a].place - r2.strengths[b].place || STRENGTH_NAMES[a].localeCompare(STRENGTH_NAMES[b])));
+  assert.ok(!r2.top.includes('CUR') && !r2.top.includes('APP'), 'early letters get no help');
+  assert.deepEqual(r2.bottom.slice(-2).sort(), ['APP', 'CUR'], 'the lowest are less used');
+  r2.bottom.forEach((c) => assert.ok(!r2.top.includes(c)));
+  assert.ok(r2.ranked.every((x, i) => i === 0 || x.score <= r2.ranked[i - 1].score), 'highest score first');
+});
+
+test('v2.11: with a tie on place 5 every tied strength is in; the Python tiers are kept apart', () => {
+  // ZES, VAL, TEA, SPI on top; SIQ and PRU tie for place 5.
+  const r = strengthResult(done(answersFor({ ZES: 5, VAL: 5, TEA: 5, SPI: 5, SIQ: 4, PRU: 4 }, 2)));
+  assert.equal(r.top.length, 6);
+  assert.ok(r.top.includes('PRU') && r.top.includes('SIQ'));
+  assert.ok(Array.isArray(r.pyTop) && Array.isArray(r.pyBottom), 'the faithful port is still there');
+});
+
+test('v2.11: over many random answer sets every strength reaches the top about as often (no alphabet help)', () => {
+  let seed = 7;
+  const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const count = Object.fromEntries(Object.keys(STRENGTH_NAMES).map((c) => [c, 0]));
+  const N = 3000;
+  for (let n = 0; n < N; n++) {
+    const a = {};
+    for (let p = 1; p <= 96; p++) a[p] = 1 + Math.floor(rand() * 5);
+    strengthResult(done(a)).top.forEach((c) => { count[c] += 1; });
+  }
+  const shares = Object.values(count).map((x) => x / N);
+  const mean = shares.reduce((s, x) => s + x, 0) / shares.length;
+  // The old tie rule gave Curiosity 33% and Zest 23%. Now each one stays close to the mean.
+  shares.forEach((s) => assert.ok(Math.abs(s - mean) < 0.05, `${s.toFixed(3)} vs ${mean.toFixed(3)}`));
+  assert.ok(Math.abs(count.CUR / N - count.ZES / N) < 0.05);
+});
+
+test('v2.11: answers that contradict themselves are noticed, honest ones are not', () => {
+  const honest = strengthResult(done(answersFor({ CUR: 5, ZES: 1, KIN: 4 })));
+  assert.equal(honest.consistency.gap, 0);
+  assert.ok(!honest.flags.includes('mixed'));
+  // Agreeing with "I am curious" and with "I am not curious" for every strength.
+  const both = {};
+  STRENGTH_ITEMS.forEach((i) => { both[i.p] = i.k === '+' ? 5 : 4; });
+  const r = strengthResult(done(both));
+  assert.ok(r.consistency.gap >= 1);
+  assert.ok(r.flags.includes('mixed'));
+  // Too few strengths with both ways answered: nothing is said.
+  const few = {};
+  STRENGTH_ITEMS.slice(0, 20).forEach((i) => { few[i.p] = i.k === '+' ? 5 : 5; });
+  assert.ok(!strengthResult(done(few)).flags.includes('mixed'));
+});

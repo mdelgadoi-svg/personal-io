@@ -1261,13 +1261,78 @@ export function cleanStrengthAnswers(answers) {
 }
 
 // The result of the questionnaire as it stands now (also while it is half done).
+// v2.11: ranked by score (rankStrengths), and answers that contradict themselves are flagged.
 export function strengthResult(direction, config = CONFIG) {
   const d = direction || {};
   const secs = d.pageSecs || {};
   const pageSecs = config.items_per_page.map((_, i) => (typeof secs[i] === 'number' && secs[i] > 0 ? secs[i] : null));
   // Too fast is only judged on pages he spent time on.
   const itemSeconds = d.doneAt ? itemSecondsFromPages(pageSecs, config.items_per_page) : null;
-  return scoreStrengths(cleanStrengthAnswers(d.answers), { itemSeconds, config });
+  const answers = cleanStrengthAnswers(d.answers);
+  const ranked = rankStrengths(scoreStrengths(answers, { itemSeconds, config }), config);
+  const mixed = answerConsistency(answers);
+  if (mixed.flag) ranked.flags = [...ranked.flags, 'mixed'];
+  ranked.consistency = mixed;
+  return ranked;
+}
+
+// v2.11 (his decisions, Dec 10): the results are a ranking by score, highest first, with the score
+// shown ("This is how you see yourself"). Equal scores share a place ("3." twice), so the alphabet
+// never decides who is in. The top is every strength placed 1 to 5 (more when a tie sits on place 5).
+// "Less used" is the 5 lowest the same way, never one in the top. scoreStrengths stays the faithful
+// port of the Python: its tiers are kept as pyTop and pyBottom.
+export const TOP_PLACES = 5;
+export function rankStrengths(scored, config = CONFIG) {
+  const hund = {};
+  Object.entries(scored.strengths).forEach(([c, v]) => { if (v.score !== null && v.score !== undefined) hund[c] = hundredths(v.score); });
+  const valid = Object.keys(hund);
+  const place = {};
+  const low = {};
+  valid.forEach((c) => {
+    place[c] = 1 + valid.filter((o) => hund[o] > hund[c]).length;
+    low[c] = 1 + valid.filter((o) => hund[o] < hund[c]).length;
+  });
+  // Within a shared place the names go A to Z only so the list has some order; the number says it is a tie.
+  const order = [...valid].sort((a, b) => place[a] - place[b] || NAMES[a].localeCompare(NAMES[b]));
+  const top = order.filter((c) => place[c] <= TOP_PLACES);
+  const bottom = order.filter((c) => low[c] <= TOP_PLACES && !top.includes(c));
+  const strengths = {};
+  Object.entries(scored.strengths).forEach(([c, v]) => {
+    strengths[c] = { ...v, place: place[c] || null, tier: v.score === null ? null : top.includes(c) ? 'top' : bottom.includes(c) ? 'bottom' : 'middle' };
+  });
+  return {
+    ...scored,
+    strengths,
+    top,
+    bottom,
+    pyTop: scored.top,
+    pyBottom: scored.bottom,
+    ranked: order.map((c) => ({ code: c, name: NAMES[c], score: scored.strengths[c].score, place: place[c], tied: valid.some((o) => o !== c && hund[o] === hund[c]), level: scored.strengths[c].level })),
+    low_modesty_note: top.length > 0 && top.every((c) => hund[c] < hundredths(config.low_modesty_threshold)),
+  };
+}
+
+// "3. Curiosity" and "3. Gratitude": the place as shown, with the score out of 5.
+export const scoreText = (score) => (score === null || score === undefined ? '' : `${Number(score).toFixed(2).replace(/\.?0+$/, '')} of 5`);
+
+// v2.11: answers that contradict themselves. Each strength is asked both ways ("I am curious" and
+// "I am not curious"). Honest answers say about the same thing both ways; random taps do not. The gap
+// is the average, over the strengths with both ways answered, of |mean(+) - mean(6 - minus)|.
+// In tests (Dec 10): random taps 0.85 to 1.4 (8 in 10 reach 1.0), honest answers mostly 0.4 to 0.95.
+// Only a kind note, never a block.
+export const MIXED_GAP = 1.0;
+export function answerConsistency(answers, items = ITEMS) {
+  const key = strengthKey(items);
+  const a = answers || {};
+  const avg = (xs) => xs.reduce((s, x) => s + x, 0) / xs.length;
+  const gaps = [];
+  Object.values(key).forEach((k) => {
+    const plus = k.plus.map((p) => a[p]).filter((v) => Number.isInteger(v));
+    const minus = k.minus.map((p) => a[p]).filter((v) => Number.isInteger(v)).map((v) => 6 - v);
+    if (plus.length && minus.length) gaps.push(Math.abs(avg(plus) - avg(minus)));
+  });
+  const gap = gaps.length ? Math.round(avg(gaps) * 100) / 100 : null;
+  return { gap, measured: gaps.length, flag: gaps.length >= 16 && gap >= MIXED_GAP };
 }
 
 export const STORY_KINDS = [
@@ -1280,6 +1345,13 @@ export const MINE_MAX = 2;
 
 // "The strengths I see" and "the weaknesses I see": the questionnaire's tiers, what his own Claude
 // found in his CV, and at most 2 of his own on each side, each with its reason. A to Z, never a rank.
+// Highest score first; a strength with no score (too few answers) last; a shared place A to Z.
+const byPlace = (result) => (a, b) => {
+  const pa = ((result.strengths[a.code || a] || {}).place) || 99;
+  const pb = ((result.strengths[b.code || b] || {}).place) || 99;
+  return pa - pb || NAMES[a.code || a].localeCompare(NAMES[b.code || b]);
+};
+
 export function strengthsISee(direction, config = CONFIG) {
   const d = direction || {};
   const result = strengthResult(d, config);
@@ -1306,7 +1378,7 @@ export function strengthsISee(direction, config = CONFIG) {
       cv: (cvItems.find((i) => i.side === side && i.code === code) || {}).why || null,
       mine: (ownMine.find((m) => m.code === code) || {}).why || null,
       mineId: (ownMine.find((m) => m.code === code) || {}).id || null,
-    })).sort((a, b) => a.name.localeCompare(b.name));
+    })).sort(byPlace(result));
   };
   const strengths = build('strength', top, bottom);
   const weaknesses = build('weakness', bottom, top);
@@ -1316,7 +1388,7 @@ export function strengthsISee(direction, config = CONFIG) {
     // Done, but too few answers to say anything yet (fewer than 3 for every strength).
     tooFew: done && !result.top.length,
     // The lower scores, named once and quietly: not weaknesses, something to keep in mind (his words, Dec 5).
-    lessUsed: done && result.top.length ? [...bottom].filter((c) => !mine.some((m) => m.side === 'strength' && m.code === c)).map((c) => NAMES[c]).sort((a, b) => a.localeCompare(b)) : [],
+    lessUsed: done && result.top.length ? [...bottom].filter((c) => !mine.some((m) => m.side === 'strength' && m.code === c)).map((c) => NAMES[c]) : [],
     mineLeft: {
       strength: Math.max(0, MINE_MAX - mine.filter((m) => m.side === 'strength').length),
       weakness: Math.max(0, MINE_MAX - mine.filter((m) => m.side === 'weakness').length),
@@ -1442,6 +1514,8 @@ export function mergeDirection(base, local, remote, localNewer = true) {
     });
     out.upd = lw ? l.upd : r.upd;
     out.extra = byId(l.extra, r.extra);
+    // A field emptied on either device stays empty (a value typed later wins over it in nowView).
+    if (l.cleared || r.cleared) out.cleared = { ...(l.cleared || {}), ...(r.cleared || {}) };
     return out;
   };
   const extra = {};
@@ -1474,6 +1548,22 @@ export function mergeDirection(base, local, remote, localNewer = true) {
 export const ESTIMATE_NOTICE = "This is an estimate. AI can be wrong. It is also your own view of yourself, so other people's view is missing. Still, this is where you can start working from.";
 export const PASTE_AGAIN = 'This answer did not come through. Copy it again from your AI and paste it here.';
 export const PROMPT_V = 1;
+// v2.11: circle 1's prompt asks for short answers, the field of the CV and what it usually rewards
+// (an assumption, said as such), and the questions the AI asked first.
+export const SUMMARY_V = 2;
+// His rule (Dec 10): think as much as needed, answer short. Each line at most 40 words, the paragraph at most 150.
+export const LINE_WORDS = 40;
+export const PARAGRAPH_WORDS = 150;
+
+// Cut a text to at most n words, at the end of a sentence when one ends after half of it.
+export function clipWords(text, n) {
+  const t = String(text || '').trim();
+  const words = t.split(/\s+/).filter(Boolean);
+  if (words.length <= n) return t;
+  const cut = words.slice(0, n).join(' ');
+  const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+  return end > cut.length / 2 ? cut.slice(0, end + 1) : `${cut.replace(/[,;:]$/, '')}...`;
+}
 // v2.10: circle 3 is a quick look from his AI's own knowledge (his decision, Dec 9), with the final assessment.
 export const WORLD_V = 2;
 
@@ -1516,7 +1606,7 @@ const normKey = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]
 const SOURCE_ALIASES = {
   quiz: ['quiz', 'questionnaire', 'tiers', 'corelist', 'core', 'questionnairelist'],
   mine: ['mine', 'me', 'myown', 'ownpicks', 'addedbyme', 'iadded', 'theonesiadded'],
-  cv: ['cv', 'resume', 'curriculum', 'mycv'],
+  cv: ['cv', 'resume', 'curriculum', 'mycv', 'linkedin', 'mylinkedin', 'cvandlinkedin', 'cvlinkedin'],
   now: ['now', 'present', 'whereiamnow', 'today', 'whereilive', 'whatidonow', 'whatididbefore'],
   extra: ['extra', 'additional', 'additionalinformation', 'moreaboutme', 'notes'],
   y10: ['y10', '10y', 'longterm', '5to10years', 'in5to10years', '510years'],
@@ -1602,6 +1692,10 @@ const BLOCK_KEYS = {
   hardskill: ['hardskill', 'hardskills'],
   softskill: ['softskill', 'softskills'],
   cvmisses: ['cvmisses', 'cvmiss', 'cvmissing', 'cvdoesnotshow', 'missingfromcv'],
+  // v2.11: the field most of the CV is in, what it usually rewards (an assumption), and the questions asked.
+  field: ['field', 'workfield', 'cvfield', 'campo', 'industry'],
+  asked: ['asked', 'question', 'iasked', 'youasked', 'pregunta', 'preguntado'],
+  answered: ['answered', 'respondido', 'respondi'],
   cvread: ['cv', 'cvread'],
   live: ['livesin', 'whereilive', 'live'],
   doing: ['doesnow', 'whatidonow', 'doing', 'doingnow'],
@@ -1612,9 +1706,9 @@ const BLOCK_KEYS = {
   connection: ['connection', 'connections', 'conexion'],
   open: ['open', 'opendissonance', 'dissonance', 'openquestion', 'abierta', 'disonanciaabierta'],
   resolved: ['resolved', 'resolveddissonance', 'resuelta', 'disonanciaresuelta'],
-  y10: ['in5to10years', 'in510years', '5to10years', 'longterm'],
-  y3: ['in2to3years', 'in23years', '2to3years', 'midterm', 'mediumterm'],
-  m6: ['in3to6months', 'in36months', '3to6months', 'shortterm', 'inthenext3to6months'],
+  y10: ['in5to10years', 'in510years', '5to10years', 'longterm', 'en5a10anos', '5a10anos', 'largoplazo', 'alargoplazo'],
+  y3: ['in2to3years', 'in23years', '2to3years', 'midterm', 'mediumterm', 'en2a3anos', '2a3anos', 'medianoplazo', 'amedianoplazo'],
+  m6: ['in3to6months', 'in36months', '3to6months', 'shortterm', 'inthenext3to6months', 'en3a6meses', '3a6meses', 'cortoplazo', 'acortoplazo'],
   ultimate: ['ultimategoal', 'ultimate', 'myultimategoal', 'metaultima', 'metafinal'],
   sector: ['sector'],
   fact: ['now', 'fact'],
@@ -1636,16 +1730,17 @@ const BLOCK_KEYS = {
 };
 const KEY_OF = {};
 Object.entries(BLOCK_KEYS).forEach(([id, names]) => names.forEach((n) => { KEY_OF[n] = id; }));
-const FIELD_LABELS = ['from', 'source', 'date', 'why', 'need', 'goal', 'steps', 'place', 'what', 'life', 'good', 'watch', 'quote', 'strength', 'link', 'lugar', 'fuente', 'fecha'];
+const FIELD_LABELS = ['from', 'source', 'date', 'why', 'need', 'goal', 'steps', 'place', 'what', 'life', 'good', 'watch', 'quote', 'strength', 'link', 'lugar', 'fuente', 'fecha',
+  'rewards', 'assumption', 'assume', 'answer', 'respuesta', 'supuesto', 'premia', 'sources', 'basedon', 'fuentes', 'fit', 'encaja'];
 const KIND_KEYS = {
-  summary: ['paragraph', 'about', 'storystrength', 'hardskill', 'softskill', 'personality', 'strength', 'cvmisses', 'live', 'doing', 'before'],
+  summary: ['paragraph', 'about', 'storystrength', 'hardskill', 'softskill', 'personality', 'strength', 'cvmisses', 'live', 'doing', 'before', 'field', 'asked', 'answered'],
   direction: ['ultimate', 'y10', 'y3', 'm6', 'connection', 'open', 'resolved'],
   world: ['sector', 'fact', 'easy', 'hard', 'rec', 'test', 'library', 'goal', 'need', 'quarter', 'week', 'focus', 'fit', 'verdict', 'apply', 'cvchange', 'asof'],
 };
 // "<one line>" and the like: a line of the prompt's own template, never an answer.
 const PLACEHOLDER = /<(?!\s*(?:https?:|www\.|mailto:))[^<>\n]{2,}>/;
 // "Key:" at the start of a line. A key may hold brackets or a dash ("Recommendation (niche):", "In 5-10 years:").
-const KEY_RE = /^([A-Za-z0-9][A-Za-z0-9 '\-\u2013()/]{0,40}?)\s*:\s*(.*)$/;
+const KEY_RE = /^([A-Za-z0-9\u00C0-\u024F][A-Za-z0-9\u00C0-\u024F '\-\u2013()/]{0,40}?)\s*:\s*(.*)$/;
 
 function kindOf(s) {
   const n = normKey(s);
@@ -1690,8 +1785,9 @@ function splitValue(v, into = { parts: [], fields: {} }) {
   s.split('|').forEach((p) => {
     const t = p.trim();
     if (!t) return;
-    const f = t.match(/^([a-z]{3,8})\s*:\s*(.*)$/i);
-    if (f && FIELD_LABELS.includes(f[1].toLowerCase())) { into.fields[f[1].toLowerCase()] = f[2].trim(); return; }
+    const f = t.match(/^([a-z]{3,10}(?: on)?)\s*:\s*(.*)$/i);
+    const label = f ? f[1].toLowerCase().replace(/\s+/g, '') : '';
+    if (f && FIELD_LABELS.includes(label)) { into.fields[label] = f[2].trim(); return; }
     into.parts.push(t);
   });
   return into;
@@ -1714,7 +1810,8 @@ function linesOf(body) {
     if (id === 'kind') { kind = kindOf(m[2]) || kind; last = null; return; }
     if (id) {
       if (PLACEHOLDER.test(m[2])) { template += 1; last = null; return; }
-      const entry = { key: id, note, value: m[2].trim(), ...splitValue(m[2]) };
+      // "In 5 to 10 years:" with the answer as a list below it: the list is its value (open).
+      const entry = { key: id, note, value: m[2].trim(), open: !m[2].trim(), ...splitValue(m[2]) };
       lines.push(entry);
       last = entry;
       return;
@@ -1722,6 +1819,13 @@ function linesOf(body) {
     // A list under "steps:" (or any label left empty) belongs to it, "- Step 1: ..." too.
     const listField = last && bullet ? last.listField || Object.keys(last.fields).find((k) => last.fields[k] === '') : null;
     if (listField) { last.listField = listField; last.fields[listField] = last.fields[listField] ? `${last.fields[listField]}; ${cl}` : cl; return; }
+    if (last && last.open && bullet) {
+      const more = splitValue(cl, { parts: [], fields: last.fields });
+      if (last.parts.length && more.parts.length) last.parts[last.parts.length - 1] += `; ${more.parts.shift()}`;
+      last.parts.push(...more.parts);
+      last.value = last.value ? `${last.value}; ${cl}` : cl;
+      return;
+    }
     // "Note: ..." or "Sources: ..." is a line of its own, never glued onto the one before.
     if (m && /^[A-Z]/.test(m[1]) && m[1].trim().split(/\s+/).length <= 4) { ignored += 1; last = null; return; }
     if (last && bullet) { ignored += 1; return; } // other list items are not glued on
@@ -1780,7 +1884,7 @@ const nameCode = (s) => strengthCode(cleanText(stripQuotes(s), 80));
 const yearIn = (s) => /\b(19|20)\d{2}\b/.test(String(s || ''));
 const STRENGTH_STORY_KINDS = ['best', 'flow', 'help'];
 // "from:", or "source:" when his Claude uses that word instead.
-const fromOf = (l) => parseFrom(l.fields.from || l.fields.source || '');
+const fromOf = (l) => parseFrom(l.fields.from || l.fields.source || l.fields.sources || l.fields.basedon || l.fields.fuente || l.fields.fuentes || '');
 const stampOf = (x) => [x && x.upd, x && x.at].filter(Boolean).sort().pop() || '';
 
 // The story of one kind: the newest, if two devices each saved one before they synced.
@@ -1814,15 +1918,44 @@ function summaryFrom(block, direction, at) {
   const d = direction || {};
   const stories = storyTexts(d);
   const data = {
-    at, v: PROMPT_V, estimate: true, inputs: PROMPT_INPUTS.summary,
+    at, v: SUMMARY_V, estimate: true, inputs: PROMPT_INPUTS.summary,
     paragraph: '', personality: '', cvRead: null, cvItems: [], storyStrengths: [], about: {}, hard: [], soft: [], misses: {}, now: {},
+    fields: [], asked: [], answered: [],
   };
+  const line = (t, max = 240) => clipWords(cleanText(t, max), LINE_WORDS);
   let dropped = 0;
   const abouts = [];
   block.lines.forEach((l) => {
     switch (l.key) {
-      case 'paragraph': data.paragraph = cleanText(joinParts(l), 900); break;
-      case 'personality': data.personality = cleanText(joinParts(l), 400); break;
+      case 'paragraph': data.paragraph = clipWords(cleanText(joinParts(l), 1200), PARAGRAPH_WORDS); break;
+      case 'personality': data.personality = line(joinParts(l), 400); break;
+      // "Field: investment banking | rewards: Prudence, Perseverance | assumption: long hours, deals first".
+      case 'field': {
+        const text = cleanText(l.parts[0] || '', 120);
+        const rewards = [...new Set(String(l.fields.rewards || l.fields.premia || l.parts[1] || '').split(/,|;|\band\b|\by\b|\//i).map(nameCode).filter(Boolean))].slice(0, 3);
+        const assumption = line(l.fields.assumption || l.fields.assume || l.fields.supuesto || l.parts[2] || '');
+        if (!text || !rewards.length || !assumption) { dropped += 1; break; }
+        // v2.11: the AI's own read of whether the field fits how he sees himself (yes, partly or no).
+        const fit = fieldFit(l.fields.fit || l.fields.encaja || '');
+        if (data.fields.length < 3) data.fields.push({ text, rewards, assumption, ...(fit ? { fit } : {}) });
+        break;
+      }
+      // "Asked: Why banking, if kindness comes first? | answer: My father's advice".
+      case 'asked': {
+        const q = line(l.parts[0] || '', 300);
+        const a = line(l.fields.answer || l.fields.respuesta || l.parts[1] || '', 300);
+        if (!q) { dropped += 1; break; }
+        if (data.asked.length < 3) data.asked.push({ q, a });
+        break;
+      }
+      // "Answered: Is the workshop a hobby? | answer: More than a hobby: it is where you teach."
+      case 'answered': {
+        const q = line(l.parts[0] || '', 300);
+        const a = line(l.fields.answer || l.fields.respuesta || l.parts.slice(1).join(' ') || '', 300);
+        if (!q || !a) { dropped += 1; break; }
+        if (data.answered.length < 2) data.answered.push({ q, a });
+        break;
+      }
       // Only a clear "read" means a CV was there; "none", "(none)", "empty" or anything unclear means it was not.
       case 'cvread': data.cvRead = cvReadOf(l.value); break;
       case 'live': case 'doing': case 'before': data.now[l.key] = cleanText(joinParts(l), 200); break;
@@ -1836,7 +1969,11 @@ function summaryFrom(block, direction, at) {
         }
         const code = nameCode(name);
         if (!code) { dropped += 1; break; }
-        if (!data.cvItems.some((i) => i.code === code)) data.cvItems.push({ code, side: 'strength', why: cleanText(rest, 200) });
+        const item = { code, side: 'strength', why: line(rest, 240) };
+        const had = data.cvItems.findIndex((i) => i.code === code);
+        // One line per strength. A CV line wins over a LinkedIn line, whichever came first.
+        if (had < 0) data.cvItems.push(item);
+        else if (fromLinkedIn(data.cvItems[had]) && !fromLinkedIn(item)) data.cvItems[had] = item;
         break;
       }
       case 'storystrength': {
@@ -1866,7 +2003,7 @@ function summaryFrom(block, direction, at) {
       case 'cvmisses': {
         const code = nameCode(l.parts[0]);
         if (!code) { dropped += 1; break; }
-        data.misses[code] = cleanText(l.parts.slice(1).join(' ') || l.fields.why || '', 240);
+        data.misses[code] = line(l.parts.slice(1).join(' ') || l.fields.why || '', 240);
         break;
       }
       case 'about': abouts.push(l); break;
@@ -1876,8 +2013,8 @@ function summaryFrom(block, direction, at) {
   if (data.cvRead === null && (data.cvItems.length || data.hard.length || data.soft.length || Object.keys(data.now).length)) data.cvRead = true;
   // "CV: none": whatever looks like it came from a CV did not, so it is left out.
   if (data.cvRead === false) {
-    dropped += data.cvItems.length + data.hard.length + data.soft.length + Object.keys(data.misses).length + Object.keys(data.now).length;
-    Object.assign(data, { cvItems: [], hard: [], soft: [], misses: {}, now: {} });
+    dropped += data.cvItems.length + data.hard.length + data.soft.length + Object.keys(data.misses).length + Object.keys(data.now).length + data.fields.length;
+    Object.assign(data, { cvItems: [], hard: [], soft: [], misses: {}, now: {}, fields: [] });
   }
   // Each source an About line claims is checked against his data; claims that do not hold are removed.
   const top = d.doneAt ? strengthResult(d).top : [];
@@ -1893,10 +2030,10 @@ function summaryFrom(block, direction, at) {
     if (!code || !from.length) { dropped += 1; return; }
     const [, p1, p2, p3, p4] = l.parts;
     data.about[code] = {
-      what: cleanText(l.fields.what ?? p1 ?? '', 300),
-      life: cleanText(l.fields.life ?? p2 ?? '', 300),
-      good: cleanText(l.fields.good ?? p3 ?? '', 300),
-      watch: cleanText(l.fields.watch ?? p4 ?? '', 300),
+      what: line(l.fields.what ?? p1 ?? '', 300),
+      life: line(l.fields.life ?? p2 ?? '', 300),
+      good: line(l.fields.good ?? p3 ?? '', 300),
+      watch: line(l.fields.watch ?? p4 ?? '', 300),
       from,
     };
   });
@@ -1907,6 +2044,18 @@ function summaryFrom(block, direction, at) {
 }
 
 const NONE_VALUE = /^(none|n\/?a|nothing|no|-|ninguno|ninguna|nada)\.?$/i;
+// "fit: partly" on a Field line: yes, partly or no (also in Spanish), or null when it cannot be read.
+function fieldFit(v) {
+  const t = normKey(v);
+  if (!t) return null;
+  if (/^(partly|partially|inpart|somewhat|mixed|some|enparte|parcialmente|algo)/.test(t)) return 'partly';
+  if (/^(no|not|poorly|poor|badly|doesnot|itdoesnot|notreally|notwell)/.test(t)) return 'no';
+  if (/^(yes|si|well|good|fits|itfits|mostly|clearly)/.test(t)) return 'yes';
+  return null;
+}
+// v2.11: a horizon or a goal that is no answer at all ("(not told yet)", "See above", "TBD").
+const NO_ANSWER = /^[\s([]*(none|n\/?a|nothing|-+|\?+|tbd|to be decided|to be defined|unknown|not sure|not told yet|not set yet|not yet|not decided( yet)?|see above|same as above|as above|pending|ninguno|ninguna|nada|por definir|no s[eé]|todav[ií]a no|pendiente|ver arriba)[\s.)\]]*$/i;
+export const isNoAnswer = (t) => !String(t || '').trim() || NO_ANSWER.test(String(t).trim());
 
 // Circle 2: "Find my direction" (his Claude interviewed him in its own chat).
 function directionFrom(block, direction, at) {
@@ -1924,12 +2073,14 @@ function directionFrom(block, direction, at) {
       if (list.length < 6) list.push({ text, from });
     } else if (['y10', 'y3', 'm6'].includes(l.key)) {
       const text = cleanText(joinParts(l), 700);
-      if (text) data.horizons[l.key] = { text, from: [l.key, 'chat'] };
+      if (text && !isNoAnswer(text)) data.horizons[l.key] = { text, from: [l.key, 'chat'] };
     } else if (l.key === 'ultimate') {
-      // Like every other line, the ultimate goal needs its "from:"; none is made up for it.
+      // The ultimate goal comes out of the interview: with no "from:" at all it is from the chat
+      // (v2.11). A "from:" that names nothing real ("general knowledge") still leaves it out.
       const text = cleanText(joinParts(l), 240);
-      const from = fromOf(l).filter((c) => okFrom.includes(c));
-      if (text && from.length) data.ultimate = { text, from }; else dropped += 1;
+      const given = l.fields.from || l.fields.source || l.fields.sources || l.fields.basedon || l.fields.fuente || l.fields.fuentes;
+      const from = given ? [...new Set(fromOf(l).flatMap((c) => (c === 'story' ? ['y10', 'y3', 'm6'] : [c])))].filter((c) => okFrom.includes(c)) : ['chat'];
+      if (text && !isNoAnswer(text) && from.length) data.ultimate = { text, from }; else dropped += 1;
     }
   });
   const missing = [];
@@ -2156,7 +2307,7 @@ export function withSummary(direction, data) {
   const old = d.summary && typeof d.summary === 'object' ? d.summary : null;
   const oldCvAt = old ? old.cvAt || (old.cvRead ? old.at : null) : null;
   if (summary.cvRead) summary.cvAt = summary.at;
-  else if (oldCvAt) Object.assign(summary, { cvAt: oldCvAt, now: old.now || {}, hard: old.hard || [], soft: old.soft || [], misses: old.misses || {} });
+  else if (oldCvAt) Object.assign(summary, { cvAt: oldCvAt, now: old.now || {}, hard: old.hard || [], soft: old.soft || [], misses: old.misses || {}, fields: old.fields || [] });
   d.summary = summary;
   // The v2.7 CV weakness lines stay in his data (never shown).
   const weak = (Array.isArray(d.cv && d.cv.items) ? d.cv.items : []).filter((i) => i && i.side === 'weakness');
@@ -2172,6 +2323,8 @@ export function nowView(direction) {
   return NOW_FIELDS.map((f) => {
     const mine = cleanText(own[f.key] || '', 300);
     if (mine) return { ...f, text: mine, from: 'now' };
+    // He emptied what his CV said (v2.11, `cleared`): it stays empty.
+    if (own.cleared && own.cleared[f.key]) return { ...f, text: '', from: null };
     const fromCv = cleanText(cv[f.key] || '', 300);
     if (fromCv) return { ...f, text: fromCv, from: 'cv' };
     return { ...f, text: '', from: null };
@@ -2183,9 +2336,9 @@ export function nowExtra(direction) {
 }
 
 // Circle 1, the summary on top (his decision, Dec 8): the strengths found in more of the sources
-// (questionnaire core list, his stories, his CV, the ones he added) come first; equal ones A to Z.
-// Scores never decide the order and are never shown. 3 to 7; with fewer than 3, the questionnaire's
-// core list fills in, A to Z. Lower-tier strengths stay out unless he added them himself.
+// (questionnaire core list, his stories, his CV, the ones he added) come first; from v2.11 equal ones
+// go by the questionnaire's place (score), then A to Z. 3 to 7; with fewer than 3, the questionnaire's
+// core list fills in. Lower-tier strengths stay out unless he added them himself.
 // The sources of each one are kept for "Where this comes from", not shown in the summary.
 export function strengthSummary(direction, config = CONFIG) {
   const d = direction || {};
@@ -2206,7 +2359,8 @@ export function strengthSummary(direction, config = CONFIG) {
   const cvCodes = new Set(arr(d.cv && d.cv.items).filter((i) => i && i.side === 'strength' && NAMES[i.code]).map((i) => i.code));
   const mine = new Set(arr(d.mine).filter((m) => m && !m.gone && m.side === 'strength' && NAMES[m.code]).slice(0, MINE_MAX).map((m) => m.code));
   const sourcesOf = (c) => [top.includes(c) && 'quiz', (tagged.has(c) || readInStory.has(c)) && 'story', cvCodes.has(c) && 'cv', mine.has(c) && 'mine'].filter(Boolean);
-  const byName = (a, b) => NAMES[a].localeCompare(NAMES[b]);
+  // v2.11: equal ones by the questionnaire's score (his rule: no order that is not about importance).
+  const byName = byPlace(see.result);
   const all = new Set([...top, ...tagged, ...readInStory, ...cvCodes, ...mine]);
   // In: two sources or more, filled to 3 from the core list, A to Z; then every strength he added
   // himself (his word counts on its own). What he adds never pushes another one out.
@@ -2251,45 +2405,178 @@ export function strengthSummary(direction, config = CONFIG) {
 // 2. His CV and his strengths: what it shows (with the CV line), what it does not (and why that matters),
 //    and the hard and soft skills, each tied to a strength. Only while CV lines are there.
 // 3. More: what his Claude sees in him, where each strength shows up, and his own picks.
+// "LinkedIn:", "LinkedIn -", "(LinkedIn)", "From LinkedIn:", "LinkedIn profile:" at the start of a line.
+const LINKEDIN_MARK = /^\s*(?:[([]\s*(?:from\s+)?linkedin(?:\s+profile)?\s*[)\]]\s*[:,-]?|(?:from\s+(?:my\s+|your\s+|the\s+)?)?linkedin(?:\s+profile)?\s*[:,-])\s*/i;
+const fromLinkedIn = (item) => LINKEDIN_MARK.test(String((item && item.why) || ''));
 export function strengthResults(direction, config = CONFIG) {
   const d = direction || {};
   const see = strengthsISee(d, config);
   const s = strengthSummary(d, config);
   const sum = d.summary && typeof d.summary === 'object' ? d.summary : null;
   const arr = (x) => (Array.isArray(x) ? x : []);
-  const byName = (a, b) => NAMES[a].localeCompare(NAMES[b]);
+  const byName = byPlace(see.result);
   const out = {
     ready: s.ready, made: s.made, stale: s.stale, at: s.at, notice: s.notice, paragraph: s.paragraph, personality: s.personality,
-    top: [], cv: { read: false, old: false, shows: [], missing: [], hard: [], soft: [] }, evidence: [], addable: [], lessUsed: see.lessUsed,
+    top: [], ranked: [], cv: { read: false, old: false, shows: [], missing: [], says: [], linkedin: [], fields: [], hard: [], soft: [] },
+    asked: [], answered: [], storySays: [], evidence: [], addable: [], lessUsed: see.lessUsed,
   };
   if (!s.ready) return out;
   const { top } = see.result;
   const about = (s.made && sum.about) || {};
-  out.top = [...top].sort(byName).map((c) => ({ code: c, name: NAMES[c], meaning: MEANINGS[c] || '', about: about[c] || null }));
+  const st = see.result.strengths;
+  out.top = top.map((c) => ({ code: c, name: NAMES[c], meaning: MEANINGS[c] || '', about: about[c] || null, place: st[c].place, score: st[c].score }));
+  out.ranked = see.result.ranked;
   // The CV lines (from the last summary that read a CV, or the v2.7 CV step). Cleared lines mean no CV.
   const cvItems = arr(d.cv && d.cv.items).filter((i) => i && i.side === 'strength' && NAMES[i.code]);
   if (cvItems.length) {
-    const cvCodes = new Set(cvItems.map((i) => i.code));
+    // A line his AI marked "LinkedIn:" is not in the CV: a top strength only LinkedIn shows is still missing from the CV.
+    const cvCodes = new Set(cvItems.filter((i) => !fromLinkedIn(i)).map((i) => i.code));
+    const linkedLine = (c) => { const i = cvItems.find((x) => x.code === c && fromLinkedIn(x)); return i ? String(i.why || '').replace(LINKEDIN_MARK, '') : ''; };
     const facts = sum && sum.cvAt ? sum : null;
     const misses = (facts && facts.misses) || {};
     const skills = (list) => arr(list).filter((h) => h && h.skill && NAMES[h.code]).map((h) => ({ skill: h.skill, code: h.code, name: NAMES[h.code], line: h.line || '' }));
+    const placeOf = (c) => st[c].place || null;
     out.cv = {
       read: true,
       // Lines from the v2.7 CV step only: his Claude never checked the CV against his strengths.
       old: !facts,
-      shows: cvItems.map((i) => ({ code: i.code, name: NAMES[i.code], line: i.why || '', core: top.includes(i.code) }))
-        .sort((a, b) => (b.core ? 1 : 0) - (a.core ? 1 : 0) || a.name.localeCompare(b.name)),
-      // Only the strengths his Claude named after reading the CV, never a guess from a missing line.
-      missing: Object.keys(misses).filter((c) => NAMES[c] && !cvCodes.has(c)).sort(byName).map((c) => ({ code: c, name: NAMES[c], why: misses[c] || '' })),
+      shows: cvItems.map((i) => ({ code: i.code, name: NAMES[i.code], line: i.why || '', core: top.includes(i.code), place: placeOf(i.code) }))
+        .sort((a, b) => (b.core ? 1 : 0) - (a.core ? 1 : 0) || byName(a, b)),
+      // v2.11: "In you, not in your CV". Once his AI checked the CV against his top strengths (`facts`),
+      // a top strength with no CV line is not shown by the CV, said or not in "CV misses"; the why comes
+      // from his AI. Lines from the v2.7 step alone never say what is missing.
+      missing: (facts ? [...new Set([...top.filter((c) => !cvCodes.has(c)), ...Object.keys(misses).filter((c) => NAMES[c] && !cvCodes.has(c))])] : [])
+        .sort(byName).map((c) => ({ code: c, name: NAMES[c], why: misses[c] || (linkedLine(c) ? `Only your LinkedIn shows it: ${linkedLine(c)}` : ''), place: placeOf(c) })),
+      // "What your CV says about you that you do not say": strengths the CV shows that are not in his top.
+      says: facts ? cvItems.filter((i) => !top.includes(i.code) && !fromLinkedIn(i)).sort(byName).map((i) => ({ code: i.code, name: NAMES[i.code], line: i.why || '', place: placeOf(i.code) })) : [],
+      // v2.11: "Your LinkedIn shows this, and your CV does not": lines his AI marked "LinkedIn:".
+      linkedin: facts ? cvItems.filter((i) => !top.includes(i.code) && fromLinkedIn(i)).sort(byName).map((i) => ({ code: i.code, name: NAMES[i.code], line: String(i.why || '').replace(LINKEDIN_MARK, ''), place: placeOf(i.code) })) : [],
+      // "Where your work and your strengths may pull apart": what the field usually rewards (his AI's
+      // assumption) against his own ranking. fits: how many of those are in his top.
+      fields: (facts && Array.isArray(facts.fields) ? facts.fields : []).filter((f) => f && f.text && Array.isArray(f.rewards)).map((f) => {
+        const rewards = f.rewards.filter((c) => NAMES[c]).map((c) => ({ code: c, name: NAMES[c], place: placeOf(c), top: top.includes(c) }));
+        const fits = rewards.filter((x) => x.top).length;
+        // "Where you want to go: Product management": the field he wants to move to, not the one he is in.
+        const goal = String(f.text).match(/^\s*where (?:you|i) want to go\s*[:,-]\s*(.+)$/i);
+        // His AI's read (fit: yes, partly or no). It pulls apart when his AI says no, or when none of what
+        // the field rewards is in his top and his AI did not say yes; "partly" with some in it is partly.
+        const fit = ['yes', 'partly', 'no'].includes(f.fit) ? f.fit : null;
+        return { text: goal ? goal[1].trim() : f.text, target: !!goal, assumption: f.assumption || '', rewards, fits, fit, apart: fit === 'no' || (fit !== 'yes' && rewards.length > 0 && fits === 0) };
+      }),
       hard: skills(facts && facts.hard),
       soft: skills(facts && facts.soft),
     };
   }
+  // The questions his AI asked before answering, and what he said.
+  out.asked = s.made ? arr(sum.asked).filter((x) => x && x.q).map((x) => ({ q: x.q, a: x.a || '' })) : [];
+  out.answered = s.made ? arr(sum.answered).filter((x) => x && x.q && x.a).map((x) => ({ q: x.q, a: x.a })) : [];
+  // v2.11: "Your stories show this, and you did not put it on top": strengths his AI found in his stories
+  // (the quote checked against the story) that are not in his top. One per strength, highest place first.
+  if (s.made) {
+    const seen = new Set();
+    arr(sum.storyStrengths).forEach((x) => {
+      if (!x || !NAMES[x.code] || top.includes(x.code) || seen.has(x.code)) return;
+      const story = latestStory(d.stories, x.kind);
+      if (!story || !verifyQuote(story.text, x.quote)) return;
+      seen.add(x.code);
+      out.storySays.push({ code: x.code, name: NAMES[x.code], place: st[x.code].place, quote: x.quote, kind: x.kind });
+    });
+    out.storySays.sort(byName);
+  }
+  // "Less used for now" leaves out what his CV or his stories show.
+  const shown = new Set([...cvItems.map((i) => i.code), ...out.storySays.map((x) => x.code)]);
+  out.lessUsed = see.lessUsed.filter((n) => !shown.has(Object.keys(NAMES).find((c) => NAMES[c] === n)));
   // "Where each one shows up": the core list and every strength the other sources agree on or he added.
   const mine = new Set(arr(d.mine).filter((m) => m && !m.gone && m.side === 'strength' && NAMES[m.code]).map((m) => m.code));
   out.evidence = [...new Set([...top, ...s.list.map((x) => x.code), ...mine])].sort(byName);
-  out.addable = Object.keys(NAMES).filter((c) => !out.evidence.includes(c)).sort(byName);
+  // A list to pick from, so A to Z.
+  out.addable = Object.keys(NAMES).filter((c) => !out.evidence.includes(c)).sort((a, b) => NAMES[a].localeCompare(NAMES[b]));
   return out;
+}
+
+// v2.11: the short review at the top of "Your CV and you", made by plain rules from strengthResults
+// (no AI), so the same data always reads the same: how he sees himself, what his CV leaves out, what
+// his CV says that he does not, and where his field and his strengths may pull apart (an assumption).
+const andWords = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+// Plain names for the review's own sentences ("Fairness", not "Equity / Fairness").
+export const SHORT_NAMES = {
+  APP: 'Appreciation of beauty', EQU: 'Fairness', INT: 'Honesty', LOV: 'Love', ORI: 'Creativity', PEV: 'Perseverance',
+  REG: 'Self-control', SPI: 'Spirituality', TEA: 'Teamwork', VAL: 'Bravery', ZES: 'Zest',
+};
+const shortName = (x) => SHORT_NAMES[x && x.code] || (x && x.name) || '';
+// Up to 4 names; past that, 3 names and how many more (the full list is right under the review).
+const someNames = (xs, and = 'and') => {
+  const names = xs.length <= 4 ? xs.map((x) => x.name) : [...xs.slice(0, 3).map((x) => x.name), `${xs.length - 3} more`];
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} ${and} ${names[names.length - 1]}`;
+};
+export function cvReview(results) {
+  const r = results || {};
+  const cv = r.cv || {};
+  const out = [];
+  const top = (Array.isArray(r.top) ? r.top : []).map((x) => ({ ...x, name: shortName(x) }));
+  const storySays = (Array.isArray(r.storySays) ? r.storySays : []).map((x) => ({ ...x, name: shortName(x) }));
+  const storyLine = storySays.length ? `Your stories show ${andWords(storySays.slice(0, 3).map((x) => x.name))}, and you did not put ${storySays.length === 1 ? 'it' : 'them'} on top.` : '';
+  // The first three places, and everyone tied with the third: never cut by the alphabet.
+  const third = top.length >= 3 ? top[2].place : null;
+  const first = third ? top.filter((x) => !x.place || x.place <= third) : top.slice(0, 3);
+  // Many ties (6 or more) would make "first" a long list: then the number 1 group is named, and the rest counted.
+  const lead = first.length > 5 && first[0].place ? first.filter((x) => x.place === first[0].place) : first;
+  const behind = first.filter((x) => !lead.includes(x));
+  const behindAt = behind.length && behind.every((x) => x.place === behind[0].place) ? `tied at number ${behind[0].place}` : 'close behind';
+  const seeLine = behind.length === 0 && lead.length > 5 ? `You see yourself first as ${lead.length} strengths tied at number ${lead[0].place}`
+    : `You see yourself first as ${andWords(lead.map((x) => x.name))}${behind.length ? `, with ${behind.length} more ${behindAt}` : ''}`;
+  if (!cv.read || cv.old) return [first.length ? `${seeLine}.` : '', storyLine].filter(Boolean);
+  const missing = (Array.isArray(cv.missing) ? cv.missing : []).map((x) => ({ ...x, name: shortName(x) }));
+  const says = (Array.isArray(cv.says) ? cv.says : []).map((x) => ({ ...x, name: shortName(x) }));
+  const gone = new Set(missing.map((x) => x.code));
+  const firstGone = first.filter((x) => gone.has(x.code));
+  const rest = missing.filter((x) => !first.some((f) => f.code === x.code));
+  if (first.length && firstGone.length === first.length) {
+    out.push(`${seeLine}, and your CV shows ${first.length === 1 ? 'it' : 'none of them'}.`.replace('shows it.', 'does not show it.'));
+    if (rest.length) out.push(`It does not show ${someNames(rest)} either.`);
+  } else {
+    if (first.length) out.push(`${seeLine}.`);
+    // What the CV shows of his top comes first, then what it leaves out.
+    const shownTop = top.filter((x) => !gone.has(x.code));
+    if (missing.length && shownTop.length) out.push(`Your CV shows ${someNames(shownTop)}, but not ${someNames(missing, 'or')}.`);
+    else if (missing.length) out.push(`Your CV does not show ${someNames(missing)}.`);
+    else if (top.length) out.push('Your CV shows your top strengths.');
+  }
+  if (says.length) out.push(`Your CV says ${andWords(says.slice(0, 3).map((x) => x.name))} about you, and you did not put ${says.length === 1 ? 'it' : 'them'} on top.`);
+  const linked = (Array.isArray(cv.linkedin) ? cv.linkedin : []).map((x) => ({ ...x, name: shortName(x) }));
+  if (linked.length) out.push(`Your LinkedIn shows ${andWords(linked.slice(0, 3).map((x) => x.name))}, and your CV does not.`);
+  // The stories line names only what the CV or LinkedIn line did not already name.
+  const saidByCv = new Set([...says, ...linked].map((x) => x.code));
+  const storyOnly = storySays.filter((x) => !saidByCv.has(x.code));
+  if (storyOnly.length) out.push(`Your stories show ${andWords(storyOnly.slice(0, 3).map((x) => x.name))}, and you did not put ${storyOnly.length === 1 ? 'it' : 'them'} on top.`);
+  const fields = (Array.isArray(cv.fields) ? cv.fields : []).map((f) => ({ ...f, rewards: (f.rewards || []).map((x) => ({ ...x, name: shortName(x) })) }));
+  const rewards = (f) => andWords(f.rewards.map((x) => x.name));
+  const apart = fields.find((f) => f.apart && !f.target);
+  const partly = fields.find((f) => f.fit === 'partly' && !f.apart && !f.target);
+  const inTopNames = (f) => andWords(f.rewards.filter((x) => x.top).map((x) => x.name));
+  if (apart && apart.fits) out.push(`${apart.text} usually rewards ${rewards(apart)}. ${inTopNames(apart)} ${apart.fits === 1 ? 'is' : 'are'} in your top ${TOP_PLACES}, yet your AI sees a gap with how you see yourself. That is an assumption to check.`);
+  else if (apart) out.push(`${apart.text} usually rewards ${rewards(apart)}, which may pull against how you see yourself. That is an assumption to check.`);
+  else if (partly) out.push(`${partly.text} usually rewards ${rewards(partly)}, which fits you only in part. That is an assumption to check.`);
+  else {
+    // The work he is in fits how he sees himself: said too, so a CV that fits does not read only as gaps.
+    const fits = fields.find((f) => !f.apart && !f.target && f.fits > 0 && f.fit !== 'partly');
+    if (fits) out.push(`${fits.text} usually rewards ${rewards(fits)}, which fits how you see yourself. That is an assumption to check.`);
+  }
+  const goal = fields.find((f) => f.target && f.rewards.length);
+  if (goal) out.push(`Where you want to go, ${goal.text} usually rewards ${rewards(goal)}, and ${goal.fits ? `${goal.fits} of ${goal.rewards.length === 1 ? 'it is' : 'them'} ${goal.fits === 1 ? 'is' : 'are'}` : 'none is'} in your top ${TOP_PLACES}. Also an assumption.`);
+  return out.map((t) => cleanText(t));
+}
+
+// v2.11: circle 2's answer is out of date when a story about the future, or "Where I am now", changed
+// after it. A date that cannot be read never counts.
+export function directionStale(direction) {
+  const d = direction || {};
+  const a = d.analysis && typeof d.analysis === 'object' ? d.analysis : null;
+  const made = Date.parse((a && a.at) || '');
+  if (!Number.isFinite(made)) return false;
+  const times = FUTURE_KINDS.map((k) => latestStory(d.stories, k.kind)).filter(Boolean).map(stampOf);
+  if (d.now && d.now.upd) times.push(d.now.upd);
+  return times.some((t) => { const x = Date.parse(t); return Number.isFinite(x) && x > made; });
 }
 
 // True when the summary was made before the questionnaire was last finished ("Take it again"),
@@ -2336,13 +2623,48 @@ export function summaryEvidence(direction, code) {
 const namesAZ = (codes) => codes.map((c) => NAMES[c]).sort((a, b) => a.localeCompare(b));
 const noEmDash = (s) => String(s).replace(/\s*[\u2014\u2015]\s*/g, ', ');
 
-// Prompt 1, "Make my summary": the questionnaire's core list (never scores), his three strength
-// stories with his tags, the strengths he added himself, and the CV he pastes under it.
-// Nothing about the future, and nothing from "Where I am now".
-export function summaryPrompt(direction) {
+// v2.11: the text of a CV or LinkedIn file, read on his device (js/docs.js). Kept only there.
+export const DOC_MAX = 15000;
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+const decodeEntities = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+  if (e[0] === '#') { const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); return Number.isFinite(n) && n > 0 && n < 0x110000 ? String.fromCodePoint(n) : ''; }
+  return ENTITIES[e.toLowerCase()] ?? m;
+});
+// word/document.xml of a .docx to plain text: the runs' text in order, a tab where Word has one,
+// a new line at each line break and paragraph end. Tab stops (with attributes) are not tabs.
+export function docxXmlText(xml) {
+  let out = '';
+  // Word keeps a text box twice (mc:Choice and mc:Fallback): the fallback copy is left out.
+  String(xml || '').replace(/<mc:Fallback\b[\s\S]*?<\/mc:Fallback>/g, '').replace(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:tab\/>|<w:(?:br|cr)(?:\s[^>]*)?\/>|<\/w:p>/g, (m, t) => {
+    if (t !== undefined) out += decodeEntities(t);
+    else if (m === '<w:tab/>') out += '\t';
+    else out += '\n';
+    return m;
+  });
+  return out;
+}
+// Spaces tidied, at most one empty line in a row, no control characters, at most `max` characters
+// (cut at a line end), and no em dash.
+export function cleanDocText(text, max = DOC_MAX) {
+  let t = String(text || '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
+    .split('\n').map((l) => l.replace(/[\t ]+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  t = noEmDash(t);
+  if (t.length <= max) return { text: t, cut: false };
+  const part = t.slice(0, max);
+  const end = part.lastIndexOf('\n');
+  return { text: (end > max * 0.8 ? part.slice(0, end) : part).trim(), cut: true };
+}
+
+// Prompt 1, "Make my summary" (v2.11, his brief of Dec 10): how he sees himself (the questionnaire's
+// ranking, highest first), his three strength stories with his tags, the strengths he added himself,
+// and his CV and LinkedIn: read from the files he chose (`files`, kept on this device only) or pasted
+// under the prompt. The AI thinks as long as it needs, asks up to 3 questions when something does not add
+// up, and answers short. What a field usually rewards is said as an assumption. Nothing about the future.
+export function summaryPrompt(direction, files = {}) {
   const d = direction || {};
   const r = strengthResult(d);
-  const core = d.doneAt && r.top.length ? namesAZ(r.top).join(', ') : '(not done yet)';
+  const done = d.doneAt && r.top.length;
+  const placed = (codes) => codes.map((c) => `${r.strengths[c].place}. ${NAMES[c]}`).join(', ');
   const stories = STORY_KINDS.map((k) => {
     const st = latestStory(d.stories, k.kind);
     const text = (st ? st.text : '').trim();
@@ -2352,17 +2674,37 @@ export function summaryPrompt(direction) {
   }).join('\n\n');
   const mine = (Array.isArray(d.mine) ? d.mine : []).filter((m) => m && !m.gone && m.side === 'strength' && NAMES[m.code]).slice(0, MINE_MAX)
     .map((m) => `- ${NAMES[m.code]}: ${noEmDash(m.why || '')}`);
-  return `Help me see my strengths. My CV is at the end, under "My CV".
+  const doc = (f) => (f && typeof f.text === 'string' && f.text.trim() ? noEmDash(f.text.trim()) : '');
+  const cv = doc(files.cv);
+  const li = doc(files.linkedin);
+  const papers = [cv && 'my CV', li && 'my LinkedIn profile'].filter(Boolean).join(' and ');
+  const tail = cv || li
+    ? `${cv ? `My CV (read from my file${files.cv.name ? ` ${noEmDash(files.cv.name)}` : ''}):\n${cv}\n` : ''}${li ? `\nMy LinkedIn profile:\n${li}\n` : ''}`
+    : 'My CV (I paste it or attach it here; if nothing is here, there is no CV):\n';
+  return `Help me see my strengths, and how my CV shows them or not. ${papers ? `${papers[0].toUpperCase()}${papers.slice(1)} ${cv && li ? 'are' : 'is'} at the end.` : 'My CV is at the end, if I added it.'}
+
+How to work:
+- Think as long as you need. Then write short: every message to me 100 words at most, each line of the block 25 words at most. The exceptions: the block itself is one message, its Paragraph is 80 to 120 words, and an About line has about 12 words in each part.
+- First, compare how I see myself with what my CV shows. If something does not add up (for example, kindness on top but years in a cutthroat field, or a CV that is all operations while I am curious), ask me up to 3 short questions about it, one at a time, and wait for each answer. Ask why I chose that path, or what you are missing. If everything adds up, ask only what I want next.
+- Then answer with the block below.
 
 Rules:
-- Use only what is written here and in my CV. Do not guess. If something is missing, leave it out.
+- Use only what is written here, my CV${li ? ', my LinkedIn' : ''} and my answers to your questions. Do not guess. If something is missing, leave it out.${li ? `
+- My CV and my LinkedIn count together as "my CV". When a line comes only from my LinkedIn, start its text with "LinkedIn:". If they tell different stories about me, say so in the Paragraph.` : ''}
+- A strength is shown when my CV names a duty or a result that clearly needs it (leading 9 teachers shows leadership, a design award shows appreciation of beauty). It is not shown when my CV only names it as a word or a skill in a list; then say in CV misses what the CV hides.
+- If I have not said what I want next, ask it. If I have, ask your own question about one thing I said. Ask what would feel safe only if I named money or risk. If I ask you something, answer it briefly before you go on.
+- If a strength I rank low is one the work I want usually needs, say so in one Paragraph sentence, as an assumption to plan for, never as a weakness.
+- Every About line names something specific from my stories, my CV or my answers, never a general phrase like "people trust you".
+- When you use what is generally known about a field (what it usually rewards, what it is like), say it as an assumption ("usually", "I assume"), never as a fact about me. This holds in the Paragraph too.
 - Name strengths only with these 24 names, written exactly like this:
 ${namesAZ(Object.keys(NAMES)).join('\n')}
 - Copy every quote from my stories word for word.
 - Do not just agree with the questionnaire. Look at what I actually did.
-- No scores, no ranks, no list of weaknesses. Plain, warm words. No em dashes.
+- No scores, no list of weaknesses. Plain, warm words. No em dashes.
 
-A questionnaire says my core strengths are: ${core}.
+How I see myself (my own answers to a questionnaire; the same number means a tie):
+Top: ${done ? placed(r.top) : '(not done yet)'}
+All 24, from most to least like me: ${done ? placed(r.ranked.map((x) => x.code)) : '(not done yet)'}
 
 My stories:
 
@@ -2379,23 +2721,27 @@ Strength: <name> | <one short line from my CV that shows it>
 Story strength: <name> | from: story:<best, flow or help> | quote: "<a few words copied from that story>"
 Hard skill: <a hard skill from my CV> | strength: <name> | <how the skill and the strength connect, one line>
 Soft skill: <a soft skill my CV shows> | strength: <name> | <where my CV shows it, one line>
-CV misses: <name> | <why it matters: what my stories or the questionnaire show that my CV does not say>
+CV misses: <name> | <why it matters: what my stories or my answers show that my CV does not say>
+Field: <the field or role most of my CV is in> | rewards: <up to 3 of the 24 names that field usually rewards> | fit: <yes, partly or no: does it fit how I see myself> | assumption: <what is generally known about that field, one line>
+Asked: <a question you asked me> | answer: <my answer, in a few words>
+Answered: <a question I asked you> | answer: <your answer, in a few words>
 Lives in: <only if my CV says it>
 Does now: <only if my CV says it>
 Did before: <my earlier experience, only from my CV, one line>
-Paragraph: <3 or 4 sentences that connect my strengths, speaking to me, like "Based on your experiences, it looks like you use ...">
-About: <name> | what: <what it is, in simple words> | life: <how it shows in my life> | good: <why it is good> | watch: <when it can play against me, as information to decide better, not as a weakness> | from: <quiz, story:best, story:flow, story:help, cv or mine>
+Paragraph: <80 to 120 words, speaking to me: how I see myself (my top strengths), what my CV does not show, what my CV says about me that I do not say, and where my work and my strengths pull apart, if they do>
+About: <name> | life: <one sentence: how it shows in my life> | good: <one sentence: why it helps me> | watch: <one sentence: when it can play against me, as information to decide better> | from: <one or more of: quiz, story:best, story:flow, story:help, cv, mine>
 Personality: <one line, like "You have these characteristics, and you work very well in ...">
 === PERSONAL IO END ===
 
 How many lines:
-- Strength: one for each core strength my CV shows, plus up to 3 more. Story strength: 1 or 2 per story. Hard skill: 2 to 5. Soft skill: 2 to 5. CV misses: one for each core strength my CV does not show.
-- About: one for each of my core strengths.
-- If there is no CV below, write "CV: none" and leave out the Strength, Hard skill, Soft skill, CV misses, Lives in, Does now and Did before lines.
-- Keep each line under 40 words.
+- Strength: one for each of my top strengths my CV shows, plus up to 3 more my CV shows clearly. Story strength: 1 or 2 per story. Hard skill: 2 to 5. Soft skill: 2 to 5. CV misses: one for each of my top strengths my CV does not show.
+- Field: 1 for the field most of my CV is in. If I tell you where I want to go, you must add 1 more Field line for it, its text starting with "Where you want to go:".${li ? `
+- If my LinkedIn shows a strength my CV does not, you must write it as a Strength line starting with "LinkedIn:".` : ''}
+- Asked: one for each question you asked me (0 to 3). Answered: one for each question I asked you (0 to 2).
+- About: one for each of my top strengths (the first 7 at most) and each strength I added.
+- If there is no CV, write "CV: none" and leave out the Strength, Hard skill, Soft skill, CV misses, Field, Lives in, Does now and Did before lines.
 
-My CV:
-`;
+${tail}`;
 }
 
 // Prompt 2, "Find my direction": where he is now, his extra notes, and the three stories about the
@@ -2424,7 +2770,9 @@ How to work:
 3. Ask me at most 3 questions at a time, for at most 5 rounds. Wait for my answers.
 4. If something is "(not told yet)", ask me about it. Never fill it in yourself.
 5. Use only what I wrote here and what I answer in this chat. Do not guess. Plain, warm words. No em dashes.
-6. When I say "done", or after round 5, answer with only this block, nothing before or after it. Keep the words before each colon in English, exactly as written here, even if you write the rest in another language.
+6. Think as long as you need, then write short: every message to me 150 words at most (the final block is the only exception).
+7. Before the block, tell me in one line the ultimate goal you see, and ask if it is right. Change it if I say so.
+8. When I say "done", or after round 5, answer with only this block, nothing before or after it. Keep the words before each colon in English, exactly as written here, even if you write the rest in another language.
 
 === PERSONAL IO START: DIRECTION ===
 Connection: <where two parts fit together> | from: <now, cv, extra, y10, y3, m6, chat>

@@ -82,6 +82,15 @@ The old step "2 to 3 directions, he picks one" is replaced by the one ultimate g
 - **Not built (stage 4, the cascade):** suggested goals with Mine / Suggested, the quarter, and micro-steps into tasks. The assessment's "This week" is the bridge for now. Build it after the testers' feedback, if he still wants it.
 - The words on the Life Planning pages say "your AI" (friends may use ChatGPT or Gemini).
 
+**Dec 10 update: make circle 1 really good first (his words, after the talk with Irina).** "Make each part work really well before going to the next one." He found that random answers still put Curiosity on top: the questionnaire never read old results, but equal scores were ordered A to Z (Curiosity is second in the alphabet) and the results were shown A to Z, so it read like a rank. His decisions:
+
+- **Results by score:** number 1 is the highest score; a shared number is a tie (never broken by the alphabet). The top 5 are shown first, numbered, with their score ("4.25 of 5"), as "how you see yourself"; all 24 by score in a fold.
+- **Every statement needs an answer** before the next page (he agreed in the talk with Irina). A quiet check flags answers that point in opposite directions (random answers do this; honest ones rarely).
+- **The CV as a file** (PDF, Word or text), and the LinkedIn profile too, read in the browser on the device only. Their text goes into the prompt he copies; it is never synced.
+- **The review he asked for:** "based on what you think about you, these are the most important; this is not in your CV; this is what your CV says about you that you are not saying". Plus where the field and the strengths may pull apart, always marked as an assumption, and the questions his AI asked ("Why are you here? What am I missing?"). The AI thinks as long as it needs but writes short (100 words a message, 25 a line).
+- **The steps after this (his MVP, Dec 10):** 0 make circle 1 right (v2.11); 1 hyperfocus on circle 2; 2 circle 3 and the assessment; 3 the cascade: ultimate goal, then mid and short-term goals, then weekly micro-goals; 4 Claude Duet (Anthropic's always-on agent with Gmail and Calendar) uses those goals for the day and the calendar, so planning does not feel like the work is done.
+- **How we know it works:** he makes different CVs and people; if each one gets a review that is clearly about them, the product is good. The made-up people are in `tests/fixtures/people/`; `tests/people/circle1.mjs` builds each prompt like the app and reads the answers back; `.claude/agents/circle-persona-ai.md` plays each person's AI, and `.claude/agents/circle-assessor.md` grades the round (right, tailored, short, assumptions said as assumptions, nothing invented). The questionnaire stays fixed: no AI there.
+
 ### The harness (v2.8)
 
 So the information is used well: nothing invented, every result comes from something he gave, and each step gets only what it needs. The rules are in `js/rules.js` and checked in `tests/harness.test.js` with three made-up people (`tests/fixtures/personas/`).

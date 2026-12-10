@@ -50,12 +50,20 @@ with sync_playwright() as p:
         bar = pg.evaluate("document.querySelector('.sq-bar').getBoundingClientRect().width")
         col = pg.evaluate("document.querySelector('.sq-items').getBoundingClientRect().width")
         assert bar > 300 and abs(bar - col) < 2, (bar, col)
+        # v2.11: every statement of the page needs an answer before Next; the page says which, and stays
+        pg.click('[data-action="sq-next"]')
+        assert 'Page 1 of 12' in pg.text_content('.sq-count') and '6 are not answered yet' in pg.inner_text('#sq-msg'), pg.inner_text('#sq-msg')
+        assert pg.locator('.sq-item.sq-missing').count() == 6
+        rest = [i.split('-')[1] for i in pg.locator('.sq-item').evaluate_all("els => els.map(e => e.id)") if i not in ('sqi-1', 'sqi-2')]
+        for pos in rest: pg.click(f'[data-pos="{pos}"][data-v="3"]')
+        assert pg.locator('.sq-item.sq-missing').count() == 0, 'answering clears the mark'
+        page1 = {'1': 2, '2': 4, **{pos: 3 for pos in rest}}
         # a double tap on Next moves one page only, and never answers on the next page
         pg.click('[data-action="sq-next"]'); pg.mouse.click(*pg.evaluate("(() => { const r = document.querySelector('[data-action=\"sq-next\"]')?.getBoundingClientRect() || {x:0,y:0,width:0,height:0}; return [r.x + r.width/2, r.y + r.height/2]; })()"))
         pg.wait_for_function("document.querySelector('.sq-count').textContent.includes('Page 2')")
         pg.wait_for_timeout(300)
         assert 'Page 2 of 12' in pg.text_content('.sq-count'), 'a double tap skips no page'
-        assert data(pg)['direction']['answers'] == {'1': 2, '2': 4}
+        assert data(pg)['direction']['answers'] == page1
         pg.reload(); pg.wait_for_selector('.sq-item')
         assert 'Page 2 of 12' in pg.text_content('.sq-count'), 'resumes on the same page'
         # Pause goes back, and Life Planning says where he is
@@ -69,7 +77,6 @@ with sync_playwright() as p:
           import('./js/rules.js').then(R => {
             const ans = {};
             R.STRENGTH_ITEMS.forEach(i => { const v = hi.includes(i.c) ? 5 : lo.includes(i.c) ? 1 : 3; ans[i.p] = i.k === '+' ? v : 6 - v; });
-            delete ans[96];
             s.direction.answers = ans; s.direction.page = 11; s.direction.pageSecs = {0: 60, 1: 70};
             localStorage.setItem('personal-io:v1', JSON.stringify(s)); location.hash = 'strengths'; location.reload();
           });
@@ -102,13 +109,15 @@ with sync_playwright() as p:
         assert pg.evaluate('location.hash') == '#results', 'the last story opens the results'
         pg.click('[data-fold="from"] > summary'); pg.wait_for_selector('.dir-list')
         v = pg.inner_text('#view')
-        assert 'YOUR TOP STRENGTHS' in v.upper() and 'Curiosity' in v and 'climate fund model' in v, v[:600]
+        assert 'HOW YOU SEE YOURSELF' in v.upper() and 'Curiosity' in v and 'climate fund model' in v, v[:600]
         assert 'WEAKNESSES I SEE' not in v.upper(), 'only strengths: no weaknesses section'
         less = pg.inner_text('.dir-less')
         assert less.startswith('Less used for now:') and 'Spirituality' in less and 'Not weaknesses' in less, less
-        assert '1 of 24' not in v and '#1' not in v, 'never a rank'
+        # v2.11: numbered by score, the highest first; a shared number is a tie
+        places = [int(x) for x in pg.locator('.res-top .res-place').all_inner_texts()]
+        assert places[0] == 1 and places == sorted(places), places
         # v2.9: the CV lines come back through step 3, "Your CV"
-        pg.click('[data-action="cv-go"]'); pg.wait_for_selector('#sum-text')
+        pg.click('[data-action="cv-go"]'); pg.wait_for_selector('#dir-docs')
         assert pg.evaluate('location.hash') == '#direction'
         pg.click('[data-action="copy-summary-prompt"] >> nth=0')
         prompt = pg.evaluate('navigator.clipboard.readText()')

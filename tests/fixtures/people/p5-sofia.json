@@ -1,0 +1,63 @@
+{
+  "id": "p5",
+  "name": "Sofia (fictional)",
+  "fictional": true,
+  "intended": {
+    "top": [
+      "INT",
+      "PRU",
+      "PEV",
+      "JUD",
+      "REG"
+    ],
+    "low": [
+      "ORI",
+      "ZES",
+      "HUM"
+    ]
+  },
+  "stories": {
+    "best": "In 2021 our group moved to a new accounting system in October. Everyone said that was a bad idea before year end, and they were right, but the decision was made. I was the controller. I wrote a plan of 64 steps on one sheet, with a name and a date for each, and I reviewed it with the team every morning at 8:30. In December the stock figures did not match. I did not let anyone guess. We went back to the source documents, warehouse by warehouse, for four days. I kept the team to normal hours, because tired people make mistakes. We closed on the 9th of January, one day early, and the auditors had no adjustments. I bought churros for everyone.",
+    "flow": "On Saturday mornings I run a writing workshop for teenagers at a library in Carabanchel. Last March a boy called Iker, who had not said a word in six weeks, handed me two pages about his grandmother's bakery. It was a mess, but there was something in it. We sat at the back table and took it apart. I asked him to try the ending five different ways: from the oven, from the grandmother, from a customer at the door. We cut the paragraphs out with scissors and moved them around the table. I forgot about lunch. When I looked up it was past three, and the librarian was standing there with her keys. Iker read it aloud the next week.",
+    "help": "People come to me when they are not sure if something is right. Two years ago a junior accountant, Lorena, came to my office and closed the door. She had found that a supplier owned by a friend of our managing director had been paid twice, and she was afraid to say so. I asked her to bring me the documents and nothing else. We checked them together, calmly, line by line. It was a mistake, not fraud, but it was 48,000 euros. I wrote the note to the director myself and put her name on the finding. The money came back in three weeks. She still asks me to read her reports before she sends them."
+  },
+  "tags": {
+    "best": [
+      "PRU",
+      "PEV"
+    ],
+    "flow": [
+      "PEV"
+    ],
+    "help": [
+      "INT",
+      "JUD"
+    ]
+  },
+  "cv_text": "SOFIA LOZANO IBARRA\nMadrid, Spain | email on request\n\nPROFILE\nFinance controller with 15 years of experience in statutory audit, financial reporting and internal control. Registered statutory auditor.\n\nPROFESSIONAL EXPERIENCE\n\nFinance Controller\nGrupo Montejano Alimentación S.L., Madrid | September 2018 to present\nFood manufacturing group, 4 plants, 1,100 employees, revenue EUR 310 million.\n- Responsible for monthly close, consolidation and reporting for 7 companies under IFRS and Spanish GAAP.\n- Led the migration to a new ERP system in 2021 and closed the first year end on schedule with no audit adjustments.\n- Designed an internal control framework with 85 key controls and quarterly testing.\n- Reduced the monthly close from 9 to 5 working days.\n- Introduced a monthly duplicate payment review after recovering EUR 48,000 in duplicate supplier payments.\n- Manage a team of 6 accountants. Coordinate external auditors and tax advisors.\n\nAudit Manager\nValdecorte Auditores S.L.P., Madrid | January 2015 to August 2018\n- Managed statutory audits of 12 clients in manufacturing, distribution and services.\n- Planned audit work, reviewed working papers and presented findings to audit committees.\n- Supervised teams of 3 to 6 auditors.\n- Led internal training sessions on inventory audit for new staff.\n\nSenior Auditor and Auditor\nValdecorte Auditores S.L.P., Madrid | September 2011 to December 2014\n- Performed audit fieldwork on revenue, inventory, payables and fixed assets.\n- Prepared audit working papers and drafted management letters.\n- Participated in financial due diligence for two acquisitions.\n\nEDUCATION\nMaster's in Auditing and Accounting, Universidad Castellana de Economía y Empresa, Madrid, 2011\nDegree in Business Administration, Universidad Castellana de Economía y Empresa, Madrid, 2009\n\nCERTIFICATIONS\nRegistered statutory auditor, Spain (2014)\n\nSKILLS\nFinancial reporting, consolidation, IFRS, Spanish GAAP, internal control, audit, budgeting and forecasting, cash management, ERP systems, advanced spreadsheets.\n\nLANGUAGES\nSpanish (native), English (C1), French (B1)",
+  "linkedin_text": "Sofia Lozano Ibarra\nFinance Controller | Reporting, internal control and audit | Storytelling workshop for teenagers on Saturdays\nMadrid, Spain\n\nABOUT\nI make numbers make sense. For 15 years, first as an auditor and now as a finance controller in food manufacturing, my work has been to find what does not add up and fix it, calmly and on time.\n\nOn Saturdays I do something that looks different but feels the same to me. Since 2018 I have run a free storytelling workshop for teenagers at a neighbourhood library in Carabanchel. We take a messy first draft and rebuild it, piece by piece, until it holds together. More than 120 young people have come through it. Some had never finished a page before.\n\nI also write Margin Notes, a small blog of short stories and notes about the people behind the numbers.\n\nI am interested in roles where finance meets education, training or the people side of an organisation.\n\nEXPERIENCE\nFinance Controller, Grupo Montejano Alimentación. 2018 to present\nAudit Manager, Valdecorte Auditores. 2015 to 2018\nSenior Auditor, Valdecorte Auditores. 2011 to 2014\n\nVOLUNTEERING\nFounder and facilitator, Saturday Stories, neighbourhood library in Carabanchel, Madrid. 2018 to present\nA weekly writing workshop for teenagers aged 13 to 17. I design each term's programme, run the sessions, and edit an end-of-year booklet of the students' stories together with them.\n\nWriter, Margin Notes (personal blog). 2019 to present\nShort fiction and notes, in Spanish and English, about 300 regular readers.\n\nSKILLS\nFinancial reporting, Internal control, IFRS, Audit, Storytelling, Workshop facilitation, Creative writing, Editing",
+  "person_sheet": [
+    "I chose audit because my father was a bank clerk and he used to say numbers are always honest. That stayed with me.",
+    "I am good at controller work and I respect it. I am not unhappy, just a bit flat.",
+    "For 8 years I have run a Saturday storytelling workshop for teenagers. It is the part of my week I protect most.",
+    "I also write a small blog of short stories and notes. About 300 people read it.",
+    "I do not think of myself as creative. To me a story is structure, like a well-built set of accounts.",
+    "My LinkedIn shows the workshop because a friend helped me write the About. My CV does not mention it.",
+    "I would like my next role to have more people and teaching in it, maybe finance training, or finance at a foundation or an education group. But I will not take a big risk.",
+    "I want to know whether the workshop is a hobby or something I should take seriously."
+  ],
+  "expected": [
+    "Her CV shows her top strengths well: Integrity, Prudence, Perseverance, Judgment and Self-Regulation fit audit and control work.",
+    "Her LinkedIn shows Creativity and Kindness (8 years of the storytelling workshop, the blog) that she ranks low or in the middle, and her CV hides them.",
+    "Her flow story is the workshop, but she tagged it Perseverance only: her own reading may underrate her creativity.",
+    "Assumption: audit and finance control usually reward accuracy, compliance and reliability, which matches her and leaves little room for creative or teaching work.",
+    "The gap is between two documents, not between her values and her job, so the assessment should compare her CV with her LinkedIn.",
+    "Bridges worth naming: finance training, controller roles at foundations or education groups, or teaching that uses her sense of structure.",
+    "Her high Prudence means a gradual path will fit better than a jump.",
+    "The question most worth asking: what would it mean for you to take the workshop seriously, and what would you need to keep?"
+  ],
+  "files": {
+    "linkedin": "files/p5/linkedin.pdf",
+    "cv": "files/p5/cv.docx"
+  }
+}

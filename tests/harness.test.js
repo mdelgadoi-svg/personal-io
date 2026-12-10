@@ -8,7 +8,7 @@ import {
   summaryPrompt, directionPrompt, worldPrompt, mergeDirection, strengthResult, latestStory, strengthsISee, summaryEvidence,
   ESTIMATE_NOTICE, PASTE_AGAIN, PROMPT_INPUTS, FUTURE_KINDS, FUTURE_WORDS, SUMMARY_MIN, SUMMARY_MAX,
   STRENGTH_NAMES, STORY_KINDS, SOURCE_CODES, summaryStale, strengthResults, STRENGTH_MEANINGS,
-  assessment, shareText, futureWords, wordCount, FIT_WORDS, MARKET_NOTICE,
+  assessment, shareText, futureWords, wordCount, FIT_WORDS, MARKET_NOTICE, cvReview, scoreText, directionStale,
 } from '../js/rules.js';
 
 const ROOT = new URL('../', import.meta.url);
@@ -174,7 +174,7 @@ test('parseFrom understands the ways a source is written', () => {
   assert.deepEqual(parseFrom(''), []);
 });
 
-// ---------- The summary: 3 to 7, by sources, never by score ----------
+// ---------- The summary: 3 to 7, by sources, then by the questionnaire's score (v2.11) ----------
 
 test('the summary shows 3 to 7 strengths for every person', () => {
   ['a', 'b', 'c'].forEach((who) => {
@@ -194,13 +194,19 @@ test('after the summary, each person gets the expected strengths in the expected
   });
 });
 
-test('order: more sources first, equal ones A to Z, scores never decide', () => {
+test('order: more sources first, equal ones by score (a shared place A to Z), never by the alphabet alone', () => {
+  ['a', 'b', 'c'].forEach((who) => {
+    const d = filled(who);
+    const s = strengthSummary(d);
+    const place = (c) => strengthResult(d).strengths[c].place || 99;
+    for (let i = 1; i < s.list.length; i++) {
+      const [x, y] = [s.list[i - 1], s.list[i]];
+      assert.ok(x.sources.length > y.sources.length || (x.sources.length === y.sources.length
+        && (place(x.code) < place(y.code) || (place(x.code) === place(y.code) && x.name.localeCompare(y.name) < 0))), `${who}: ${x.name} before ${y.name}`);
+    }
+  });
   const d = filled('a');
   const s = strengthSummary(d);
-  for (let i = 1; i < s.list.length; i++) {
-    const [x, y] = [s.list[i - 1], s.list[i]];
-    assert.ok(x.sources.length > y.sources.length || (x.sources.length === y.sources.length && x.name.localeCompare(y.name) < 0), `${x.name} before ${y.name}`);
-  }
   // Kindness has the questionnaire and a story but no CV line: it comes after the ones with all three.
   assert.equal(s.list[s.list.length - 1].code, 'KIN');
   assert.ok(!JSON.stringify(s).match(/"score"/), 'no score in the summary');
@@ -262,8 +268,26 @@ test('prompt 1 (summary): core list, strength stories, his tags; nothing about t
     assert.ok(!/\b[1-5]\.\d{1,2}\b/.test(text), 'no scores');
     assert.ok(!/(Very|Less|Rarely) characteristic\b|\bModerate\b/.test(text), 'no level words');
     assert.match(text, /=== PERSONAL IO START: SUMMARY ===/);
-    assert.match(text, /My CV:\n$/);
+    assert.match(text, /\nMy CV \(I paste it or attach it here; if nothing is here, there is no CV\):\n$/);
+    // v2.11: how he sees himself, highest first, with the places (a shared number is a tie).
+    const r = strengthResult(PEOPLE[who].direction);
+    assert.ok(text.includes(`Top: ${r.top.map((c) => `${r.strengths[c].place}. ${STRENGTH_NAMES[c]}`).join(', ')}`));
+    assert.ok(text.includes('All 24, from most to least like me: 1. '));
+    assert.match(text, /Field: /);
+    assert.match(text, /Asked: /);
+    assert.match(text, /100 words at most/);
   });
+});
+
+test('prompt 1 with his files: the CV and LinkedIn text go at the end; no file, no CV text', () => {
+  const d = PEOPLE.a.direction;
+  const text = summaryPrompt(d, { cv: { name: 'cv.pdf', text: 'Nurse lead, St Mary 2019 to 2024 \u2014 reduced waiting list' }, linkedin: { name: 'Profile.pdf', text: 'About: I love data' } });
+  assert.match(text, /My CV \(read from my file cv\.pdf\):\nNurse lead, St Mary 2019 to 2024, reduced waiting list\n/);
+  assert.match(text, /My LinkedIn profile:\nAbout: I love data\n$/);
+  assert.match(text, /my LinkedIn and my answers/);
+  assert.ok(!/\u2014/.test(text), 'no em dash from a file either');
+  const none = summaryPrompt(d, { cv: { name: 'x', text: '   ' } });
+  assert.ok(!none.includes('read from my file'));
 });
 
 test('prompt 2 (direction): where he is and the three future stories; no strengths, no CV lines', () => {
@@ -350,7 +374,8 @@ test('the fixtures are made up: marked fictional, no emails, phone numbers or pr
   const files = [];
   const walk = (u) => readdirSync(u, { withFileTypes: true }).forEach((e) => {
     if (e.name.startsWith('.')) return;
-    if (e.isDirectory()) walk(new URL(`${e.name}/`, u)); else files.push(new URL(e.name, u));
+    // PDF and Word files are binary: their text is the cv_text of the person's JSON, checked there.
+    if (e.isDirectory()) walk(new URL(`${e.name}/`, u)); else if (!/\.(pdf|docx)$/i.test(e.name)) files.push(new URL(e.name, u));
   });
   walk(dir);
   // Words that must never appear (his own names, places, employers): kept only on his machine, never in git.
@@ -494,11 +519,50 @@ test('each source an About line claims is checked against his data', () => {
   assert.equal(r.dropped, 1);
 });
 
-test('the ultimate goal needs its source like every other line', () => {
+test('the ultimate goal: with no "from:" it comes from the chat (v2.11); a source that names nothing real leaves it out', () => {
   const text = reply('a-direction-good').replace(/(Ultimate goal: [^|\n]+)\|[^\n]*/, '$1');
   const r = readReply(text, { direction: PEOPLE.a.direction, at: AT });
-  assert.equal(r.ok, false);
-  assert.ok(r.missing.includes('Ultimate goal'));
+  assert.equal(r.ok, true, r.message);
+  assert.deepEqual(r.data.ultimate.from, ['chat']);
+  const fake = readReply(reply('a-direction-good').replace(/(Ultimate goal: [^|\n]+)\|[^\n]*/, '$1| from: general knowledge'), { direction: PEOPLE.a.direction, at: AT });
+  assert.equal(fake.ok, false);
+  assert.ok(fake.missing.includes('Ultimate goal'));
+  // "from: stories" points to the three stories about the future; "Sources:" and "based on:" are read too.
+  ['from: stories', 'sources: my stories and the chat', 'based on: y10 story'].forEach((f) => {
+    const x = readReply(reply('a-direction-good').replace(/(Ultimate goal: [^|\n]+)\|[^\n]*/, `$1| ${f}`), { direction: PEOPLE.a.direction, at: AT });
+    assert.equal(x.ok, true, `${f}: ${x.message}`);
+    assert.ok(x.data.ultimate.from.some((c) => ['y10', 'y3', 'm6'].includes(c)), f);
+  });
+});
+
+test('v2.11 circle 2: a horizon as a list under its label, Spanish labels, and "(not told yet)" is no answer', () => {
+  const base = reply('a-direction-good');
+  const listed = base.replace(/^In 5 to 10 years:.*$/m, 'In 5 to 10 years:\n- Lead a regional health data team\n- Mentor two analysts from clinical work');
+  const r = readReply(listed, { direction: PEOPLE.a.direction, at: AT });
+  assert.equal(r.ok, true, r.message);
+  assert.match(r.data.horizons.y10.text, /Lead a regional health data team; Mentor two analysts/);
+  const es = base.replace(/^In 5 to 10 years:/m, 'En 5 a 10 años:').replace(/^In 2 to 3 years:/m, 'A mediano plazo:').replace(/^In 3 to 6 months:/m, 'En 3 a 6 meses:');
+  const r2 = readReply(es, { direction: PEOPLE.a.direction, at: AT });
+  assert.equal(r2.ok, true, r2.message);
+  ['(not told yet)', 'n/a', 'See above.', '(not set yet)', 'TBD', 'Por definir'].forEach((v) => {
+    const x = readReply(base.replace(/^In 3 to 6 months:.*$/m, `In 3 to 6 months: ${v}`), { direction: PEOPLE.a.direction, at: AT });
+    assert.equal(x.ok, false, v);
+    const g = readReply(base.replace(/^Ultimate goal: [^|\n]+/m, `Ultimate goal: ${v} `), { direction: PEOPLE.a.direction, at: AT });
+    assert.equal(g.ok, false, `goal ${v}`);
+  });
+});
+
+test('v2.11 circle 2: emptying a field the CV filled keeps it empty; the answer is out of date when a story changes', () => {
+  const d = { summary: { at: AT, cvAt: AT, now: { live: 'Valencia', doing: 'Data analyst' } }, now: { upd: AT, cleared: { live: true } } };
+  const v = nowView(d);
+  assert.deepEqual(v.map((f) => [f.key, f.text, f.from]), [['live', '', null], ['doing', 'Data analyst', 'cv'], ['before', '', null]]);
+  const story = (kind, upd) => ({ id: kind, kind, text: 'x', at: AT, upd });
+  const a = { at: '2026-12-09T10:00:00.000Z', ultimate: { text: 'Lead', from: ['chat'] } };
+  assert.equal(directionStale({ analysis: a, stories: [story('y10', '2026-12-08T10:00:00.000Z')] }), false);
+  assert.equal(directionStale({ analysis: a, stories: [story('y10', '2026-12-10T10:00:00.000Z')] }), true);
+  assert.equal(directionStale({ analysis: a, stories: [story('best', '2026-12-10T10:00:00.000Z')] }), false, 'a strength story is circle 1');
+  assert.equal(directionStale({ analysis: a, now: { upd: '2026-12-10T10:00:00.000Z' } }), true);
+  assert.equal(directionStale({ analysis: { ...a, at: 'not a date' }, now: { upd: AT } }), false);
 });
 
 test('micro-steps: minutes and hours are read; a step with no time is left out', () => {
@@ -770,7 +834,7 @@ test('summaryEvidence: the level word, the stories (tag or checked quote), the C
 
 // ---------- v2.9: fixes from the review ----------
 
-test('what he adds never pushes another strength out; equal ones stay A to Z', () => {
+test('what he adds never pushes another strength out; equal ones go by score', () => {
   const base = { ...PEOPLE.a.direction, cv: { at: AT, items: [] }, summary: undefined, mine: [], stories: PEOPLE.a.direction.stories.map((s) => ({ ...s, tags: [] })) };
   const { top, bottom } = strengthResult(base);
   const before = strengthSummary(base).list.map((x) => x.code);
@@ -780,7 +844,10 @@ test('what he adds never pushes another strength out; equal ones stay A to Z', (
   const after = strengthSummary(own).list.map((x) => x.name);
   assert.equal(after.length, SUMMARY_MIN + 1);
   before.forEach((c) => assert.ok(after.includes(STRENGTH_NAMES[c]), `${c} stays`));
-  assert.deepEqual(after, [...after].sort((a, b) => a.localeCompare(b)), 'one source each: A to Z');
+  const place = (n) => strengthResult(own).strengths[Object.keys(STRENGTH_NAMES).find((c) => STRENGTH_NAMES[c] === n)].place;
+  for (let i = 1; i < after.length; i++) {
+    assert.ok(place(after[i - 1]) < place(after[i]) || (place(after[i - 1]) === place(after[i]) && after[i - 1].localeCompare(after[i]) < 0), 'one source each: by score');
+  }
 });
 
 test('he can add any strength the results do not list yet, a less used one too, and only once', () => {
@@ -819,15 +886,16 @@ test('a summary made before the questionnaire was taken again is stale: names st
 
 // ---------- v2.9: the results in three parts (his review, Dec 8) ----------
 
-test('results, part 1: the core list A to Z, what each one means, and how it shows in his life', () => {
+test('results, part 1 (v2.11): the top 5 by score with its place, what each one means, and how it shows in his life', () => {
   const d = filled('a');
   const r = strengthResults(d);
-  const { top } = strengthResult(d);
   assert.ok(r.ready && r.made);
-  assert.deepEqual(r.top.map((x) => x.code), [...top].sort((a, b) => STRENGTH_NAMES[a].localeCompare(STRENGTH_NAMES[b])));
+  // Curiosity, Kindness and Love of Learning share place 1; Perseverance and Teamwork share place 4.
+  assert.deepEqual(r.top.map((x) => [x.place, x.code]), [[1, 'CUR'], [1, 'KIN'], [1, 'LER'], [4, 'PEV'], [4, 'TEA']]);
+  assert.deepEqual(r.top.map((x) => x.score), [5, 5, 5, 4.75, 4.75]);
   r.top.forEach((x) => assert.ok(x.meaning && x.meaning === STRENGTH_MEANINGS[x.code], `${x.code} has its meaning`));
   assert.ok(r.top.every((x) => x.about && x.about.life), 'her Claude wrote how each one shows');
-  assert.ok(!JSON.stringify(r.top).match(/\d\.\d/), 'no score');
+  assert.equal(r.ranked.length, 24, 'all 24, by score');
 });
 
 test('results, part 2: what the CV shows, what it does not and why, hard and soft skills', () => {
@@ -1016,4 +1084,259 @@ test('the quick look lists skills by name, with no brackets inside brackets', ()
   const text = worldPrompt(filled('a'), PEOPLE.a.goals);
   const line = text.split('\n').find((l) => l.startsWith('- Hard skills:'));
   assert.ok(line && !/\([^)]*\(/.test(line), line);
+});
+
+// ---------- v2.11: circle 1 asks, answers short, and says its assumptions ----------
+
+const withV211 = (who, extra) => reply(`${who}-summary-good`).replace('=== PERSONAL IO END ===', `${extra}\n=== PERSONAL IO END ===`);
+
+test('v2.11: Field and Asked lines are read; a field without what it rewards or its assumption is left out', () => {
+  const text = withV211('a', [
+    'Field: Hospital operations | rewards: Prudence, Teamwork and Perseverance | assumption: Hospitals usually reward care, rules followed and steady work',
+    'Field: Nursing | rewards: nobody | assumption: x',
+    'Asked: Why did you move from the ward to data? | answer: I wanted to fix the reports',
+    'Asked: Is there something your CV leaves out? | answer: The training I gave',
+  ].join('\n'));
+  const r = readReply(text, { direction: PEOPLE.a.direction, at: AT });
+  assert.equal(r.ok, true, r.message);
+  assert.deepEqual(r.data.fields, [{ text: 'Hospital operations', rewards: ['PRU', 'TEA', 'PEV'], assumption: 'Hospitals usually reward care, rules followed and steady work' }]);
+  assert.equal(r.dropped, 1, 'the field with no real strength is left out and counted');
+  assert.deepEqual(r.data.asked.map((x) => x.a), ['I wanted to fix the reports', 'The training I gave']);
+  assert.equal(r.data.v, 2);
+  // "CV: none": the field came from the CV, so it goes too.
+  const none = readReply(text.replace('CV: read', 'CV: none'), { direction: PEOPLE.a.direction, at: AT });
+  assert.deepEqual(none.data.fields, []);
+  assert.equal(none.data.asked.length, 2, 'the questions are kept: they came from the chat');
+});
+
+test('v2.11: lines are kept short (40 words) and the paragraph too (150 words)', () => {
+  const long = Array.from({ length: 80 }, (_, i) => `word${i}`).join(' ');
+  const para = Array.from({ length: 40 }, (_, i) => `This is sentence ${i} of the paragraph.`).join(' ');
+  const text = reply('a-summary-good')
+    .replace(/^Strength: Curiosity \| .*$/m, `Strength: Curiosity | ${long}`)
+    .replace(/^Paragraph: .*$/m, `Paragraph: ${para}`);
+  const r = readReply(text, { direction: PEOPLE.a.direction, at: AT });
+  assert.equal(r.ok, true, r.message);
+  const cur = r.data.cvItems.find((i) => i.code === 'CUR');
+  assert.ok(wordCount(cur.why) <= 41, `${wordCount(cur.why)} words`);
+  assert.ok(wordCount(r.data.paragraph) <= 150);
+  assert.match(r.data.paragraph, /paragraph\.$/, 'cut at the end of a sentence');
+});
+
+test('v2.11 review: in you and not in your CV, in your CV and not in you, and where the field pulls apart', () => {
+  const text = withV211('a', [
+    'Strength: Prudence | Followed the medication safety checklist on every shift',
+    'Field: Hospital operations | rewards: Prudence, Teamwork, Self-Regulation | assumption: Hospitals usually reward care, rules followed and steady work',
+    'Field: Investment banking | rewards: Prudence, Perseverance, Leadership | assumption: Banking usually rewards long hours and deals first',
+    'Asked: Why data and not nursing? | answer: I like fixing what is broken',
+  ].join('\n'));
+  const d = withSummary(PEOPLE.a.direction, readReply(text, { direction: PEOPLE.a.direction, at: AT }).data);
+  const r = strengthResults(d);
+  const { top } = strengthResult(d);
+  // Every top strength is either shown by the CV or missing from it.
+  top.forEach((c) => assert.ok(r.cv.shows.some((x) => x.code === c) || r.cv.missing.some((x) => x.code === c), c));
+  assert.deepEqual(r.cv.missing.map((x) => x.code), ['KIN']);
+  // Prudence is on the CV but not in her top: the CV says it, she does not.
+  assert.deepEqual(r.cv.says.map((x) => x.code), ['PRU']);
+  assert.ok(r.cv.says[0].place > 5);
+  const [hosp, bank] = r.cv.fields;
+  assert.equal(hosp.fits, 1, 'Teamwork is in her top');
+  assert.equal(hosp.apart, false);
+  assert.equal(bank.fits, 1, 'Perseverance is in her top');
+  assert.ok(r.cv.fields.every((f) => f.assumption), 'every field keeps its assumption');
+  assert.deepEqual(r.asked, [{ q: 'Why data and not nursing?', a: 'I like fixing what is broken' }]);
+  // A field whose rewards are all outside her top pulls apart.
+  const apart = withSummary(PEOPLE.a.direction, readReply(withV211('a', 'Field: Trading | rewards: Prudence, Self-Regulation | assumption: Trading rewards cool nerves'), { direction: PEOPLE.a.direction, at: AT }).data);
+  assert.equal(strengthResults(apart).cv.fields[0].apart, true);
+});
+
+test('v2.11 review in plain words: the same data always reads the same, and says each part once', () => {
+  const text = withV211('a', [
+    'Strength: Prudence | Followed the medication safety checklist on every shift',
+    'Field: Trading | rewards: Prudence, Self-Regulation | assumption: Trading rewards cool nerves',
+  ].join('\n'));
+  const d = withSummary(PEOPLE.a.direction, readReply(text, { direction: PEOPLE.a.direction, at: AT }).data);
+  const r = strengthResults(d);
+  const lines = cvReview(r);
+  assert.deepEqual(lines, cvReview(strengthResults(d)), 'deterministic');
+  assert.match(lines[0], /^You see yourself first as .+ and .+\.$/);
+  assert.ok(lines.some((l) => /^Your CV shows Curiosity, .+, but not Kindness\.$/.test(l)), 'what the CV shows comes first: ' + lines.join(' | '));
+  assert.ok(lines.some((l) => /^Your CV says Prudence about you, and you did not put it on top\.$/.test(l)), lines.join(' | '));
+  assert.ok(lines.some((l) => /^Trading usually rewards Prudence and Self-control, which may pull against how you see yourself\. That is an assumption to check\.$/.test(l)), lines.join(' | '));
+  assert.ok(lines.every((l) => !/[\u2014\u2015]/.test(l)));
+  // Without a CV checked by the AI, only how he sees himself.
+  assert.equal(cvReview(strengthResults(PEOPLE.a.direction)).length, 1);
+  assert.deepEqual(cvReview(null), []);
+  assert.equal(scoreText(5), '5 of 5');
+  assert.equal(scoreText(4.5), '4.5 of 5');
+  assert.equal(scoreText(4.25), '4.25 of 5');
+  assert.equal(scoreText(null), '');
+});
+
+test('v2.11 review: no sentence repeats the top when the CV shows none of it; the field they want to go to is its own line', () => {
+  const top = [{ code: 'KIN', name: 'Kindness' }, { code: 'EQU', name: 'Equity / Fairness' }, { code: 'GRA', name: 'Gratitude' }];
+  const lines = cvReview({ top, cv: { read: true, missing: [...top, { code: 'INT', name: 'Integrity / Honesty' }], says: [], fields: [
+    { text: 'Investment banking', target: false, rewards: [{ name: 'Leadership' }], fits: 0, apart: true },
+    { text: 'impact investing', target: true, rewards: [{ name: 'Judgment', top: true }, { name: 'Kindness', top: true }], fits: 2, apart: false },
+  ] } });
+  assert.deepEqual(lines, [
+    'You see yourself first as Kindness, Fairness and Gratitude, and your CV shows none of them.',
+    'It does not show Honesty either.',
+    'Investment banking usually rewards Leadership, which may pull against how you see yourself. That is an assumption to check.',
+    'Where you want to go, impact investing usually rewards Judgment and Kindness, and 2 of them are in your top 5. Also an assumption.',
+  ]);
+  // The reader marks "Where you want to go:" as the target field.
+  const text = withV211('a', 'Field: Where you want to go: Public health data | rewards: Teamwork, Leadership | assumption: Health data teams usually reward working with clinicians');
+  const d = withSummary(PEOPLE.a.direction, readReply(text, { direction: PEOPLE.a.direction, at: AT }).data);
+  const [f] = strengthResults(d).cv.fields;
+  assert.equal(f.target, true);
+  assert.equal(f.text, 'Public health data');
+});
+
+test('v2.11 after the agent test: stories that show a strength ranked low, the AI\'s read of the field, and "Less used" leaves out what is shown', () => {
+  const a = PEOPLE.a.direction;
+  const r0 = strengthResult(a);
+  const low = r0.ranked[r0.ranked.length - 1].code;
+  const best = latestStory(a.stories, 'best');
+  const quote = best.text.split(/[.!?]/)[0].trim().split(/\s+/).slice(0, 6).join(' ');
+  const text = withV211('a', [
+    `Story strength: ${STRENGTH_NAMES[low]} | from: story:best | quote: "${quote}"`,
+    'Story strength: Humor | from: story:best | quote: "words that are not in the story at all"',
+    'Field: Hospital operations | rewards: Teamwork, Prudence | fit: partly | assumption: Hospitals usually reward care and routine',
+  ].join('\n'));
+  const d = withSummary(a, readReply(text, { direction: a, at: AT }).data);
+  const r = strengthResults(d);
+  assert.deepEqual(r.storySays.map((x) => x.code), [low], 'a quote not in the story does not count');
+  assert.ok(!r.lessUsed.includes(STRENGTH_NAMES[low]), 'what a story shows is not "less used"');
+  assert.equal(r.cv.fields[0].fit, 'partly');
+  assert.equal(r.cv.fields[0].apart, false, 'his AI said partly, so it does not pull apart');
+  const lines = cvReview(r);
+  assert.ok(lines.some((l) => l.startsWith('Your stories show ') && l.endsWith('and you did not put it on top.')), lines.join(' | '));
+  assert.ok(lines.some((l) => l === 'Hospital operations usually rewards Teamwork and Prudence, which fits you only in part. That is an assumption to check.'), lines.join(' | '));
+  // "partly", but nothing it rewards is in her top: that pulls apart, never "fits only in part".
+  const none = strengthResults(withSummary(a, readReply(withV211('a', 'Field: Hospital operations | rewards: Prudence, Self-Regulation | fit: partly | assumption: Hospitals usually reward care'), { direction: a, at: AT }).data));
+  assert.equal(none.cv.fields[0].apart, true);
+  const noneLines = cvReview(none);
+  assert.ok(noneLines.some((l) => l.includes('which may pull against how you see yourself')), noneLines.join(' | '));
+  assert.ok(!noneLines.some((l) => l.includes('fits you only in part')), noneLines.join(' | '));
+  const no = withSummary(a, readReply(withV211('a', 'Field: Trading | rewards: Teamwork | fit: no, not really | assumption: Trading rewards nerves'), { direction: a, at: AT }).data);
+  assert.equal(strengthResults(no).cv.fields[0].apart, true, 'his AI said no, even though Teamwork is in her top');
+});
+
+test('v2.11 review: a strength the CV already names is not repeated in the stories line', () => {
+  const lines = cvReview({ top: [{ code: 'JUD', name: 'Judgment' }], storySays: [{ code: 'ORI', name: 'Originality / Creativity' }, { code: 'ZES', name: 'Zest / Vitality' }],
+    cv: { read: true, missing: [], says: [{ code: 'ORI', name: 'Originality / Creativity' }], fields: [] } });
+  assert.deepEqual(lines, ['You see yourself first as Judgment.', 'Your CV shows your top strengths.',
+    'Your CV says Creativity about you, and you did not put it on top.', 'Your stories show Zest, and you did not put it on top.']);
+});
+
+test('v2.11 LinkedIn lines: kept apart from the CV, with their own line in the review', () => {
+  const a = PEOPLE.a.direction;
+  const text = withV211('a', [
+    'Strength: Zest | LinkedIn: posts every week about a running club she started',
+    'Strength: Humor | Wrote the quarterly newsletter jokes column',
+  ].join('\n'));
+  const r = strengthResults(withSummary(a, readReply(text, { direction: a, at: AT }).data));
+  assert.deepEqual(r.cv.linkedin.map((x) => x.code), ['ZES']);
+  assert.equal(r.cv.linkedin[0].line, 'posts every week about a running club she started');
+  assert.ok(!r.cv.says.some((x) => x.code === 'ZES'), 'a LinkedIn line is not "your CV says"');
+  assert.ok(r.cv.says.some((x) => x.code === 'HUM'));
+  const lines = cvReview(r);
+  assert.ok(lines.includes('Your LinkedIn shows Zest, and your CV does not.'), lines.join(' | '));
+  const both = cvReview({ top: [{ code: 'JUD', name: 'Judgment' }], storySays: [{ code: 'ORI', name: 'Originality / Creativity' }, { code: 'EQU', name: 'Equity / Fairness' }],
+    cv: { read: true, missing: [], says: [], linkedin: [{ code: 'ORI', name: 'Originality / Creativity' }], fields: [] } });
+  assert.ok(both.includes('Your stories show Fairness, and you did not put it on top.'), 'LinkedIn already named Creativity: ' + both.join(' | '));
+});
+
+test('v2.11 Answered: what the person asked their AI reaches the results, and needs both parts', () => {
+  const a = PEOPLE.a.direction;
+  const text = withV211('a', [
+    'Answered: Is the workshop a hobby or something serious? | answer: More than a hobby: it is where you teach.',
+    'Answered: A question with no answer',
+    'Answered: One | answer: a',
+    'Answered: Two | answer: b',
+  ].join('\n'));
+  const got = readReply(text, { direction: a, at: AT });
+  assert.equal(got.ok, true);
+  assert.equal(got.data.answered.length, 2, 'two at most, and one without an answer is left out');
+  assert.ok(got.dropped >= 1);
+  const r = strengthResults(withSummary(a, got.data));
+  assert.equal(r.answered[0].q, 'Is the workshop a hobby or something serious?');
+  assert.equal(r.answered[0].a, 'More than a hobby: it is where you teach.');
+  assert.ok(summaryPrompt(a).includes('Answered: <a question I asked you> | answer: <your answer'));
+});
+
+test('v2.11 review: the first strengths include everyone tied with the third, never cut by the alphabet', () => {
+  const top = [{ code: 'KIN', name: 'Kindness', place: 1 }, { code: 'EQU', name: 'Equity / Fairness', place: 2 }, { code: 'GRA', name: 'Gratitude', place: 2 }, { code: 'INT', name: 'Integrity', place: 2 }, { code: 'HOP', name: 'Hope', place: 5 }];
+  const lines = cvReview({ top, storySays: [], cv: { read: true, missing: top.slice(0, 3), says: [], fields: [] } });
+  assert.equal(lines[0], 'You see yourself first as Kindness, Fairness, Gratitude and Honesty.');
+  assert.equal(lines[1], 'Your CV shows Honesty and Hope, but not Kindness, Fairness or Gratitude.');
+  assert.equal(cvReview({ top: top.slice(0, 2), storySays: [], cv: { read: true, missing: top.slice(0, 1), says: [], fields: [] } })[1], 'Your CV shows Fairness, but not Kindness.');
+});
+
+test('v2.11 "Where I am now": an emptied field stays empty through a sync join', () => {
+  const cvSaid = { at: AT, now: { live: 'Lima, Peru' } };
+  const base = { summary: cvSaid, now: { live: 'Lima', upd: '2026-12-09T10:00:00.000Z' } };
+  const mine = { summary: cvSaid, now: { live: '', upd: '2026-12-10T10:00:00.000Z', cleared: { live: true } } };
+  const other = { summary: cvSaid, now: { live: 'Lima', upd: '2026-12-09T10:00:00.000Z' } };
+  for (const joined of [mergeDirection(base, mine, other), mergeDirection(base, other, mine, false)]) {
+    assert.equal(joined.now.cleared.live, true);
+    assert.equal(nowView(joined).find((f) => f.key === 'live').text, '', 'the CV does not come back');
+  }
+});
+
+test('v2.11 review fixes: LinkedIn is not the CV, a CV line wins, many ties are counted, the AI\'s yes is kept', () => {
+  const a = PEOPLE.a.direction;
+  const read = (extra) => strengthResults(withSummary(a, readReply(withV211('a', extra), { direction: a, at: AT }).data));
+  const one = strengthResult(a).ranked[0].code; // her number 1
+  // A top strength only LinkedIn shows is still missing from the CV, with LinkedIn as the reason when her AI gave none.
+  const gap = read('').cv.missing.find((x) => !x.why) || read('').cv.missing[0];
+  assert.ok(gap, 'her CV leaves out a top strength');
+  const li = read(`Strength: ${STRENGTH_NAMES[gap.code]} | LinkedIn: volunteer treasurer of a sewing cooperative`);
+  const miss = li.cv.missing.find((x) => x.code === gap.code);
+  assert.ok(miss, 'still in "In you, not in your CV"');
+  assert.ok(miss.why, 'with a reason');
+  // With no "CV misses" line from her AI, LinkedIn is the reason given.
+  const bare = strengthResults(withSummary(a, readReply(withV211('a', `Strength: ${STRENGTH_NAMES[gap.code]} | LinkedIn: volunteer treasurer of a sewing cooperative`).replace(/^CV misses:.*$/gim, ''), { direction: a, at: AT }).data));
+  assert.equal(bare.cv.missing.find((x) => x.code === gap.code).why, 'Only your LinkedIn shows it: volunteer treasurer of a sewing cooperative');
+  assert.ok(!cvReview(li).includes('Your CV shows your top strengths.'));
+  // The same strength on LinkedIn and in the CV: the CV line wins, in either order.
+  for (const lines of [['Strength: Humor | LinkedIn: posts jokes weekly', 'Strength: Humor | Wrote the jokes column'], ['Strength: Humor | Wrote the jokes column', 'Strength: Humor | LinkedIn: posts jokes weekly']]) {
+    const r = read(lines.join('\n'));
+    assert.ok(r.cv.says.some((x) => x.code === 'HUM' && x.line === 'Wrote the jokes column'), lines.join(' / '));
+    assert.ok(!r.cv.linkedin.some((x) => x.code === 'HUM'));
+  }
+  // Other ways an AI marks a LinkedIn line.
+  for (const mark of ['(LinkedIn) ', 'From LinkedIn: ', 'Linkedin profile: ', 'From my LinkedIn - ']) {
+    const r = read(`Strength: Zest | ${mark}runs a weekly club`);
+    assert.deepEqual(r.cv.linkedin.map((x) => [x.code, x.line]), [['ZES', 'runs a weekly club']], mark);
+  }
+  // Many ties: the number 1 group is named, the rest counted.
+  const top = [{ code: 'HUM', name: 'Humor', place: 1 }, ...['APP', 'KIN', 'LEA', 'LER', 'ORI', 'SIQ', 'SPI'].map((c) => ({ code: c, name: STRENGTH_NAMES[c], place: 2 }))];
+  assert.equal(cvReview({ top, storySays: [], cv: {} })[0], 'You see yourself first as Humor, with 7 more tied at number 2.');
+  assert.equal(cvReview({ top: top.slice(0, 5), storySays: [], cv: {} })[0], 'You see yourself first as Humor, Appreciation of beauty, Kindness, Leadership and Love of Learning.', 'five are all named');
+  const six = ['APP', 'KIN', 'LEA', 'LER', 'ORI', 'SIQ'].map((c) => ({ code: c, name: STRENGTH_NAMES[c], place: 1 }));
+  assert.equal(cvReview({ top: six, storySays: [], cv: {} })[0], 'You see yourself first as 6 strengths tied at number 1.');
+  const missing8 = cvReview({ top, storySays: [], cv: { read: true, missing: top.slice(1), says: [], fields: [] } });
+  assert.equal(missing8[1], 'Your CV shows Humor, but not Appreciation of beauty, Kindness, Leadership or 4 more.');
+  const none = cvReview({ top, storySays: [], cv: { read: true, missing: top, says: [], fields: [] } });
+  assert.equal(none[0], 'You see yourself first as Humor, with 7 more tied at number 2, and your CV shows none of them.');
+  // His AI said yes: it does not pull apart, even with none of it in the top. Its no, with one in the top, names it.
+  const yes = read('Field: Shipping | rewards: Prudence | fit: yes | assumption: Shipping rewards care');
+  assert.equal(yes.cv.fields[0].apart, false);
+  const no = read(`Field: Trading | rewards: ${STRENGTH_NAMES[one]}, Bravery | fit: no | assumption: Trading rewards nerve`);
+  const noLine = cvReview(no).find((l) => l.startsWith('Trading usually rewards'));
+  assert.ok(noLine && noLine.includes('is in your top 5, yet your AI sees a gap'), noLine);
+});
+
+test('v2.11 after round 4: a field that fits is said too, and the prompt digs into what the person said', () => {
+  const a = PEOPLE.a.direction;
+  const one = strengthResult(a).ranked[0].code;
+  const r = strengthResults(withSummary(a, readReply(withV211('a', `Field: Research | rewards: ${STRENGTH_NAMES[one]}, Prudence | fit: yes | assumption: Research rewards patience`), { direction: a, at: AT }).data));
+  const lines = cvReview(r);
+  assert.ok(lines.some((l) => /^Research usually rewards .+, which fits how you see yourself\. That is an assumption to check\.$/.test(l)), lines.join(' | '));
+  const p = summaryPrompt(a);
+  assert.ok(!p.includes('what would feel safe, for whom'), 'no stock question to copy');
+  assert.ok(p.includes('Ask what would feel safe only if I named money or risk.'));
+  assert.ok(p.includes('as an assumption to plan for, never as a weakness'));
 });

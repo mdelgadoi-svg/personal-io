@@ -8,5 +8,7 @@
   as packed by shaack for cm-chessboard. Creative Commons Attribution-ShareAlike 3.0 Unported
   (CC BY-SA 3.0). The file keeps its own license note.
 - `fonts/roboto.woff2`: Roboto. SIL Open Font License (see `fonts/OFL.txt`).
+- `js/vendor/pdfjs/`: PDF.js 4.10.38 by Mozilla (the legacy build of `pdfjs-dist`), used only to read the
+  text of a CV or LinkedIn PDF on the device. Apache License 2.0 (see `js/vendor/pdfjs/LICENSE`).
 
 The computer chess player (`js/games.js`), the board, and Sudoku are our own code.

@@ -6,6 +6,7 @@ import { load, save, newId, exportBackup, readBackup, normalize, onSave, getSync
 import * as AI from './ai.js';
 import * as G from './google.js';
 import * as Play from './play.js';
+import * as Docs from './docs.js';
 
 let state = load();
 const ui = { planDay: null, goalFilter: null, showDone: false, open: { both: true, urgent: true, important: false, nice: false } };
@@ -2348,7 +2349,7 @@ function goingStateLine() {
   if (hasUltimate()) return `Ultimate goal: ${esc(shortText(a.ultimate.text, 90))}`;
   const told = futureTold();
   if (told) return `${told} of 3 stories told.`;
-  return R.strengthResults(dirNow()).ready ? 'Next. About 30 minutes, with a short talk with your AI.' : 'Best after My strengths. About 30 minutes.';
+  return R.strengthResults(dirNow()).ready ? 'Next. About 45 minutes, with a short talk with your AI.' : 'Best after My strengths. About 45 minutes.';
 }
 function worldStateLine() {
   const v = R.assessment(dirNow());
@@ -2452,11 +2453,48 @@ function showCopyBox(text, title) {
   if (box) { box.focus(); box.select(); }
 }
 
-const step = (n, done, title, text, action) => `<li class="dir-step${done ? ' is-done' : ''}">
+const step = (n, done, title, text, action, id = '') => `<li class="dir-step${done ? ' is-done' : ''}"${id ? ` id="${id}"` : ''}>
       <span class="dir-step-n" aria-hidden="true">${done ? STEP_ICON : n}</span>
       <div class="dir-step-text"><h3>${title}</h3><p>${text}</p></div>
       <div class="dir-step-act">${action}</div>
     </li>`;
+
+// v2.11: his CV and LinkedIn as files. The app reads their text on this device and puts it in the
+// prompt he copies; it is kept on this device only (never synced), until he removes it.
+const CV_FILES_KEY = 'personal-io:cv-files';
+const DOC_KINDS = [
+  { kind: 'cv', add: 'Add my CV', what: 'Your CV', hint: 'PDF, Word or text.' },
+  { kind: 'linkedin', add: 'Add my LinkedIn', what: 'Your LinkedIn', hint: 'Optional. On LinkedIn: your profile, More, Save to PDF.' },
+];
+function cvFiles() {
+  if (!ui.cvFiles) { try { ui.cvFiles = JSON.parse(localStorage.getItem(CV_FILES_KEY) || '{}') || {}; } catch { ui.cvFiles = {}; } }
+  return ui.cvFiles;
+}
+function setCvFile(kind, file) {
+  const all = { ...cvFiles() };
+  if (file) all[kind] = file; else delete all[kind];
+  try { localStorage.setItem(CV_FILES_KEY, JSON.stringify(all)); } catch { /* kept for this visit only */ }
+  ui.cvFiles = all;
+}
+function docsHTML() {
+  const files = cvFiles();
+  const row = (k) => {
+    const f = files[k.kind];
+    if (!f) {
+      return `<li class="doc-row"><div class="doc-text"><span class="doc-what">${k.what}</span><span class="doc-hint">${k.hint}</span></div>
+        <label class="btn btn-small doc-add">${k.add}<input type="file" class="visually-hidden" accept="${Docs.DOC_ACCEPT}" data-doc="${k.kind}"></label></li>`;
+    }
+    const facts = [f.pages ? `${f.pages} page${f.pages === 1 ? '' : 's'}` : '', `${f.words} words`].filter(Boolean).join(', ');
+    return `<li class="doc-row is-in"><div class="doc-text"><span class="doc-what">${k.what}</span><span class="doc-name">${esc(f.name)}</span><span class="doc-hint">${esc(facts)}${f.cut ? '. Only the first part fits in the prompt.' : ''}</span>
+        <details class="res-fold doc-read" data-fold="doc-${k.kind}"${foldOpen(`doc-${k.kind}`)}><summary>What the app read</summary><p class="doc-pre">${esc(f.text.slice(0, 2000))}${f.text.length > 2000 ? '...' : ''}</p></details></div>
+        <button type="button" class="btn-link" data-action="doc-remove" data-kind="${k.kind}">Remove</button></li>`;
+  };
+  return `<div class="dir-docs" id="dir-docs">
+      <ul class="doc-list">${DOC_KINDS.map(row).join('')}</ul>
+      <p class="dir-note">${ui.docBusy ? 'Reading the file...' : 'Read on this device. Only its text goes into the prompt you copy, and it stays here until you remove it.'}</p>
+      <div><button type="button" class="btn btn-small${files.cv && !R.strengthResults(dirNow()).cv.read ? ' btn-dark' : ''}" data-action="copy-summary-prompt">Copy the prompt</button></div>
+    </div>`;
+}
 
 function renderDirection() {
   const d = dirNow();
@@ -2466,20 +2504,23 @@ function renderDirection() {
   const res = R.strengthResults(d);
   const cvDone = s.made && res.cv.read && !res.cv.old;
   const tooFew = !!d.doneAt && !s.ready;
-  const quizText = tooFew ? 'A few more answers are needed. Skipped statements are fine, just not most of them.'
+  const quizText = tooFew ? 'A few more answers are needed.'
     : d.doneAt ? 'Done. You can change any answer.'
     : d.startedAt || answeredCount() ? `Page ${(d.page || 0) + 1} of ${pages}. Pause any time; it is all saved.`
-      : '96 short statements on 12 pages, about 12 minutes. No answer is required.';
+      : '96 short statements on 12 pages, about 12 minutes.';
   const quizBtn = tooFew ? '<button type="button" class="btn btn-small btn-dark" data-action="sq-change">Answer more</button>'
     : d.doneAt ? '<button type="button" class="btn btn-small" data-action="sq-change">Change answers</button>'
     : `<button type="button" class="btn btn-small btn-dark" data-action="sq-start">${d.startedAt || answeredCount() ? 'Continue' : 'Start'}</button>`;
   const storyText = told === 3 ? 'All three told.' : told ? `${told} of 3 told. Say them out loud, the app writes them down.` : 'Three short moments from your life, said out loud. The app writes them down.';
+  const files = cvFiles();
   const cvText = !s.ready ? 'After the questionnaire. Your own AI reads your CV, and only short lines come back.'
     : s.stale ? 'You took the questionnaire again. Do it again so your results match.'
     : cvDone ? 'Done. You can do it again any time.'
-    : s.made ? 'No CV came through. Copy the prompt again and paste your CV under it in your AI.'
-    : 'Through your own AI: copy the prompt, paste it there with your CV under it, then paste its answer here. Your CV is never saved.';
-  const cvBtn = s.ready ? '<button type="button" class="btn btn-small" data-action="copy-summary-prompt">Copy the prompt</button>' : '';
+    : s.made ? 'No CV came through. Add it here, copy the prompt again, and paste the new answer.'
+    : files.cv ? 'Copy the prompt to your AI. It may ask you a few questions first. Then paste its answer here.'
+    : 'Add your CV here, then copy the prompt to your AI. It may ask you a few questions first.';
+  // The button to copy the prompt sits under the file rows (v2.11): the CV first, then the prompt.
+  const cvBtn = '';
   return `<div class="plan life dir">
     <a class="dir-back btn-link" href="#goals">${BACK_ICON}<span>Life Planning</span></a>
     <h1 class="plan-title">My strengths</h1>
@@ -2490,6 +2531,7 @@ function renderDirection() {
       ${step(2, told === 3, 'Three stories', storyText, `<a class="btn btn-small" href="#stories">${told === 3 ? 'Edit' : told ? 'Continue' : 'Tell them'}</a>`)}
       ${step(3, cvDone, 'Your CV', cvText, cvBtn)}
     </ol>
+    ${s.ready ? docsHTML() : ''}
     ${s.ready ? pasteBoxHTML('summary') : ''}
     ${s.ready ? '<div class="dir-go"><a class="btn btn-dark" href="#results">See my results</a></div>'
       : `<p class="dir-note dir-go">${tooFew ? 'A few more answers are needed to see your results.' : 'Your results come after the questionnaire.'}</p>`}
@@ -2501,6 +2543,16 @@ const dateWord = (iso) => {
   return t && !Number.isNaN(t.getTime()) ? fmtDay(R.toDateKey(t), { month: 'short', day: 'numeric', year: 'numeric' }) : '';
 };
 const backTo = (hash, word) => `<a class="dir-back btn-link" href="#${hash}">${BACK_ICON}<span>${word}</span></a>`;
+
+// What he types in "Where I am now" is kept on this device until he saves or cancels, so a reload or a
+// closed tab never loses it (v2.11). Never synced.
+const NOW_DRAFT_KEY = 'personal-io:now-draft';
+function nowDraftKept() {
+  try { const x = JSON.parse(localStorage.getItem(NOW_DRAFT_KEY) || 'null'); return x && typeof x === 'object' ? x : null; } catch { return null; }
+}
+function keepNowDraft(draft) {
+  try { if (draft) localStorage.setItem(NOW_DRAFT_KEY, JSON.stringify(draft)); else localStorage.removeItem(NOW_DRAFT_KEY); } catch { /* kept for this visit */ }
+}
 
 // "Where I am now": his three fields (what his CV said fills in the rest) and one note for his AI.
 // What he types is kept through any redraw until he saves (ui.nowDraft).
@@ -2527,14 +2579,20 @@ function renderGoing() {
   const d = dirNow();
   const view = R.nowView(d);
   const filled = view.filter((f) => f.text).length;
-  const nowDone = filled === view.length || !!(d.now && d.now.upd);
+  // Done once he saved it himself: what the CV filled in still needs his look (v2.11).
+  const nowDone = !!(d.now && (d.now.upd || d.now.checked));
+  const nowDraft = !ui.nowOpen && nowDraftKept();
   const told = futureTold();
   const a = hasUltimate() ? d.analysis : null;
-  const nowText = nowDone ? 'Done. You can change it.'
-    : filled ? `${filled} of 3 filled in${view.some((f) => f.from === 'cv') ? ', from your CV' : ''}. Check it and add the rest.`
-      : 'Where you live, what you do now and what you did before. Your CV fills in what it can.';
+  const stale = !!a && R.directionStale(d);
+  const nowText = nowDraft ? 'Your draft is kept. Open it to finish.'
+    : nowDone ? 'Done. You can change it.'
+      : filled === view.length && view.every((f) => f.from === 'cv') ? 'Filled in from your CV. Check it and save.'
+        : filled ? `${filled} of 3 filled in${view.some((f) => f.from === 'cv') ? ', from your CV' : ''}. Check it and add the rest.`
+          : 'Where you live, what you do now and what you did before. Your CV fills in what it can.';
   const storyText = told === 3 ? 'All three told.' : told ? `${told} of 3 told.` : 'In 5 to 10 years, in 2 to 3 years and in 3 to 6 months. 150 to 1000 words each, said out loud or typed.';
-  const dirText = a ? 'Done. You can do it again any time.'
+  const dirText = stale ? 'Your stories or where you are now changed after this. Do it again so it matches.'
+    : a ? 'Done. You can do it again any time.'
     : 'Your AI interviews you (a few rounds of questions) and closes with one ultimate goal. Copy the prompt, talk it through there, then paste its answer here.';
   const h = (a && a.horizons) || {};
   const list = (xs) => `<ul class="res-list">${xs.map((x) => `<li><span class="res-line">${esc(x.text)}</span></li>`).join('')}</ul>`;
@@ -2553,10 +2611,10 @@ function renderGoing() {
     ${circleFigureHTML(2)}
     <p class="dir-lede">Where you are now, where you want to be, and one ultimate goal. Three steps.</p>
     <ol class="dir-steps">
-      ${step(1, nowDone, 'Where I am now', nowText, ui.nowOpen ? '' : `<button type="button" class="btn btn-small${nowDone ? '' : ' btn-dark'}" data-action="now-open">${filled ? 'Change' : 'Fill it in'}</button>`)}
+      ${step(1, nowDone, 'Where I am now', nowText, ui.nowOpen ? '' : `<button type="button" class="btn btn-small${nowDone ? '' : ' btn-dark'}" data-action="now-open">${nowDraft ? 'Open my draft' : nowDone ? 'Change' : filled ? 'Check it' : 'Fill it in'}</button>`)}
       ${ui.nowOpen ? `<li class="dir-step-form">${nowFormHTML()}</li>` : ''}
       ${step(2, told === 3, 'Three stories about your future', storyText, `<a class="btn btn-small${nowDone && told < 3 ? ' btn-dark' : ''}" href="#future">${told === 3 ? 'Edit' : told ? 'Continue' : 'Tell them'}</a>`)}
-      ${step(3, !!a, 'Find my direction', dirText, `<button type="button" class="btn btn-small${told === 3 && !a ? ' btn-dark' : ''}" data-action="copy-direction-prompt">Copy the prompt</button>`)}
+      ${step(3, !!a && !stale, 'Find my direction', dirText, `<button type="button" class="btn btn-small${told === 3 && (!a || stale) ? ' btn-dark' : ''}" data-action="copy-direction-prompt">Copy the prompt</button>`, 'going-step3')}
     </ol>
     ${pasteBoxHTML('direction')}
     ${result}
@@ -2710,52 +2768,81 @@ function renderResults() {
   const res = see.result;
   const flagged = res.flags.some((f) => ['incomplete', 'low_effort', 'yes_saying', 'no_saying', 'too_fast'].includes(f));
   const notes = [
+    res.flags.includes('mixed') ? 'Some of your answers point in opposite directions, like agreeing with a statement and also with its opposite. Read this with care, and take it again when you have a calm 15 minutes.' : '',
     flagged ? 'Some answers suggest the questionnaire may not have caught you well this time (many answers alike, many skipped, or very fast). Read this with care, and take it again whenever you like.' : '',
     res.low_modesty_note ? 'You describe your strengths modestly, so read these as a comparison between your own strengths.' : '',
   ].filter(Boolean);
+  const place = (n) => `<span class="res-place" aria-hidden="true">${n}</span>`;
+  const nameAt = (x) => `${esc(x.name)}${x.place ? ` <span class="dir-src">number ${x.place}</span>` : ''}`;
+  const row = (head, text) => `<li><span class="res-name">${head}</span>${text ? `<span class="res-line">${esc(text)}</span>` : ''}</li>`;
+  const storySays = r.storySays.length ? `<h3 class="res-sub">Your stories show this, and you did not put it on top</h3>
+      <ul class="res-list">${r.storySays.map((x) => row(nameAt(x), `"${x.quote}"`)).join('')}</ul>` : '';
 
-  // 1. The top strengths, what each one means, and how it shows in his life once his Claude wrote it.
+  // 1. How he sees himself: the top places, numbered by score (a shared number is a tie), then all 24.
   const top = r.top.map((x) => `<li class="res-item">
-      <h3>${esc(x.name)}</h3>
+      <div class="res-head">${place(x.place)}<h3><span class="visually-hidden">Number ${x.place}: </span>${esc(x.name)}</h3><span class="res-score">${esc(R.scoreText(x.score))}</span></div>
       <p class="res-mean">${esc(x.meaning)}</p>
       ${x.about && (x.about.life || x.about.good || x.about.watch) ? `<details class="res-fold res-life" data-fold="life-${esc(x.code)}"${foldOpen(`life-${x.code}`)}><summary>How it shows in your life</summary><dl>
         ${ABOUT_PARTS.filter(([k]) => k !== 'what' && x.about[k]).map(([k, label]) => `<dt>${label}</dt><dd>${esc(x.about[k])}</dd>`).join('')}
       </dl></details>` : ''}
     </li>`).join('');
+  const all = `<details class="res-fold dir-all" data-fold="all"${foldOpen('all')}><summary>All 24, by score</summary>
+      <ol class="res-all">${r.ranked.map((x) => `<li${x.place <= R.TOP_PLACES ? ' class="is-top"' : ''}>${place(x.place)}<span class="res-all-name">${esc(x.name)}</span><span class="dir-level">${esc(R.scoreText(x.score))}</span></li>`).join('')}</ol>
+      <p class="dir-note">Scores compare your strengths with each other, not with other people. Close scores can swap places if you take it again.</p></details>`;
   const claudeNote = r.stale ? 'You took the questionnaire again. Do step 3 again with your AI so the rest matches.'
     : !r.made ? 'Your own AI can add how each one shows in your life, and read your CV: step 3 on My strengths.' : '';
 
-  // 2. The CV and the strengths.
+  // 2. His CV and him: the plain review, then each part.
   const cv = r.cv;
-  const row = (name, text) => `<li><span class="res-name">${esc(name)}</span>${text ? `<span class="res-line">${esc(text)}</span>` : ''}</li>`;
   const skill = (h) => `<li><span class="res-name">${esc(h.skill)}</span><span class="dir-src">${esc(h.name)}</span>${h.line ? `<span class="res-line">${esc(h.line)}</span>` : ''}</li>`;
-  const cvHTML = cv.read ? `
-      <h3 class="res-sub">What your CV shows</h3>
-      <ul class="res-list">${cv.shows.map((x) => row(x.name, x.line)).join('')}</ul>
-      ${cv.missing.length ? `<h3 class="res-sub">What your CV does not show</h3>
-        <p class="res-alert">Your CV does not show ${esc(andList(cv.missing.map((x) => x.name)))}. You may not be selling yourself well here.</p>
-        ${cv.missing.some((x) => x.why) ? `<ul class="res-list">${cv.missing.filter((x) => x.why).map((x) => (cv.missing.length === 1 ? `<li><span class="res-line">${esc(x.why)}</span></li>` : row(x.name, x.why))).join('')}</ul>` : ''}` : ''}
-      ${cv.old ? `<p class="dir-note">These lines are from an earlier step. To see what your CV does not show, and your hard and soft skills, do step 3 again.</p>
-        <div><button type="button" class="btn btn-small" data-action="cv-go">Copy the prompt for my CV</button></div>` : ''}
-      ${cv.hard.length ? `<h3 class="res-sub">Hard skills</h3><ul class="res-list">${cv.hard.map(skill).join('')}</ul>` : ''}
-      ${cv.soft.length ? `<h3 class="res-sub">Soft skills</h3><ul class="res-list">${cv.soft.map(skill).join('')}</ul>` : ''}`
-    : `<p class="dir-note">No CV here yet. Your own AI reads it, and only short lines come back. Your CV is never saved.</p>
+  const review = R.cvReview(r);
+  const inTop = (f) => (f.fits ? `${f.fits} of these ${f.fits === 1 ? 'is' : 'are'} in your top ${R.TOP_PLACES}.` : `None of these is in your top ${R.TOP_PLACES}${f.target ? ' yet' : ''}.`);
+  const fieldLine = (f) => (f.apart && !f.target ? `${inTop(f)}${f.fits ? ' Your AI still sees a gap.' : ''} Why this field? Something here may be missing.`
+    : !f.target && f.fit === 'yes' && !f.fits ? `${inTop(f).slice(0, -1)}, yet your AI sees a fit.` : inTop(f));
+  const fieldHTML = (f) => `<li><span class="res-name">${f.target ? '<span class="dir-src">Where you want to go</span> ' : ''}${esc(f.text)}</span>
+      <span class="res-line">Usually rewards ${f.rewards.map((x) => `${esc(x.name)}${x.place ? ` (your number ${x.place})` : ''}`).join(', ')}.</span>
+      ${f.assumption ? `<span class="res-line"><span class="res-tag">Assumption</span> ${esc(f.assumption)}</span>` : ''}
+      <span class="res-line">${fieldLine(f)}</span></li>`;
+  const cvHTML = cv.read && !cv.old ? `
+      ${review.length ? `<p class="res-review">${review.map(esc).join(' ')}</p>` : ''}
+      ${cv.missing.length ? `<h3 class="res-sub">In you, not in your CV</h3>
+        <p class="res-alert">You may not be selling yourself well here.</p>
+        <ul class="res-list">${cv.missing.map((x) => row(nameAt(x), x.why)).join('')}</ul>` : ''}
+      ${cv.says.length ? `<h3 class="res-sub">Your CV says this, and you don't</h3>
+        <p class="res-lead">Your CV shows these, but you did not put them on top.</p>
+        <ul class="res-list">${cv.says.map((x) => row(nameAt(x), x.line)).join('')}</ul>` : ''}
+      ${cv.linkedin.length ? `<h3 class="res-sub">Your LinkedIn shows this, and your CV does not</h3>
+        <ul class="res-list">${cv.linkedin.map((x) => row(nameAt(x), x.line)).join('')}</ul>` : ''}
+      ${cv.fields.length ? `<h3 class="res-sub">Your work and your strengths</h3>
+        <p class="res-lead">What your AI assumes your field rewards, next to how you ranked yourself.</p>
+        <ul class="res-list">${cv.fields.map(fieldHTML).join('')}</ul>` : ''}
+      <div class="res-folds">
+        ${cv.shows.length ? `<details class="res-fold" data-fold="cv-shows"${foldOpen('cv-shows')}><summary>Everything your CV shows</summary>
+          <ul class="res-list">${cv.shows.map((x) => row(nameAt(x), x.line)).join('')}</ul></details>` : ''}
+        ${cv.hard.length || cv.soft.length ? `<details class="res-fold" data-fold="cv-skills"${foldOpen('cv-skills')}><summary>Skills from your CV</summary>
+          ${cv.hard.length ? `<h4 class="res-mini">Hard skills</h4><ul class="res-list">${cv.hard.map(skill).join('')}</ul>` : ''}
+          ${cv.soft.length ? `<h4 class="res-mini">Soft skills</h4><ul class="res-list">${cv.soft.map(skill).join('')}</ul>` : ''}</details>` : ''}
+      </div>`
+    : cv.read ? `<ul class="res-list">${cv.shows.map((x) => row(nameAt(x), x.line)).join('')}</ul>
+      <p class="dir-note">These lines are from an earlier step. To see what your CV does not show, and what it says that you don't, do step 3 again.</p>
+      <div><button type="button" class="btn btn-small" data-action="cv-go">Go to step 3</button></div>`
+    : `<p class="dir-note">No CV here yet. Add it on step 3 and your AI will compare it with how you see yourself.</p>
       <div><button type="button" class="btn btn-small" data-action="cv-go">Add my CV</button></div>`;
 
-  // 3. More, folded.
-  const claude = r.made && (r.paragraph || r.personality) ? `<details class="res-fold" data-fold="claude"${foldOpen('claude')}><summary>What your AI sees in you</summary>
+  // 3. What his AI sees, and the questions it asked before answering.
+  const aiHTML = r.made && (r.paragraph || r.personality || r.asked.length || r.answered.length) ? `<section class="res-part">
+      <h2 class="pl-head">What your AI sees</h2>
       ${r.paragraph ? `<p class="dir-par">${esc(r.paragraph)}</p>` : ''}${r.personality ? `<p class="dir-par">${esc(r.personality)}</p>` : ''}
-    </details>` : '';
+      ${r.asked.length || r.answered.length ? `<div class="res-folds"><details class="res-fold" data-fold="asked"${foldOpen('asked')}><summary>${r.asked.length && r.answered.length ? 'Questions between you and your AI' : r.asked.length ? 'Questions your AI asked you' : 'What you asked your AI'}</summary>
+        ${r.asked.length ? `<ul class="res-list">${r.asked.map((x) => row(esc(x.q), x.a ? `You said: ${x.a}` : '')).join('')}</ul>` : ''}
+        ${r.answered.length ? `${r.asked.length ? '<h4 class="res-mini">What you asked your AI</h4>' : ''}<ul class="res-list">${r.answered.map((x) => row(esc(x.q), `Your AI said: ${x.a}`)).join('')}</ul>` : ''}</details></div>` : ''}
+    </section>` : '';
+
+  // 4. More, folded.
   const from = `<details class="res-fold" data-fold="from"${ui.dirAdd ? ' open' : foldOpen('from')}><summary>Where each one shows up</summary>
       <ul class="dir-list">${r.evidence.map((c) => `<li><h3>${esc(R.STRENGTH_NAMES[c])}</h3>${evidenceHTML(R.summaryEvidence(d, c))}</li>`).join('')}</ul>
       ${mineFormHTML('strength', see.mineLeft.strength, r.addable)}
     </details>`;
-  const tierOf = (tier) => Object.entries(res.strengths).filter(([, v]) => v.tier === tier)
-    .map(([c, v]) => [R.STRENGTH_NAMES[c], R.STRENGTH_LEVEL_WORDS[v.level]]).sort((a, b) => a[0].localeCompare(b[0]));
-  const tierHTML = (title, rows) => (rows.length ? `<h4>${title}</h4><ul>${rows.map(([n, l]) => `<li><span>${esc(n)}</span><span class="dir-level">${esc(l)}</span></li>`).join('')}</ul>` : '');
-  const all = `<details class="res-fold dir-all" data-fold="all"${foldOpen('all')}><summary>All 24 strengths</summary>
-      ${tierHTML('Core', tierOf('top'))}${tierHTML('Supporting', tierOf('middle'))}${tierHTML('Less used', tierOf('bottom'))}
-      <p class="dir-note">Groups compare your strengths with each other, not with other people.</p></details>`;
   const madeAt = r.made ? new Date(d.summary.at) : null;
   const when = madeAt && !Number.isNaN(madeAt.getTime()) ? fmtDay(R.toDateKey(madeAt), { month: 'short', day: 'numeric', year: 'numeric' }) : '';
   const again = ui.dirAgain
@@ -2767,18 +2854,21 @@ function renderResults() {
     <h1 class="plan-title">Your results</h1>
     ${notes.map((n) => `<p class="dir-note">${n}</p>`).join('')}
     <section class="res-part">
-      <h2 class="pl-head">Your top strengths</h2>
-      <p class="res-lead">From the questionnaire, A to Z.</p>
-      <ul class="res-top">${top}</ul>
+      <h2 class="pl-head">How you see yourself</h2>
+      <p class="res-lead">From your answers, the strengths most like you. A shared number is a tie.</p>
+      <ol class="res-top">${top}</ol>
+      ${storySays}
+      ${all}
       ${claudeNote ? `<p class="dir-note">${claudeNote}</p>` : ''}
     </section>
     <section class="res-part">
-      <h2 class="pl-head">Your CV and your strengths</h2>
+      <h2 class="pl-head">Your CV and you</h2>
       ${cvHTML}
     </section>
+    ${aiHTML}
     <section class="res-part">
       <h2 class="pl-head">More</h2>
-      <div class="res-folds">${claude}${from}${all}</div>
+      <div class="res-folds">${from}</div>
       ${r.lessUsed.length ? `<p class="dir-note dir-less">Less used for now: ${esc(r.lessUsed.join(', '))}. Not weaknesses. Something to keep in mind before you choose a direction.</p>` : ''}
     </section>
     ${r.made || cv.read ? `${r.made ? `<p class="dir-when">${when ? `From your AI, ${esc(when)}.` : 'From your AI.'}</p>` : ''}<p class="dir-notice">${esc(r.notice)}</p>` : ''}
@@ -2800,7 +2890,7 @@ function renderStrengths() {
   const rows = pages[page].map((p) => {
     const text = R.strengthItemText(items.get(p).t);
     const btns = SCALE_WORDS.map((w, i) => `<button type="button" class="sq-dot" data-action="sq-answer" data-pos="${p}" data-v="${i + 1}" aria-pressed="${answers[p] === i + 1}" aria-label="${i + 1}, ${w}">${i + 1}</button>`).join('');
-    return `<li class="sq-item">
+    return `<li class="sq-item" id="sqi-${p}">
       <p class="sq-text" id="sq-${p}">${esc(text)}</p>
       <div class="sq-scale" role="group" aria-labelledby="sq-${p}">${btns}</div>
       <div class="sq-ends" aria-hidden="true"><span>Not at all</span><span>Completely</span></div>
@@ -2812,8 +2902,9 @@ function renderStrengths() {
       <a class="btn-link" href="#direction">Stop for now</a>
     </div>
     <div class="sq-bar" role="progressbar" aria-label="Questionnaire" aria-valuemin="1" aria-valuemax="${pages.length}" aria-valuenow="${page + 1}"><span style="width:${((page + 1) / pages.length) * 100}%"></span></div>
-    ${page === 0 ? '<p class="sq-how">How well does each one describe you as you are now, not as you wish to be? Go with your first answer. Skip any you like.</p>' : ''}
+    ${page === 0 ? '<p class="sq-how">How well does each one describe you as you are now, not as you wish to be? Go with your first answer. There are no wrong answers.</p>' : ''}
     <ol class="sq-items">${rows}</ol>
+    <p class="sq-msg" id="sq-msg" role="alert" hidden></p>
     <div class="sq-nav">
       ${page > 0 ? '<button type="button" class="btn" data-action="sq-back">Back</button>' : '<span></span>'}
       <button type="button" class="btn btn-dark" data-action="sq-next">${last ? (d.doneAt ? 'Done' : 'See my strengths') : 'Next'}</button>
@@ -2835,7 +2926,7 @@ function storySet() {
 function wordsLine(text) {
   const w = R.futureWords(text);
   const { min, max } = R.FUTURE_WORDS;
-  if (w.short) return `${w.n} ${w.n === 1 ? 'word' : 'words'}. Save opens at ${min}.`;
+  if (w.short) return `${w.n} ${w.n === 1 ? 'word' : 'words'}. Save opens at ${min}. Your draft is kept if you stop here.`;
   if (w.long) return `${w.n} words. ${max} at most, so shorten it a little to save.`;
   return `${w.n} words. Ready to save.`;
 }
@@ -2929,11 +3020,30 @@ const DIRECTION_ACTIONS = {
     if (!d.startedAt) d.startedAt = new Date().toISOString();
     if (d.answers[pos] === v) delete d.answers[pos]; else d.answers[pos] = v;
     el.parentElement.querySelectorAll('.sq-dot').forEach((b) => b.setAttribute('aria-pressed', String(d.answers[pos] === Number(b.dataset.v))));
+    const msg = document.getElementById('sq-msg');
+    // Once the missing ones are marked, clearing an answer marks that statement again.
+    document.getElementById(`sqi-${pos}`)?.classList.toggle('sq-missing', !d.answers[pos] && !!(msg && !msg.hidden));
+    if (msg && !msg.hidden) {
+      const left = document.querySelectorAll('.sq-item.sq-missing').length;
+      if (!left) msg.hidden = true;
+      else msg.textContent = left === 1 ? 'One is not answered yet. Pick the number closest to you.' : `${left} are not answered yet. Pick the number closest to you.`;
+    }
     if (!save(state)) toast('Could not save on this device. Download a backup from Settings.');
   },
   'sq-next': () => {
     if (sqTooSoon()) return;
     const d = dirEdit();
+    // v2.11 (Irina's point, his decision): every statement on the page is answered before Next.
+    // "Stop for now" and Back always work. The ones left are marked, and the first comes into view.
+    const answered = R.cleanStrengthAnswers(d.answers);
+    const left = sqPages()[Math.min(Math.max(d.page || 0, 0), sqPages().length - 1)].filter((p) => !answered[p]);
+    if (left.length) {
+      left.forEach((p) => document.getElementById(`sqi-${p}`)?.classList.add('sq-missing'));
+      const msg = document.getElementById('sq-msg');
+      if (msg) { msg.textContent = left.length === 1 ? 'One is not answered yet. Pick the number closest to you.' : `${left.length} are not answered yet. Pick the number closest to you.`; msg.hidden = false; }
+      document.getElementById(`sqi-${left[0]}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return;
+    }
     const lastPage = sqPages().length - 1;
     if ((d.page || 0) < lastPage) { goSq((d.page || 0) + 1); return; }
     const first = !d.doneAt;
@@ -2992,6 +3102,8 @@ const DIRECTION_ACTIONS = {
     const set = storySet();
     if ((ui[set.idx] || 0) >= set.kinds.length - 1) {
       ui[set.idx] = null;
+      // After the last story about the future: land on step 3, where the interview starts (v2.11).
+      if (set.future && futureTold() === 3) ui.scrollTo = 'going-step3';
       location.hash = set.future ? 'going' : R.strengthResults(dirNow()).ready ? 'results' : 'direction';
       return;
     }
@@ -3007,20 +3119,17 @@ const DIRECTION_ACTIONS = {
     render();
     window.scrollTo(0, 0);
   },
-  'copy-summary-prompt': () => copyPrompt('summary', R.summaryPrompt(dirNow()), 'Copied. Paste it into your AI, then paste your CV under it.'),
+  'copy-summary-prompt': () => (ui.docBusy ? toast('Still reading your file. One moment, then copy.') : copyPrompt('summary', R.summaryPrompt(dirNow(), cvFiles()), cvFiles().cv
+    ? 'Copied, with your CV. Paste it into your AI and answer its questions. Then paste its answer here.'
+    : 'Copied. Paste it into your AI and attach your CV there (or paste it under the prompt). Then paste its answer here.')),
+  'doc-remove': (el) => { setCvFile(el.dataset.kind, null); toast('Removed from this device.'); render(); },
   'copy-direction-prompt': () => copyPrompt('direction', R.directionPrompt(dirNow()), 'Copied. Paste it into your AI and answer its questions. When you say "done", paste its answer here.'),
   'copy-world-prompt': () => copyPrompt('world', R.worldPrompt(dirNow(), state.goals), 'Copied. Paste it into your AI, with your CV under it if you like, then paste its answer here.'),
   'sum-open': (el) => { setPasteKind(el.dataset.kind || 'summary'); ui.sumOpen = true; render(); document.getElementById('sum-text')?.focus(); },
-  'cv-go': async () => {
-    const text = R.summaryPrompt(dirNow());
-    let copied = true;
-    try { await navigator.clipboard.writeText(text); } catch { copied = false; }
-    setPasteKind('summary');
-    ui.sumOpen = true;
-    ui.scrollTo = 'sum-box';
+  // From the results: back to step 3, where the CV is added and the prompt copied.
+  'cv-go': () => {
+    ui.scrollTo = 'dir-docs';
     location.hash = 'direction';
-    if (copied) toast('Copied. Paste it into your AI with your CV under it, then paste its answer here.');
-    else showCopyBox(text, 'Copy this prompt');
   },
   'sum-close': () => { ui.sumOpen = false; ui.sumMsg = ''; ui.sumFix = ''; render(); },
   // Reads what his Claude answered. A broken answer saves nothing: the text stays and a message says why.
@@ -3068,8 +3177,8 @@ const DIRECTION_ACTIONS = {
     catch { showCopyBox(text, 'Copy this note'); }
   },
   // "Where I am now": what he typed wins over what the CV said; a field left as the CV said it stays the CV's.
-  'now-open': () => { ui.nowOpen = true; ui.nowDraft = null; render(); document.getElementById('now-live')?.focus(); },
-  'now-cancel': () => { ui.nowOpen = false; ui.nowDraft = null; render(); },
+  'now-open': () => { ui.nowOpen = true; ui.nowDraft = nowDraftKept(); render(); document.getElementById('now-live')?.focus(); },
+  'now-cancel': () => { ui.nowOpen = false; ui.nowDraft = null; keepNowDraft(null); render(); },
   'now-save': () => {
     const d = dirEdit();
     const view = R.nowView(d);
@@ -3079,6 +3188,14 @@ const DIRECTION_ACTIONS = {
     view.forEach((f) => {
       const v = (document.getElementById(`now-${f.key}`)?.value || '').trim().slice(0, 300);
       if (f.from === 'cv' && v === f.text) return;
+      // Emptying what the CV said keeps it empty (v2.11).
+      if (f.from && !v) {
+        own.cleared = { ...(own.cleared || {}), [f.key]: true };
+        if (own[f.key]) own[f.key] = '';
+        changed = true;
+        return;
+      }
+      if (v && own.cleared && own.cleared[f.key]) { own.cleared = { ...own.cleared }; delete own.cleared[f.key]; changed = true; }
       if ((own[f.key] || '') !== v) { own[f.key] = v; changed = true; }
     });
     const text = (document.getElementById('now-extra')?.value || '').trim().slice(0, 1000);
@@ -3088,7 +3205,11 @@ const DIRECTION_ACTIONS = {
     else if (!ex && text) { own.extra.push({ id: newId(), text, at, upd: at }); changed = true; }
     ui.nowOpen = false;
     ui.nowDraft = null;
-    if (!changed && own.upd) { render(); return; } // nothing new: no save
+    keepNowDraft(null);
+    if (!changed && (own.upd || own.checked)) { render(); return; } // nothing new: no save
+    // Saved with no change (he checked what the CV filled in): step 1 is done, but nothing changed,
+    // so the interview is not out of date (v2.11).
+    if (!changed) { own.checked = at; d.now = own; persist(['Saved.']); return; }
     own.upd = at;
     d.now = own;
     persist(['Saved.']);
@@ -3156,7 +3277,7 @@ document.addEventListener('toggle', (e) => {
 }, true);
 document.addEventListener('input', (e) => {
   if (e.target && e.target.id === 'st-text') keepStoryDraft();
-  if (e.target && /^now-(live|doing|before|extra)$/.test(e.target.id)) { ui.nowDraft = ui.nowDraft || {}; ui.nowDraft[e.target.id.slice(4)] = e.target.value; }
+  if (e.target && /^now-(live|doing|before|extra)$/.test(e.target.id)) { ui.nowDraft = ui.nowDraft || {}; ui.nowDraft[e.target.id.slice(4)] = e.target.value; keepNowDraft(ui.nowDraft); }
   if (e.target && e.target.id === 'sum-text') {
     ui.sumDraft = e.target.value;
     // A new paste: the message about the last one goes away.
@@ -4495,6 +4616,21 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('change', async (e) => {
   const el = e.target;
+  if (el.dataset && el.dataset.doc) {
+    const kind = el.dataset.doc;
+    const file = el.files && el.files[0];
+    if (!file) return;
+    ui.docBusy = (ui.docBusy || 0) + 1; // a count, so a second file still being read keeps "Copy" waiting
+    render();
+    const r = await Docs.readDoc(file);
+    ui.docBusy = Math.max(0, ui.docBusy - 1);
+    if (r.ok) {
+      setCvFile(kind, { name: r.name, text: r.text, words: r.words, pages: r.pages, cut: r.cut, at: new Date().toISOString() });
+      toast(`${kind === 'cv' ? 'Your CV' : 'Your LinkedIn'} is in: ${r.words} words read. Now copy the prompt.`);
+    } else toast(r.message);
+    render();
+    return;
+  }
   if (el.dataset.change === 'plan-due') {
     const t = task(el.dataset.id);
     if (!t || el.value === 'keep') return;
