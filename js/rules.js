@@ -2657,7 +2657,7 @@ export function summaryPrompt(direction, files = {}) {
   return `Help me see my strengths, and how my CV shows them or not. ${papers ? `${papers[0].toUpperCase()}${papers.slice(1)} ${cv && li ? 'are' : 'is'} at the end.` : 'My CV is at the end, if I added it.'}
 
 How to work:
-- Think as long as you need. Then write short: every message to me 100 words at most, each line of the block 25 words at most, and each part of an About line about 12 words. The only exceptions: the block itself is one message, and its Paragraph is 80 to 120 words.
+- Think as long as you need. Then write short: every message to me 100 words at most, each line of the block 25 words at most. The exceptions: the block itself is one message, its Paragraph is 80 to 120 words, and an About line has about 12 words in each part.
 - First, compare how I see myself with what my CV shows. If something does not add up (for example, kindness on top but years in a cutthroat field, or a CV that is all operations while I am curious), ask me up to 3 short questions about it, one at a time, and wait for each answer. Ask why I chose that path, or what you are missing. If everything adds up, ask only what I want next.
 - Then answer with the block below.
 
