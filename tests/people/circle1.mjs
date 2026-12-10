@@ -104,8 +104,11 @@ if (mode === 'read') {
       "### Your CV says this, and you don't",
       ...r.cv.says.map((x) => `- ${x.name} (number ${x.place}): ${x.line}`),
       '',
+      '### Your LinkedIn shows this, and your CV does not',
+      ...r.cv.linkedin.map((x) => `- ${x.name} (number ${x.place}): ${x.line}`),
+      '',
       '### Your work and your strengths',
-      ...r.cv.fields.map((f) => `- ${f.text}: usually rewards ${f.rewards.map((x) => `${x.name} (number ${x.place})`).join(', ')}. Assumption: ${f.assumption}. ${f.apart ? 'None in the top.' : `${f.fits} in the top.`}`),
+      ...r.cv.fields.map((f) => `- ${f.text}: usually rewards ${f.rewards.map((x) => `${x.name} (number ${x.place})`).join(', ')}. Assumption: ${f.assumption}. ${f.fits} in the top${f.fit ? `, AI fit: ${f.fit}` : ''}${f.apart ? ' (pulls apart)' : ''}.`),
       '',
       '### Skills',
       ...r.cv.hard.map((h) => `- Hard: ${h.skill} (${h.name}): ${h.line}`),
@@ -117,11 +120,14 @@ if (mode === 'read') {
       '',
       '### Questions your AI asked',
       ...r.asked.map((x) => `- ${x.q} / You said: ${x.a}`),
+      '',
+      '### What you asked your AI',
+      ...r.answered.map((x) => `- ${x.q} / Your AI said: ${x.a}`),
     ];
     writeFileSync(`${out}/${p.id}/review.md`, `${lines.join('\n')}\n`);
     const res = {
       id: p.id, ok: true, dropped: got.dropped, top: r.top.map((x) => x.code), missing: r.cv.missing.map((x) => x.code),
-      says: r.cv.says.map((x) => x.code), fields: r.cv.fields.map((f) => ({ text: f.text, apart: f.apart, fits: f.fits })),
+      says: r.cv.says.map((x) => x.code), linkedin: r.cv.linkedin.map((x) => x.code), answered: r.answered.length, fields: r.cv.fields.map((f) => ({ text: f.text, apart: f.apart, fits: f.fits })),
       asked: r.asked.length, paragraphWords: words(r.paragraph), review,
       longest: Math.max(0, ...[...r.cv.missing.map((x) => x.why), ...r.cv.says.map((x) => x.line), ...r.cv.fields.map((f) => f.assumption)].map(words)),
     };

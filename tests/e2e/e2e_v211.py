@@ -103,7 +103,8 @@ with sync_playwright() as p:
         assert names[0] == 'Kindness' and len(names) == 5, names
         assert pg.locator('.res-top .res-place').all_inner_texts() == ['1', '2', '2', '2', '5']
         review = pg.inner_text('.res-review')
-        assert review.startswith('You see yourself first as Kindness, Fairness and Gratitude, and your CV shows none of them.'), review
+        # Integrity ties at number 2, so it is named too (never cut by the alphabet), and her CV shows it.
+        assert review.startswith('You see yourself first as Kindness, Fairness, Gratitude and Honesty. Your CV does not show Kindness, Fairness and Gratitude.'), review
         assert 'Your CV says Perseverance, Teamwork and Leadership about you' in review, review
         subs = [t.strip() for t in pg.locator('.res-sub').all_inner_texts()]
         assert subs[:3] == ['In you, not in your CV', "Your CV says this, and you don't", 'Your work and your strengths'], subs

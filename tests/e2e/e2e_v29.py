@@ -150,7 +150,7 @@ with sync_playwright() as p:
         # 2. Her CV and her strengths.
         v = pg.inner_text('#view')
         alert = pg.inner_text('.res-alert')
-        assert alert == 'Your CV does not show Kindness. You may not be selling yourself well here.', alert
+        assert alert == 'You may not be selling yourself well here.', alert
         review = pg.inner_text('.res-review')
         assert review.startswith('You see yourself first as Curiosity, Kindness and Love of Learning.') and 'Your CV does not show Kindness.' in review, review
         subs = [t.strip() for t in pg.locator('.res-sub').all_inner_texts()]

@@ -50,3 +50,24 @@ test('readDoc: Word and text are read; old formats, scans and huge files get a k
   assert.equal(broken.ok, false);
   assert.ok(!/[—―]/.test(broken.message + doc.message + big.message));
 });
+
+test('readDoc: a photo or a file that is not text is never read as a CV', async () => {
+  const photo = await readDoc(asFile(Buffer.from([0xff, 0xd8, 0xff, 0xe0]), 'cv.jpg', 'image/jpeg'));
+  assert.equal(photo.ok, false);
+  assert.match(photo.message, /photo/i);
+  const binary = Buffer.concat([Buffer.from('Rosa '), Buffer.alloc(400, 0), Buffer.from(' Example')]);
+  const bin = await readDoc(asFile(binary, 'cv.txt', 'text/plain'));
+  assert.equal(bin.ok, false);
+  const other = await readDoc(asFile(Buffer.from('x'), 'cv.xlsx', 'application/vnd.ms-excel'));
+  assert.equal(other.ok, false);
+  assert.ok(!/[—―]/.test(photo.message + bin.message + other.message));
+});
+
+test('docxXmlText: a text box is read once, and a carriage return is a new line', () => {
+  const xml = '<w:body><w:p><w:r><w:t>Lead</w:t><w:cr/><w:t>Second line</w:t></w:r></w:p>'
+    + '<mc:AlternateContent><mc:Choice><w:p><w:r><w:t>In a box</w:t></w:r></w:p></mc:Choice>'
+    + '<mc:Fallback><w:p><w:r><w:t>In a box</w:t></w:r></w:p></mc:Fallback></mc:AlternateContent></w:body>';
+  const text = docxXmlText(xml);
+  assert.equal(text.match(/In a box/g).length, 1);
+  assert.match(text, /Lead\nSecond line/);
+});

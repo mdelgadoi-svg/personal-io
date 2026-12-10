@@ -2580,7 +2580,7 @@ function renderGoing() {
   const view = R.nowView(d);
   const filled = view.filter((f) => f.text).length;
   // Done once he saved it himself: what the CV filled in still needs his look (v2.11).
-  const nowDone = !!(d.now && d.now.upd);
+  const nowDone = !!(d.now && (d.now.upd || d.now.checked));
   const nowDraft = !ui.nowOpen && nowDraftKept();
   const told = futureTold();
   const a = hasUltimate() ? d.analysis : null;
@@ -2796,18 +2796,22 @@ function renderResults() {
   const cv = r.cv;
   const skill = (h) => `<li><span class="res-name">${esc(h.skill)}</span><span class="dir-src">${esc(h.name)}</span>${h.line ? `<span class="res-line">${esc(h.line)}</span>` : ''}</li>`;
   const review = R.cvReview(r);
+  const inTop = (f) => (f.fits ? `${f.fits} of these ${f.fits === 1 ? 'is' : 'are'} in your top ${R.TOP_PLACES}.` : `None of these is in your top ${R.TOP_PLACES}${f.target ? ' yet' : ''}.`);
+  const fieldLine = (f) => (f.apart && !f.target ? `${inTop(f)}${f.fits ? ' Your AI still sees a gap.' : ''} Why this field? Something here may be missing.` : inTop(f));
   const fieldHTML = (f) => `<li><span class="res-name">${f.target ? '<span class="dir-src">Where you want to go</span> ' : ''}${esc(f.text)}</span>
       <span class="res-line">Usually rewards ${f.rewards.map((x) => `${esc(x.name)}${x.place ? ` (your number ${x.place})` : ''}`).join(', ')}.</span>
       ${f.assumption ? `<span class="res-line"><span class="res-tag">Assumption</span> ${esc(f.assumption)}</span>` : ''}
-      <span class="res-line">${f.apart && !f.target ? `None of these is in your top ${R.TOP_PLACES}. Why this field? Something here may be missing.` : f.fits ? `${f.fits} of these ${f.fits === 1 ? 'is' : 'are'} in your top ${R.TOP_PLACES}.` : `None of these is in your top ${R.TOP_PLACES} yet.`}</span></li>`;
+      <span class="res-line">${fieldLine(f)}</span></li>`;
   const cvHTML = cv.read && !cv.old ? `
       ${review.length ? `<p class="res-review">${review.map(esc).join(' ')}</p>` : ''}
       ${cv.missing.length ? `<h3 class="res-sub">In you, not in your CV</h3>
-        <p class="res-alert">Your CV does not show ${esc(andList(cv.missing.map((x) => x.name)))}. You may not be selling yourself well here.</p>
+        <p class="res-alert">You may not be selling yourself well here.</p>
         ${cv.missing.some((x) => x.why) ? `<ul class="res-list">${cv.missing.filter((x) => x.why).map((x) => row(nameAt(x), x.why)).join('')}</ul>` : ''}` : ''}
       ${cv.says.length ? `<h3 class="res-sub">Your CV says this, and you don't</h3>
         <p class="res-lead">Your CV shows these, but you did not put them on top.</p>
         <ul class="res-list">${cv.says.map((x) => row(nameAt(x), x.line)).join('')}</ul>` : ''}
+      ${cv.linkedin.length ? `<h3 class="res-sub">Your LinkedIn shows this, and your CV does not</h3>
+        <ul class="res-list">${cv.linkedin.map((x) => row(nameAt(x), x.line)).join('')}</ul>` : ''}
       ${cv.fields.length ? `<h3 class="res-sub">Your work and your strengths</h3>
         <p class="res-lead">What your AI assumes your field rewards, next to how you ranked yourself.</p>
         <ul class="res-list">${cv.fields.map(fieldHTML).join('')}</ul>` : ''}
@@ -2825,11 +2829,12 @@ function renderResults() {
       <div><button type="button" class="btn btn-small" data-action="cv-go">Add my CV</button></div>`;
 
   // 3. What his AI sees, and the questions it asked before answering.
-  const aiHTML = r.made && (r.paragraph || r.personality || r.asked.length) ? `<section class="res-part">
+  const aiHTML = r.made && (r.paragraph || r.personality || r.asked.length || r.answered.length) ? `<section class="res-part">
       <h2 class="pl-head">What your AI sees</h2>
       ${r.paragraph ? `<p class="dir-par">${esc(r.paragraph)}</p>` : ''}${r.personality ? `<p class="dir-par">${esc(r.personality)}</p>` : ''}
-      ${r.asked.length ? `<div class="res-folds"><details class="res-fold" data-fold="asked"${foldOpen('asked')}><summary>Questions your AI asked you</summary>
-        <ul class="res-list">${r.asked.map((x) => row(esc(x.q), x.a ? `You said: ${x.a}` : '')).join('')}</ul></details></div>` : ''}
+      ${r.asked.length || r.answered.length ? `<div class="res-folds"><details class="res-fold" data-fold="asked"${foldOpen('asked')}><summary>${r.asked.length ? 'Questions your AI asked you' : 'What you asked your AI'}</summary>
+        ${r.asked.length ? `<ul class="res-list">${r.asked.map((x) => row(esc(x.q), x.a ? `You said: ${x.a}` : '')).join('')}</ul>` : ''}
+        ${r.answered.length ? `${r.asked.length ? '<h4 class="res-mini">What you asked your AI</h4>' : ''}<ul class="res-list">${r.answered.map((x) => row(esc(x.q), `Your AI said: ${x.a}`)).join('')}</ul>` : ''}</details></div>` : ''}
     </section>` : '';
 
   // 4. More, folded.
@@ -3015,6 +3020,12 @@ const DIRECTION_ACTIONS = {
     if (d.answers[pos] === v) delete d.answers[pos]; else d.answers[pos] = v;
     el.parentElement.querySelectorAll('.sq-dot').forEach((b) => b.setAttribute('aria-pressed', String(d.answers[pos] === Number(b.dataset.v))));
     if (d.answers[pos]) document.getElementById(`sqi-${pos}`)?.classList.remove('sq-missing');
+    const msg = document.getElementById('sq-msg');
+    if (msg && !msg.hidden) {
+      const left = document.querySelectorAll('.sq-item.sq-missing').length;
+      if (!left) msg.hidden = true;
+      else msg.textContent = left === 1 ? 'One is not answered yet. Pick the number closest to you.' : `${left} are not answered yet. Pick the number closest to you.`;
+    }
     if (!save(state)) toast('Could not save on this device. Download a backup from Settings.');
   },
   'sq-next': () => {
@@ -3106,9 +3117,9 @@ const DIRECTION_ACTIONS = {
     render();
     window.scrollTo(0, 0);
   },
-  'copy-summary-prompt': () => copyPrompt('summary', R.summaryPrompt(dirNow(), cvFiles()), cvFiles().cv
+  'copy-summary-prompt': () => (ui.docBusy ? toast('Still reading your file. One moment, then copy.') : copyPrompt('summary', R.summaryPrompt(dirNow(), cvFiles()), cvFiles().cv
     ? 'Copied, with your CV. Paste it into your AI and answer its questions. Then paste its answer here.'
-    : 'Copied. Paste it into your AI and attach your CV there (or paste it under the prompt). Then paste its answer here.'),
+    : 'Copied. Paste it into your AI and attach your CV there (or paste it under the prompt). Then paste its answer here.')),
   'doc-remove': (el) => { setCvFile(el.dataset.kind, null); toast('Removed from this device.'); render(); },
   'copy-direction-prompt': () => copyPrompt('direction', R.directionPrompt(dirNow()), 'Copied. Paste it into your AI and answer its questions. When you say "done", paste its answer here.'),
   'copy-world-prompt': () => copyPrompt('world', R.worldPrompt(dirNow(), state.goals), 'Copied. Paste it into your AI, with your CV under it if you like, then paste its answer here.'),
@@ -3176,7 +3187,12 @@ const DIRECTION_ACTIONS = {
       const v = (document.getElementById(`now-${f.key}`)?.value || '').trim().slice(0, 300);
       if (f.from === 'cv' && v === f.text) return;
       // Emptying what the CV said keeps it empty (v2.11).
-      if (f.from === 'cv' && !v) { own.cleared = { ...(own.cleared || {}), [f.key]: true }; changed = true; return; }
+      if (f.from && !v) {
+        own.cleared = { ...(own.cleared || {}), [f.key]: true };
+        if (own[f.key]) own[f.key] = '';
+        changed = true;
+        return;
+      }
       if (v && own.cleared && own.cleared[f.key]) { own.cleared = { ...own.cleared }; delete own.cleared[f.key]; changed = true; }
       if ((own[f.key] || '') !== v) { own[f.key] = v; changed = true; }
     });
@@ -3188,7 +3204,10 @@ const DIRECTION_ACTIONS = {
     ui.nowOpen = false;
     ui.nowDraft = null;
     keepNowDraft(null);
-    if (!changed && own.upd) { render(); return; } // nothing new: no save
+    if (!changed && (own.upd || own.checked)) { render(); return; } // nothing new: no save
+    // Saved with no change (he checked what the CV filled in): step 1 is done, but nothing changed,
+    // so the interview is not out of date (v2.11).
+    if (!changed) { own.checked = at; d.now = own; persist(['Saved.']); return; }
     own.upd = at;
     d.now = own;
     persist(['Saved.']);

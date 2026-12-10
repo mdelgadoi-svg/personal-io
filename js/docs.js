@@ -38,17 +38,24 @@ export async function unzipEntry(buffer, name) {
   return null;
 }
 
+const MAX_PAGES = 20;
+const TEXT_EXT = ['txt', 'md', 'text', 'markdown'];
+
 async function pdfText(file) {
   const pdfjs = await import('./vendor/pdfjs/pdf.min.mjs');
   pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
   const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
   const pages = [];
-  for (let i = 1; i <= Math.min(doc.numPages, 20); i++) {
-    const page = await doc.getPage(i);
-    const content = await page.getTextContent();
-    pages.push(content.items.map((it) => `${it.str || ''}${it.hasEOL ? '\n' : ' '}`).join(''));
+  try {
+    for (let i = 1; i <= Math.min(doc.numPages, MAX_PAGES); i++) {
+      const page = await doc.getPage(i);
+      const content = await page.getTextContent();
+      pages.push(content.items.map((it) => `${it.str || ''}${it.hasEOL ? '\n' : ' '}`).join(''));
+    }
+    return { text: pages.join('\n\n'), pages: Math.min(doc.numPages, MAX_PAGES), more: doc.numPages > MAX_PAGES };
+  } finally {
+    doc.destroy(); // its worker is not kept running
   }
-  return { text: pages.join('\n\n'), pages: doc.numPages };
 }
 
 // { ok, name, text, words, pages, cut } or { ok: false, message }. Messages are plain and kind.
@@ -59,23 +66,33 @@ export async function readDoc(file) {
   if (file.size > 15 * 1024 * 1024) return { ok: false, message: 'This file is very large. Save your CV as a smaller PDF, or attach it in your AI chat instead.' };
   let raw = '';
   let pages = null;
+  let more = false;
   try {
     if (ext === 'pdf' || file.type === 'application/pdf') {
-      ({ text: raw, pages } = await pdfText(file));
+      ({ text: raw, pages, more } = await pdfText(file));
     } else if (ext === 'docx') {
       const xml = await unzipEntry(await file.arrayBuffer(), 'word/document.xml');
       if (!xml) return { ok: false, message: 'This Word file could not be opened. Save it as PDF and try again.' };
       raw = docxXmlText(xml);
     } else if (ext === 'doc' || ext === 'pages' || ext === 'odt') {
       return { ok: false, message: 'This kind of file cannot be read here. Save it as PDF or Word (.docx) first.' };
-    } else {
+    } else if (/^(image|video|audio)\//.test(file.type || '') || ['jpg', 'jpeg', 'png', 'heic', 'heif', 'webp', 'gif'].includes(ext)) {
+      return { ok: false, message: 'A photo of a CV cannot be read here. Attach it in your AI chat instead, or use a PDF or Word file.' };
+    } else if (TEXT_EXT.includes(ext) || /^text\//.test(file.type || '')) {
       raw = await file.text();
+    } else {
+      return { ok: false, message: 'This kind of file cannot be read here. Use a PDF, Word (.docx) or text file.' };
     }
+    // Text that is really a binary file (many unreadable characters) is not sent to anyone.
+    const odd = (raw.match(/[\uFFFD\u0000]/g) || []).length;
+    if (odd > 20 && odd > raw.length / 50) return { ok: false, message: 'This file could not be read as text. Use a PDF, Word (.docx) or text file.' };
   } catch (e) {
     if (e && /password/i.test(String(e.name || e.message))) return { ok: false, message: 'This PDF has a password. Save a copy without it, or attach it in your AI chat.' };
     return { ok: false, message: 'This file could not be read. Try a PDF or Word file, or attach it in your AI chat.' };
   }
-  const { text, cut } = cleanDocText(raw, DOC_MAX);
+  const clean = cleanDocText(raw, DOC_MAX);
+  const { text } = clean;
+  const cut = clean.cut || more;
   const words = text ? text.split(/\s+/).filter(Boolean).length : 0;
   if (words < 30) return { ok: false, message: 'No text could be read from this file. It may be a scan or a picture. Attach it in your AI chat instead, or paste the text.' };
   return { ok: true, name, text, words, pages, cut };
