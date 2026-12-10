@@ -57,7 +57,7 @@ with sync_playwright() as p:
         intro = pg.inner_text('.lp-intro')
         assert 'ChatGPT' in intro and 'stays in this browser' in intro, intro
         assert pg.locator('text=Connect').count() == 0, 'no Connect before any goal'
-        assert pg.inner_text('.circ-row[href="#going"] .circ-state') == 'Best after My strengths. About 30 minutes.'
+        assert pg.inner_text('.circ-row[href="#going"] .circ-state') == 'Best after My strengths. About 45 minutes.'
         assert pg.inner_text('.circ-row[href="#world"] .circ-state') == "After Where I'm going."
         assert pg.locator('a[href="#assessment"]').count() == 0
         assert pg.locator('dialog[open]').count() == 0, 'no morning question for someone new'
@@ -100,7 +100,7 @@ with sync_playwright() as p:
         assert 'STORY 1 OF 3' in pg.inner_text('.sq-count').upper()
         assert '5 to 10 years' in pg.inner_text('.st-q')
         pg.fill('#st-text', 'I lead a small team.')
-        assert pg.inner_text('#st-words') == '5 words. Save opens at 150.', pg.inner_text('#st-words')
+        assert pg.inner_text('#st-words') == '5 words. Save opens at 150. Your draft is kept if you stop here.', pg.inner_text('#st-words')
         pg.click('[data-action="story-save"]')
         assert not any(s['kind'] == 'y10' for s in data(pg)['direction']['stories']), 'too short: not saved'
         assert pg.input_value('#st-text') == 'I lead a small team.', 'the draft stays'

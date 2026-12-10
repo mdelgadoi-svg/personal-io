@@ -1,0 +1,62 @@
+{
+  "id": "p3",
+  "name": "Amara (fictional)",
+  "fictional": true,
+  "intended": {
+    "top": [
+      "LEA",
+      "TEA",
+      "SIQ",
+      "EQU",
+      "HOP"
+    ],
+    "low": [
+      "PRU",
+      "APP",
+      "SPI"
+    ]
+  },
+  "stories": {
+    "best": "In my second year as head of year, our only computer lab flooded two weeks before the coding club demo day. Forty girls had built small apps and their parents were coming. That same afternoon I called the club leaders, three teachers and the caretaker into my classroom. We split it up. One group borrowed laptops from parents and from the church hall, one moved the whole event outside under tents, and the girls themselves made the schedule. I spent that week on the phone and checking in with every group. People kept telling me to postpone. I said no, we will make it work. On the day, every girl presented. One father who had told me coding was for boys asked how his daughter could join next term.",
+    "flow": "I lose track of time when I am planning something with other people. Last August I spent a whole Saturday at my friend Wanjiku's flat with four other teachers, redesigning how we spot students who are falling behind in maths. We covered her wall in sticky notes, argued, laughed, ate chapati. I kept asking each person what their students actually needed, and I made sure the quiet ones spoke, especially Brian, who is new and very shy. We ended up with a simple weekly check, three questions per class. I was full of energy the whole day. It was past midnight when the neighbour knocked to complain about the noise.",
+    "help": "Students come to me when something feels unfair. Last year a Form 3 girl, Achieng, came to my office because she had been dropped from the science fair team after missing two practices. She was looking after her younger brothers after school. I listened, then went to talk to the science teacher, who had no idea. We agreed she could practise during lunch instead. I also set up a small rota so other students with duties at home could do the same. I walked her to the bus stop that evening so she would not be late for the boys. She came second in the county. Now when anyone has a problem with a rule, they say, go and see Madam Amara."
+  },
+  "tags": {
+    "best": [
+      "LEA",
+      "TEA"
+    ],
+    "flow": [
+      "TEA",
+      "SIQ"
+    ],
+    "help": [
+      "EQU",
+      "SIQ"
+    ]
+  },
+  "cv_text": "AMARA NJERI MWANGI\nNairobi, Kenya | email on request\n\nCAREER OBJECTIVE\nA dedicated and hardworking mathematics teacher seeking a challenging position in a dynamic organisation where I can use my skills, grow professionally and contribute to the success of the institution.\n\nWORK EXPERIENCE\n\nHead of Year (Form 3) and Mathematics Teacher\nMlima Ridge Secondary School, Nairobi | January 2022 to date\nDuties and responsibilities:\n- In charge of the academic progress and welfare of 180 students and a team of 9 class teachers.\n- Coordinating termly academic planning, timetabling and parents' meetings.\n- Teaching Mathematics to Forms 3 and 4.\n- Handling discipline and welfare cases together with the deputy principal and parents.\n- Introduced a weekly three-question progress check in Mathematics, now used by all year groups.\nAchievement: Raised the year group's Mathematics mean score from 5.1 to 6.8 in two years.\n\nMathematics Teacher\nKiboko Valley Academy, Nakuru | January 2020 to December 2021\nDuties and responsibilities:\n- Teaching Mathematics to Forms 1 to 4 in classes of 45 to 50 students.\n- Preparing schemes of work, lesson plans, records of work and continuous assessment tests.\n- Patron of the Mathematics Club and the Debate Club.\n- Invigilating national examinations.\n\nTeaching Practice\nBaraka Hill Day Secondary School, Kiambu | May 2019 to August 2019\n- Taught Mathematics and Physics to Forms 1 and 2 under supervision.\n\nCO-CURRICULAR ACTIVITIES\nFounder and Patron, Girls' Coding Club, Mlima Ridge Secondary School | 2022 to date\n- Started the club with 12 students. It now has 40 members from Forms 1 to 4.\n- Organise an annual demo day where students present their apps to parents and guests.\n- Obtained donated laptops from parents and a local church for club use.\n\nEDUCATION\nBachelor of Education (Science), Mathematics and Physics, Second Class Honours (Upper Division), Kilele University, Nairobi, 2019\nCertificate in Product Management (online, 12 weeks), Savanna Digital Academy, 2025\nSecondary school certificate, mean grade A minus, 2014\n\nSKILLS\nClassroom management, lesson planning, guidance and counselling, report writing, mentoring, computer literate (word processing, spreadsheets, presentations), basic Python and block coding.\n\nLANGUAGES\nEnglish (fluent), Kiswahili (fluent), Gikuyu (native)\n\nREFEREES\nAvailable on request.",
+  "linkedin_text": "",
+  "person_sheet": [
+    "I became a teacher because I got a bursary for an education degree, and it was the safe choice my mother wanted.",
+    "I love the people part of teaching: getting the team to agree, noticing who is struggling. Marking is the part I do not love.",
+    "The coding club showed me I like building things with people, and I started reading about how product teams work.",
+    "I want to move into product management at a tech company in Nairobi, ideally in fintech or edtech.",
+    "I have done one online product course, but I have no tech job title, and I worry recruiters will only see the word teacher.",
+    "My CV is written the way schools want it. I do not know how to write it for tech.",
+    "I am not great with details or long-term risk. I tend to jump in and figure it out as I go.",
+    "I can take a small pay cut, but not a long unpaid internship."
+  ],
+  "expected": [
+    "Mostly coherent: her CV shows Leadership and Teamwork clearly (head of year, 9 teachers, founder of the coding club).",
+    "Social Intelligence, Fairness and Hope show up in her stories but not in the CV.",
+    "The CV is written for schools (career objective, duties and responsibilities, schemes of work), listing duties instead of outcomes, users or experiments.",
+    "Assumption: product management hiring usually rewards stakeholder management, user focus, use of data and shipping things, which her club and progress check already show if reframed.",
+    "The weekly progress check (a problem, a simple tool, adopted by the whole school) and the club growing from 12 to 40 can be framed as product work.",
+    "Her low Prudence may matter in a role that needs careful prioritisation and detail; worth naming without making it a weakness.",
+    "The question most worth asking: what kind of product, and for which users, do you want to work on, and why there?"
+  ],
+  "files": {
+    "cv": "files/p3/cv.txt"
+  }
+}

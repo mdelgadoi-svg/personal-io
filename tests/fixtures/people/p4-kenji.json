@@ -1,0 +1,62 @@
+{
+  "id": "p4",
+  "name": "Kenji (fictional)",
+  "fictional": true,
+  "intended": {
+    "top": [
+      "APP",
+      "ORI",
+      "PEV",
+      "ZES",
+      "LER"
+    ],
+    "low": [
+      "LEA",
+      "SIQ",
+      "FOR"
+    ]
+  },
+  "stories": {
+    "best": "Last spring our startup had three weeks to rebuild the sign-up screens of our travel app. The old screens were grey and crowded. I printed every screen and pinned them on the wall by my desk. I made forty versions of the first screen. Most were bad. I kept going. On day nine I tried a layout based on an old paper train ticket my grandfather kept. One big number, a thin line, a lot of empty space. It worked. I stayed late most nights, but I was happy, not tired. I came in early too, because I wanted to see the wall in morning light. After launch, sign-ups went up 22 percent. The ticket is still on my desk.",
+    "flow": "On Saturdays I go to a shared print studio near my flat and make screen-printed posters for small local bands. One Saturday I was mixing a green ink to match the moss on a temple wall I had photographed that morning. Mix, test, wipe, mix again. Then I watched a long video about how old Japanese dyers made greens from plants, and I tried one of their ideas with a yellow I had never used. It was closer. When I finished the print the studio was dark. The owner had left me the key and a note. I had missed two calls from my sister.",
+    "help": "Colleagues come to me when a design is almost right but something feels wrong. Last year a junior designer, Mei, had a poster due for a client the next morning. She had tried everything and she was close to tears. It was 8 PM. I stayed. I asked her to print it and put it on the floor. We stood on chairs and looked down at it. The text was fighting the photo. I suggested one strong column and two fewer colours. She did it in an hour. I did not say much. I find it easier to talk about the work than about feelings. She left a small box of sweets on my desk the next day."
+  },
+  "tags": {
+    "best": [
+      "ORI",
+      "PEV"
+    ],
+    "flow": [
+      "APP",
+      "LER"
+    ],
+    "help": [
+      "APP",
+      "ORI"
+    ]
+  },
+  "cv_text": "KENJI MORIYASU\nOsaka, Japan | email on request | Portfolio available on request\n\nPROFILE\nUX and visual designer with 11 years of experience in design agencies and a startup. Experienced in user research, interface design, design systems and print production.\n\nWORK EXPERIENCE\n\nSenior UX Designer\nHoshizora Travel Inc., Osaka | April 2022 to present\n- Responsible for user experience design of the company's domestic travel booking application (mobile and web).\n- In charge of redesign of onboarding and sign-up flow. Sign-up completion increased by 22%.\n- Conducted usability testing with 40 participants and reported findings to the product team.\n- Maintenance of design system consisting of 120 components.\n- Cooperation with engineering team to ensure accuracy of implementation.\n\nUX/UI Designer\nKagerou Design Partners, Osaka | April 2018 to March 2022\n- Design of websites and applications for clients in retail, hospitality and cultural sectors.\n- Production of wireframes, prototypes and final visual designs for 25 projects.\n- Design of exhibition graphics and digital visitor guide for a regional art museum.\n- Creation of brand guidelines for two hotel clients.\n- Received internal award for design quality (2020).\n\nJunior Graphic Designer\nStudio Ishigaki, Kobe | April 2015 to March 2018\n- Creation of print materials including posters, brochures and packaging.\n- Preparation of print data and checking of colour proofs.\n- Assistance to senior designers on brand identity projects for food and sake makers.\n- Production of in-store display materials for seasonal campaigns.\n\nEDUCATION\nBachelor of Design, Visual Communication, Naniwa Institute of Visual Arts, Osaka, March 2015\nGraduation project: wayfinding signage system for a local train station (concept).\n\nQUALIFICATIONS\nCertificate in Colour Theory, Grade 2 (2016)\n\nSKILLS\nUser research, usability testing, wireframing, prototyping, interface design, typography, colour, design systems, print production, basic HTML and CSS, vector and prototyping software.\n\nLANGUAGES\nJapanese (native), English (professional working proficiency)",
+  "linkedin_text": "",
+  "person_sheet": [
+    "I became a designer because as a child I drew train maps and copied the packaging of sweets.",
+    "I like my work. Most days I do not want to go home.",
+    "I wrote my CV like a formal Japanese CV. I removed anything that sounded like bragging or emotion.",
+    "Outside work I make screen-printed posters for local bands. It is not on my CV.",
+    "I want to stay in design. Maybe lead the visual side of one product, or join a studio abroad, maybe in Europe.",
+    "I do not want to manage people. Long meetings about feelings tire me.",
+    "When someone changes my design without asking, I hold on to it for a long time.",
+    "I want to know if my CV hides who I am."
+  ],
+  "expected": [
+    "Coherent: the CV shows Creativity, Appreciation of Beauty, Love of Learning and Perseverance through design work, iterations, an award and a long craft path.",
+    "Zest is the one top strength the CV does not show: the formal, passive wording (Responsible for, In charge of, Maintenance of) hides his energy.",
+    "The CV leaves out his screen-printing and the forty versions behind the sign-up redesign, which would show both drive and craft.",
+    "Assumption: design hiring usually rewards a strong portfolio, visible craft and clear impact, and for studios abroad, a confident personal voice.",
+    "His low Leadership and Social Intelligence suggest a senior individual role or design lead on craft, not a people-manager track.",
+    "The advice should be small: rewrite the bullets in active voice with outcomes and add the personal print work, not change careers.",
+    "The question most worth asking: when you picture your next role, what are you making all day, and for whom?"
+  ],
+  "files": {
+    "cv": "files/p4/cv.pdf"
+  }
+}

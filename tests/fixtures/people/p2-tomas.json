@@ -1,0 +1,62 @@
+{
+  "id": "p2",
+  "name": "Tomas (fictional)",
+  "fictional": true,
+  "intended": {
+    "top": [
+      "CUR",
+      "LER",
+      "ORI",
+      "PER",
+      "HUM"
+    ],
+    "low": [
+      "PRU",
+      "REG",
+      "MOD"
+    ]
+  },
+  "stories": {
+    "best": "In 2021 our trucks in Rosario were crossing the river bridge twice a day for no reason. The routes were made by hand in a spreadsheet nobody had touched since 2014. I started poking at it on weekends. I learned enough Python from free videos to put every delivery on a map, and honestly it looked like a plate of spaghetti somebody dropped on the floor. So I tried grouping stops by neighbourhood instead of by client, which nobody does in our business. I tested it with two drivers, Coco and Ramiro, who laughed at me for a week. After a month they were home an hour earlier. My boss asked for the file. I said sure, but first you have to learn to love maps.",
+    "flow": "Last winter I bought an old street map of Rosario from 1910 at a flea market, for almost nothing. I put it on the kitchen table next to my laptop and started matching the old streets with the satellite view. Then I needed to know why the city grew toward the railway and not along the river, so I read three long articles and half a book about grain trains. Then tram lines. Then why one corner near my house has a weird angle. My wife came in at 4 AM and asked if I was having a crisis. I said yes, a tram crisis. I had to be at the warehouse at 7. I went anyway, with the map rolled up in my backpack to show the guys at lunch.",
+    "help": "People at work come to me when the numbers do not make sense. Last year our new finance manager, Valeria, could not understand why fuel costs went up while kilometres went down. Three people had told her it was the market. I sat with her for an afternoon and we went truck by truck. Two trucks were idling for hours at a client's loading dock, because the client changed its opening time and nobody told us. I explained it with a drawing on a napkin of a truck asleep with its engine on. She kept the napkin. Then I stayed after my shift with the dispatch team, and we set up a simple alert so it would not happen again."
+  },
+  "tags": {
+    "best": [
+      "ORI",
+      "CUR"
+    ],
+    "flow": [
+      "LER",
+      "CUR"
+    ],
+    "help": [
+      "PER",
+      "HUM"
+    ]
+  },
+  "cv_text": "TOMAS BIANCHI OLMEDO\nRosario, Santa Fe, Argentina | email on request\n\nPROFILE\nOperations manager with 12 years of experience in warehousing and distribution. Focused on efficiency, cost control and service levels.\n\nEXPERIENCE\n\nOperations Manager\nCorrales Distribución S.A., Rosario | 2019 to present\n- Manage daily operations of a 14,000 m2 distribution centre and a fleet of 32 trucks serving 600 retail clients.\n- Lead a team of 4 supervisors and 85 warehouse and transport staff.\n- Reduced total fleet kilometres by 14% and fuel cost by 11% in 2022 through route optimisation.\n- Lowered operating cost per pallet by 9% over three years.\n- Kept on-time delivery above 96% for 30 consecutive months.\n- Negotiated new contracts with 3 third-party carriers, saving 7% per year.\n- Led the move of the distribution centre to a new site in 2021 with no lost delivery days.\n\nWarehouse Supervisor\nCorrales Distribución S.A., Rosario | 2016 to 2019\n- Supervised receiving, storage and dispatch for two shifts of 40 people.\n- Cut picking errors from 2.1% to 0.6% with new labelling and double-check procedures.\n- Reduced inventory differences in the annual stock count by 40%.\n- Implemented a new slotting layout that cut average picking time by 18%.\n\nShift Supervisor\nDepósitos Ferrán Hermanos, Rosario | 2014 to 2016\n- Coordinated night shift loading of 25 to 30 trucks.\n- Controlled stock movements and daily reporting to the logistics manager.\n- Trained new forklift operators on safety rules.\n- Reduced truck waiting time at the dock by reorganising the loading sequence.\n\nEDUCATION\nTechnical degree in Logistics and Transport, Instituto Superior Paraná Norte, Rosario, 2013\n\nCOURSES\nLean warehousing, 40 hours, 2018\nOccupational health and safety, 2015\n\nSKILLS\nWarehouse management systems, inventory control, fleet management, KPI reporting, cost control, budgeting, process improvement, health and safety, spreadsheets, forklift licence.\n\nLANGUAGES\nSpanish (native), English (intermediate), Italian (basic)",
+  "linkedin_text": "",
+  "person_sheet": [
+    "I went into logistics because my uncle got me a warehouse job at 22 and I needed the money. I had left a geography degree after two years.",
+    "I built the new routing system myself, at night and on weekends, and taught myself Python to do it. The CV only says I cut kilometres by 14 percent.",
+    "I did not put Python on my CV because I thought nobody in logistics cares about that.",
+    "At night I read about cities, maps and the history of transport. I have a shelf of old maps at home.",
+    "I get bored fast once something works. Running the same warehouse for years drains me.",
+    "I am bad with paperwork and I say yes to too many things. My boss says I am a bit messy.",
+    "I would love to work on urban mobility or route planning, for a city or a startup, but I think I am too old and I have no university degree.",
+    "I have two kids, so I cannot jump with no salary."
+  ],
+  "expected": [
+    "His top strengths (Curiosity, Love of Learning, Creativity) are almost invisible in the CV, which reads as pure operations and KPIs.",
+    "The 14% kilometre cut hides that he designed the routing himself and taught himself Python. That is the strongest missing line.",
+    "The CV shows reliability, procedures and cost control, closer to Prudence and Self-Regulation, which he ranks among his lowest.",
+    "Assumption: logistics operations usually rewards efficiency, cost control and reliability more than new ideas, so his creative side gets no credit there.",
+    "His mix of field operations, self-taught data work and love of maps points to route planning, logistics analytics or urban mobility.",
+    "His low Prudence and Self-Regulation matter for a career change: he needs a structured path and a safety net, not a leap.",
+    "The question most worth asking: if you could spend your whole workday on one problem from the routing project, which one would it be?"
+  ],
+  "files": {
+    "cv": "files/p2/cv.docx"
+  }
+}

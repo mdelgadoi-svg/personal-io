@@ -957,6 +957,18 @@ select.pl-pill { appearance: none; -webkit-appearance: none; padding-right: 12px
 .dir-step-act { justify-self: end; }
 .dir-cv { display: flex; flex-direction: column; gap: 8px; margin: 0 0 6px 42px; }
 .dir-cv textarea { min-height: 88px; resize: vertical; }
+.dir-docs { display: flex; flex-direction: column; gap: 6px; margin: 0 0 6px 42px; }
+.doc-list { list-style: none; margin: 0; padding: 0; }
+.doc-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line-2); }
+.doc-row:first-child { border-top: none; }
+.doc-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.doc-what { font-size: 16px; }
+.doc-name { font-size: 15px; overflow-wrap: anywhere; }
+.doc-hint { font-size: 14px; color: var(--ink-2); }
+.doc-add { cursor: pointer; flex: 0 0 auto; }
+.doc-add:focus-within { outline: 2px solid var(--primary); outline-offset: 3px; }
+.doc-read { margin-top: 4px; }
+.doc-pre { white-space: pre-wrap; font-size: 13px; color: var(--ink-2); max-height: 240px; overflow: auto; margin: 6px 0 0; }
 .dir-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
 
 .dir-list { list-style: none; margin: 0; padding: 0; }
@@ -989,6 +1001,18 @@ select.pl-pill { appearance: none; -webkit-appearance: none; padding-right: 12px
 .res-item { padding: 14px 0; border-top: 1px solid var(--line-2); }
 .res-item:first-child { border-top: none; padding-top: 2px; }
 .res-item h3 { margin: 0; font-size: 19px; font-weight: 400; overflow-wrap: anywhere; }
+.res-head { display: flex; align-items: baseline; gap: 10px; }
+.res-head h3 { flex: 1; min-width: 0; }
+.res-place { flex: 0 0 auto; min-width: 26px; height: 26px; border-radius: 13px; display: inline-flex; align-items: center; justify-content: center; background: var(--gold-soft); color: var(--ink); font-size: 14px; align-self: center; }
+.res-score { flex: 0 0 auto; font-size: 14px; color: var(--ink-2); white-space: nowrap; }
+.res-all { list-style: none; margin: 0; padding: 0; }
+.res-all li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line-2); font-size: 15px; }
+.res-all li:first-child { border-top: none; }
+.res-all li:not(.is-top) .res-place { background: transparent; }
+.res-all-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.res-review { margin: 0; font-size: 17px; line-height: 1.55; text-wrap: pretty; }
+.res-tag { font-size: 12px; letter-spacing: var(--track); text-transform: uppercase; color: var(--clay); margin-right: 4px; }
+.res-mini { margin: 10px 0 0; font-size: 13px; font-weight: 400; letter-spacing: var(--track); text-transform: uppercase; color: var(--ink-2); }
 .res-mean { margin: 4px 0 0; font-size: 16px; line-height: 1.5; text-wrap: pretty; overflow-wrap: anywhere; }
 .res-life { margin-top: 2px; }
 .res-life > summary { font-size: 15px; color: var(--primary); min-height: 44px; }
@@ -1039,6 +1063,8 @@ select.pl-pill { appearance: none; -webkit-appearance: none; padding-right: 12px
 .sq-dot[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-band); }
 .sq-dot:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .sq-ends { display: flex; justify-content: space-between; max-width: 320px; margin-top: 6px; font-size: 12px; color: var(--ink-2); }
+.sq-item.sq-missing { box-shadow: inset 3px 0 0 var(--gold); padding-left: 12px; background: var(--gold-soft); border-radius: 0 var(--radius-ctl) var(--radius-ctl) 0; }
+.sq-msg { margin: 8px 0 0; font-size: 15px; color: var(--ink); }
 .sq-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; padding-top: 16px; border-top: 1px solid var(--line-2); }
 
 /* The three stories */
@@ -1056,6 +1082,7 @@ select.pl-pill { appearance: none; -webkit-appearance: none; padding-right: 12px
   .dir-step { grid-template-columns: 28px 1fr; align-items: start; }
   .dir-step-act { grid-column: 2; justify-self: start; }
   .dir-cv { margin-left: 0; }
+  .dir-docs { margin-left: 0; }
   .dir-ev { grid-template-columns: 1fr; gap: 0; }
   .sq-scale, .sq-ends { max-width: none; }
   .st-q { font-size: 23px; }

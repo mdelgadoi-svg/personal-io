@@ -1,0 +1,62 @@
+{
+  "id": "p1",
+  "name": "Lucia (fictional)",
+  "fictional": true,
+  "intended": {
+    "top": [
+      "KIN",
+      "JUD",
+      "INT",
+      "GRA",
+      "EQU"
+    ],
+    "low": [
+      "LEA",
+      "ZES",
+      "HUM"
+    ]
+  },
+  "stories": {
+    "best": "Two years ago we were selling a family-owned packaging company, and the buyer's team sent their model the night before signing. Nobody asked me to check it. I went through it line by line at my desk until about 3 AM, because something in the revenue felt too smooth. They had counted the same supply contract twice, so the company looked about 8 percent bigger than it was. In the morning I showed my VP the two lines. He was not happy, the fee could slip. But we called both sides, they fixed it, and the deal closed a week later at a price that was right. The founder's daughter came to thank me. I think about that week when I want to remember why I do this.",
+    "flow": "On Sundays I help my aunt's sewing cooperative in Villa El Salvador with their accounts. Twelve women, small loans between them, everything written in a school notebook. One Sunday I sat at their table at 10 in the morning to set up a simple sheet so each woman could see what she owed and what she had paid. I wanted it to be fair. One of them had paid late once because her son was in the hospital, and the old rule charged her double interest. We went through every case together, one by one. When I looked up it was dark, and someone had put a plate of lomo saltado next to me. I had not noticed anyone cooking.",
+    "help": "At the bank, the new analysts come to me. I am not sure why, I am not the most senior. Last year one of them, Rodrigo, was sitting in the stairwell after a managing director shouted at him about a deck. I sat with him on the steps and did not say much. That night we went through the slides together, and I showed him the three pages that MD always reads first. I told him it was not about him. The next week I wrote a short note to Carmen, the MD's assistant, to thank her, because she was the one who told me he was on the stairs. Rodrigo still sends me a message every year on the day he started."
+  },
+  "tags": {
+    "best": [
+      "INT",
+      "JUD"
+    ],
+    "flow": [
+      "EQU",
+      "KIN"
+    ],
+    "help": [
+      "KIN",
+      "GRA"
+    ]
+  },
+  "cv_text": "LUCIA HERRERA QUISPE\nLima, Peru | email on request\n\nPROFILE\nInvestment banking associate with 6 years of experience in mergers and acquisitions and debt capital markets in the Andean region. Strong in valuation, financial modelling and transaction execution.\n\nEXPERIENCE\n\nAssociate, Mergers & Acquisitions\nHalvorsen Prado Advisory, Lima | Jan 2024 to present\n- Co-led execution of 4 sell-side and buy-side transactions in consumer goods, mining services and agribusiness, with a combined value of USD 640 million.\n- Built and reviewed valuation models (DCF, trading comparables, precedent transactions) for boards and investment committees.\n- Coordinated due diligence with legal, tax and accounting advisors in Peru, Chile and Colombia.\n- Supervised and trained 4 analysts on modelling standards and model review.\n- Drafted information memoranda and management presentations for international buyers.\n\nAnalyst, Corporate Finance\nBanco Montehierro, Lima | Jan 2021 to Dec 2023\n- Supported 9 M&A and debt transactions, including a USD 210 million bond issue for a regional power utility.\n- Built operating models and sensitivity analyses for clients in retail, energy and packaging.\n- Prepared pitch books, industry studies and comparable company analyses for senior bankers.\n- Identified a double-counted revenue line in a buyer's model before signing, which led to a revised purchase price.\n- Ranked in the top quartile of the analyst class in the 2022 annual review.\n\nCredit Analyst\nFinanciera Tambo Real, Lima | Jul 2019 to Dec 2020\n- Reviewed credit files for small business and working capital loans.\n- Built a simple scoring template for working capital loans, later used by 3 branches.\n- Visited clients in Ate and San Juan de Lurigancho to verify business information.\n\nEDUCATION\nBachelor's degree in Economics, Universidad Costa Verde, Lima, 2019\nGraduated in the top 10% of the class. Thesis: \"Credit access and repayment in small urban businesses in Lima.\"\nCertificate in Corporate Valuation, Instituto Limeño de Finanzas, 2022\n\nSKILLS\nValuation and financial modelling, due diligence, transaction execution, credit analysis, advanced spreadsheet modelling, financial databases, presentation writing.\n\nLANGUAGES\nSpanish (native), English (fluent), Portuguese (basic)",
+  "linkedin_text": "",
+  "person_sheet": [
+    "I went into banking because my parents wanted a serious career for me, and the salary paid for my younger sister's school.",
+    "My sister finishes university next year, so that pressure ends soon.",
+    "Every Sunday I do the accounts for my aunt's sewing cooperative in Villa El Salvador. My CV does not mention it.",
+    "I would like to work in microfinance or impact investing, but I am afraid of earning half of what I earn now.",
+    "I do not enjoy leading big teams or pitching to clients. I prefer checking that things are right and fair.",
+    "What tires me most is a deal where I feel someone on the other side is being taken advantage of.",
+    "I have savings for about a year if I took a pay cut.",
+    "I have never told my parents that I want to leave banking."
+  ],
+  "expected": [
+    "Her CV shows Judgment and some Integrity (model reviews, the double-counted revenue catch), but not Kindness, Gratitude or Fairness.",
+    "The CV shows leadership (co-led deals, trained 4 analysts), which she ranks among her lowest strengths.",
+    "Assumption: investment banking usually rewards deal volume, long hours and pitching, which pulls against her values.",
+    "Her credit analyst year, her thesis on credit for small businesses and her Sunday work with the cooperative are bridges to microfinance that the CV underplays or leaves out.",
+    "Her valuation, due diligence and credit skills transfer well to impact investing and microfinance roles.",
+    "The real block is money and family expectations, not skills, and the timing eases when her sister finishes university.",
+    "The question most worth asking: what is the lowest salary that would still feel safe for you and your family?"
+  ],
+  "files": {
+    "cv": "files/p1/cv.pdf"
+  }
+}

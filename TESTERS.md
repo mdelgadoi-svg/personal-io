@@ -12,13 +12,13 @@ It opens on Life Planning. It works for everyone once the version is merged into
 
 - A phone or a computer with a normal browser (Chrome, Safari, Edge). Better to open the link in the browser itself, not inside WhatsApp or Instagram.
 - An AI chat they already use: ChatGPT, Claude or Gemini (a free plan works). Three steps copy a prompt to it and paste its answer back.
-- Their CV as text, if they have one (optional).
+- Their CV as a PDF, Word or text file, if they have one (optional), and their LinkedIn saved as PDF (optional; v2.11).
 - About an hour, in as many sittings as they like, on the same device and the same browser.
 
 ## Where their information is kept
 
 - Only in their own browser, on that device (`localStorage`). There is no server: it never reaches Marcelo, his Google Drive, or anyone else. He cannot see their answers unless they send them.
-- Their CV is never saved by the app. It goes only into their own AI chat, under their own account.
+- Their CV is read on their own device and kept only there (never synced, never sent to me) until they remove it. Its text goes only into the prompt they copy to their own AI chat, under their own account.
 - It is lost if they clear the browser's data, use a private or incognito window, or change browser or device. On an iPhone, Safari can clear a site's data after about 7 days without opening it: finish within a week, or add it to the home screen.
 - What comes back to Marcelo is only what they choose to send: the text from "Share my assessment" and their answers to the three questions below.
 - **Never put a tester's answers in this repository: it is public.** Keep them in his own Drive or a private document.
@@ -31,7 +31,7 @@ English:
 >
 > https://mdelgadoi-svg.github.io/personal-io/
 >
-> Start in Life Planning with circle 1. It takes about an hour and you can stop and come back (same phone or computer, same browser). You will need an AI chat you already use (ChatGPT, Claude or Gemini) and your CV as text if you have one. Your answers stay in your browser: I can't see them, and your CV is never saved.
+> Start in Life Planning with circle 1. It takes about an hour and you can stop and come back (same phone or computer, same browser). You will need an AI chat you already use (ChatGPT, Claude or Gemini) and your CV as a PDF or Word file if you have one. Your answers and your CV stay in your browser: I can't see them.
 >
 > When you finish, tap "Share my assessment" and send it to me if you're comfortable, with three short answers:
 > 1. Where did you get stuck or confused?
@@ -44,7 +44,7 @@ Spanish:
 >
 > https://mdelgadoi-svg.github.io/personal-io/
 >
-> Empieza en Life Planning, con el círculo 1. Toma más o menos una hora y puedes parar y volver (mismo celular o computadora, mismo navegador). La app está en inglés, pero puedes hablar con tu IA en español. Necesitas un chat de IA que ya uses (ChatGPT, Claude o Gemini) y tu CV en texto si tienes uno. Tus respuestas se quedan en tu navegador: yo no las veo, y tu CV nunca se guarda.
+> Empieza en Life Planning, con el círculo 1. Toma más o menos una hora y puedes parar y volver (mismo celular o computadora, mismo navegador). La app está en inglés, pero puedes hablar con tu IA en español. Necesitas un chat de IA que ya uses (ChatGPT, Claude o Gemini) y tu CV en PDF o Word si tienes uno. Tus respuestas y tu CV se quedan en tu navegador: yo no los veo.
 >
 > Cuando termines, toca "Share my assessment" y mándamelo si te sientes cómodo, con tres respuestas cortas:
 > 1. ¿Dónde te trabaste o te confundiste?
