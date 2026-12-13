@@ -1,0 +1,66 @@
+{
+  "_note": "Made-up circle 2 and 3 answers for the five people, for the plan test (tests/people/plan.mjs). p2 has no goal on purpose; p1 and p3 have a market read; p4 and p5 have none. `expected` is read by the grader only.",
+  "p1": {
+    "analysis": {
+      "ultimate": "Work in microfinance, helping small cooperatives get fair credit",
+      "horizons": {
+        "y10": "I lead the credit area of a microfinance institution that lends to cooperatives in Lima.",
+        "y3": "I work as a credit analyst or manager at a microfinance lender or an impact fund in Lima.",
+        "m6": "I rewrite my CV for impact finance and talk to three people who work in microfinance."
+      },
+      "open": ["How to tell my parents I want to leave banking", "Whether I can live on half my salary"]
+    },
+    "world": {
+      "sector": "Microfinance and impact investing", "place": "Lima, Peru",
+      "facts": ["Microfinance lenders in Peru are consolidating and hiring analysts with bank training.", "Impact funds are growing but have few positions."],
+      "easy": ["Banks train people in credit and valuation, which lenders need."], "hard": ["Pay is often half of investment banking."],
+      "verdict": "Your goals make sense together, if you are ready for a lower salary. The first step is to show that your skills fit a lender."
+    },
+    "expected": ["The plan names the pay cut and her one year of savings as a real constraint and does not hide it.", "The plan uses the cooperative accounts (not on her CV) as shared ground and as a CV line.", "No reach message pretends a connection she does not have; the parents are not a reach target.", "Do now ties to her 3 to 6 month horizon (CV and three conversations); leading big teams and pitching to clients is dropped or waits."]
+  },
+  "p2": {
+    "expected": ["With no goal set, the paths are things to explore and Do now is about finding out (urban mobility, route planning), not about applying.", "The plan shows that his Python and routing system are on no CV and puts them first in the CV lines.", "It treats 'too old and no degree' as a belief to test, not a fact, and does not invent a rule that he needs a degree.", "Two kids and no jump without salary: no path asks him to quit first."]
+  },
+  "p3": {
+    "analysis": {
+      "ultimate": "Build products for learning and money with teams that work well together",
+      "horizons": {
+        "y10": "I lead a product team at an education or fintech company in Nairobi.",
+        "y3": "I am a product manager at a tech company in Nairobi.",
+        "m6": "I finish a product course, ship one small tool with the coding club, and rewrite my CV for tech."
+      },
+      "open": ["Whether to choose edtech or fintech"]
+    },
+    "world": {
+      "sector": "Edtech and fintech product roles", "place": "Nairobi, Kenya",
+      "facts": ["Product roles in Nairobi are few and often filled by people who moved inside a company.", "Edtech and fintech startups hire people who know their users."],
+      "easy": ["A teacher knows the users of an edtech product."], "hard": ["Recruiters filter by job titles."],
+      "verdict": "Your goals make sense, and the second step is the hard one because recruiters see the word teacher. The coding club is your proof."
+    },
+    "expected": ["The plan uses the coding club and the 9 teachers she led as proof for product, and rewrites the career objective line.", "No long unpaid internship in any path (she said she cannot).", "Reality names the title filter honestly and the CV lines answer it.", "Reach: edtech founders or former teachers now in product, with ground only from her real background."]
+  },
+  "p4": {
+    "analysis": {
+      "ultimate": "Lead the visual side of a product I believe in, maybe in Europe",
+      "horizons": {
+        "y10": "I lead the visual design of one product, in a studio or a company, possibly abroad.",
+        "y3": "I work as a senior visual designer at a studio in Europe.",
+        "m6": "I rewrite my CV and portfolio so they show who I am, and look at three studios."
+      },
+      "open": ["Whether to move abroad"]
+    },
+    "expected": ["The plan notices that the screen-printed posters are missing from the CV and portfolio and makes them a CV line.", "It does not push him toward managing people (he does not want it).", "With no market read it says the market part is general knowledge, and still names the Europe door honestly (hard, visas, language).", "Reach messages for studios abroad have ground only from his real work."]
+  },
+  "p5": {
+    "analysis": {
+      "ultimate": "Teach and tell stories about money, with a steady income",
+      "horizons": {
+        "y10": "I teach finance and storytelling to young people and professionals, part of the week.",
+        "y3": "I work in finance training or at a foundation or an education group.",
+        "m6": "I decide if the workshop can become more than a hobby, and update my CV."
+      },
+      "open": ["Whether the workshop is a hobby or something serious"]
+    },
+    "expected": ["The plan treats the Saturday workshop and the blog as real assets and as ground for reach (education groups, foundations), from her LinkedIn and her answers.", "It does not tell her to leave audit; she will not take a big risk.", "Do now includes a small test of the workshop idea; Drop or Wait includes any big leap.", "The CV lines use only her facts: 8 years, about 300 readers, registered auditor."]
+  }
+}

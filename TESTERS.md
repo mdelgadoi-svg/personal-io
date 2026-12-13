@@ -1,6 +1,6 @@
 # Friends and family trying Life Planning (from Dec 9, 2026)
 
-Marcelo sends the live link to friends and family so they can try the whole Life Planning path (the three circles and the final assessment) and tell him what worked. This file is the setup, the message to send, and how to review what comes back.
+Marcelo sends the live link to friends and family so they can try the whole Life Planning path (the three circles, the final assessment and, from v2.12, "Your plan") and tell him what worked. **From Dec 13 it is framed as a career check for people who are recruiting or deciding their next step** (Luiza's advice): a first pilot with Haas students who are recruiting now. This file is the setup, the message to send, and how to review what comes back.
 
 ## The link
 
@@ -13,7 +13,7 @@ It opens on Life Planning. It works for everyone once the version is merged into
 - A phone or a computer with a normal browser (Chrome, Safari, Edge). Better to open the link in the browser itself, not inside WhatsApp or Instagram.
 - An AI chat they already use: ChatGPT, Claude or Gemini (a free plan works). Three steps copy a prompt to it and paste its answer back.
 - Their CV as a PDF, Word or text file, if they have one (optional), and their LinkedIn saved as PDF (optional; v2.11).
-- About an hour, in as many sittings as they like, on the same device and the same browser.
+- About an hour for the three circles, plus about 10 minutes for the plan, in as many sittings as they like, on the same device and the same browser.
 
 ## Where their information is kept
 
@@ -51,10 +51,20 @@ Spanish:
 > 2. ¿El resultado se sintió cierto y útil? ¿Qué no cuadró?
 > 3. ¿Lo usarías otra vez o lo recomendarías? ¿Por qué?
 
+## The message for Haas students (v2.12, the recruiting pilot)
+
+> Hi! I'm testing a small tool for the recruiting season. It reads what you do well (a questionnaire, plus your CV), asks where you want to go, and gives you a plan: which paths to try, what to do now and what to drop, who to reach out to and why they would answer, and which lines of your CV to change. It uses an AI chat you already have (ChatGPT, Claude or Gemini), and your answers and your CV stay in your browser.
+>
+> https://mdelgadoi-svg.github.io/personal-io/
+>
+> Start in Life Planning, circle 1. You can get to "Your plan" as soon as the questionnaire is done, even before you know your goal. Could you try it this week and tell me: did the plan tell you something you did not already know, and would you act on it?
+
+Questions to ask them back: did the reach messages feel true (nothing about you that is not real)? Did the CV lines use only what is true? Which part did you skip?
+
 ## How to review what comes back
 
 1. Collect each reply (the shared assessment and the three answers) in one private document, one section per person, with their first name or an initial.
 2. Open a session and paste the replies in, with: "Review the tester feedback (see TESTERS.md)".
 3. The review groups what came back: where people got stuck (which circle, which step), whether the assessment felt true, what the AI got wrong or left out, and what to change first. Every suggested change goes through the working agreement in `CLAUDE.md` (smallest version first, his decision).
 
-Things worth watching in the replies: the 150-word minimum for the stories about the future, how long the interview with their AI took, answers their AI sent in another format (the paste box turned them down), and whether "Where to apply" and "What to change in your CV" felt concrete.
+Things worth watching in the replies (from v2.12 also: whether "Your plan" changed what they did that week, whether a message or a CV line said something that was not true, and whether the "market read is N weeks old" note brought them back): the 150-word minimum for the stories about the future, how long the interview with their AI took, answers their AI sent in another format (the paste box turned them down), and whether "Where to apply" and "What to change in your CV" felt concrete.

@@ -2778,7 +2778,7 @@ function renderMyPlan() {
   const d = dirNow();
   const v = R.planView(d);
   const back = backTo('goals', 'Life Planning');
-  if (!v.canMake) {
+  if (!v.canMake && !v.made) {
     return `<div class="plan life dir">${back}<h1 class="plan-title">Your plan</h1>
       <p class="dir-note">It starts from your strengths. Do the questionnaire first, then come back.</p>
       <div class="dir-go"><a class="btn btn-dark" href="#direction">Go to My strengths</a></div></div>`;

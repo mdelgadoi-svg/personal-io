@@ -381,3 +381,42 @@ test('a plan joins across devices: the newer one wins, and a plan on one device 
   assert.equal(R.mergeDirection({}, { plan: old }, {}).plan.bottom, old.bottom);
   assert.equal(R.mergeDirection({}, {}, { plan: old }).plan.bottom, old.bottom);
 });
+
+// ---------- the made-up people's plan answers (tests/fixtures/personas/replies) ----------
+
+import { readFileSync } from 'node:fs';
+const fx = (f) => readFileSync(new URL(`./fixtures/personas/replies/${f}.txt`, import.meta.url), 'utf8');
+const persona = (f) => JSON.parse(readFileSync(new URL(`./fixtures/personas/${f}.json`, import.meta.url), 'utf8'));
+
+test('the good plan answers of Ana, Diego and Sara are read whole, and nothing in them needs a "check it"', () => {
+  [['a-coherent', 'a-plan-good'], ['b-peru', 'b-plan-good'], ['c-cv-hides', 'c-plan-good']].forEach(([who, f]) => {
+    const p = persona(who);
+    const r = R.readReply(fx(f), { direction: p.direction, at: AT, files: { cv: { text: p.cv } } });
+    assert.equal(r.ok, true, f);
+    assert.equal(r.dropped, 0, `${f}: no line left out`);
+    assert.ok(r.data.paths.length >= 2 && r.data.doNow.length >= 2 && r.data.cvLines.length >= 2, f);
+    r.data.cvLines.forEach((x) => assert.deepEqual(x.check, [], `${f}: "${x.line}" has numbers that are not in his CV`));
+    r.data.reach.forEach((x) => assert.deepEqual(x.check, []));
+  });
+});
+
+test('Diego and Sara get a "no shared ground" line instead of a made-up connection', () => {
+  ['b-plan-good', 'c-plan-good'].forEach((f) => {
+    const got = R.readReply(fx(f), { direction: DIR, at: AT });
+    assert.ok(got.data.reach.some((x) => x.noGround && !x.message), f);
+  });
+});
+
+test('the three good answers are different from each other', () => {
+  const bottoms = ['a-plan-good', 'b-plan-good', 'c-plan-good'].map((f) => R.readReply(fx(f), { direction: DIR, at: AT }).data.bottom);
+  assert.equal(new Set(bottoms).size, 3);
+});
+
+test('broken plan answers from "their AI": no path, and cut before the end', () => {
+  const nopath = R.readReply(fx('a-plan-broken-nopath'), { direction: DIR, at: AT });
+  assert.equal(nopath.ok, false);
+  assert.deepEqual(nopath.missing, ['Path']);
+  const cut = R.readReply(fx('a-plan-broken-cut'), { direction: DIR, at: AT });
+  assert.equal(cut.ok, false);
+  assert.match(cut.message, /end of this answer is missing/);
+});
