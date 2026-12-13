@@ -425,3 +425,76 @@ test('broken plan answers from "their AI": no path, and cut before the end', () 
   assert.equal(cut.ok, false);
   assert.match(cut.message, /end of this answer is missing/);
 });
+
+// ---- Fixes from the v2.12 review (reader) ----
+
+test('a ground that starts with "Na" is a real ground (NASA, National), not "nothing"', () => {
+  const r = read([...MIN, 'Reach: Alumni | ground: National alumni network of the same MBA | from: cv | ask: A call | message: Hi, I am an alum.']);
+  assert.equal(r.data.reach[0].noGround, false);
+  assert.match(r.data.reach[0].message, /alum/);
+});
+
+test('hedged grounds and "same city" or "same field" alone are no ground', () => {
+  const g = (ground) => read([...MIN, `Reach: Someone | ground: ${ground} | from: cv | ask: A call | message: Hi there.`]).data.reach[0];
+  ['Possibly the same industry', 'unclear', 'There is nothing in common yet', 'Same city', 'Same field and same city', 'Same city, Berkeley'].forEach((x) => {
+    assert.equal(g(x).noGround, true, x);
+    assert.equal(g(x).message, '', x);
+  });
+  // A school, an employer or a text is a ground even with the city next to it.
+  assert.equal(g('Same city and field, with your thesis').noGround, false);
+  assert.equal(g('We both worked at Acme').noGround, false);
+});
+
+test('a message the AI wrapped over several lines stays whole', () => {
+  const r = read([...MIN, 'Reach: A data lead | ground: Same MBA at Haas | from: cv | ask: A call | message: Hi Ana,', 'I am at Haas.', 'Could we talk?']);
+  assert.equal(r.data.reach[0].who, 'A data lead');
+  assert.equal(r.data.reach[0].message, 'Hi Ana, I am at Haas. Could we talk?');
+});
+
+test('level words are whole words: "Normal" and "Notable" are nothing, "Hiring freeze" is closed', () => {
+  const lv = (kind, word) => read([...MIN, `Path: Z | fit: ${kind === 'fit' ? word : 'strong'} | pay: low | door: ${kind === 'door' ? word : 'open'}`]).data.paths[1][kind];
+  assert.equal(lv('fit', 'Normal'), null);
+  assert.equal(lv('fit', 'Notable'), null);
+  assert.equal(lv('fit', 'Not a fit'), 'weak');
+  assert.equal(lv('fit', 'No'), 'weak');
+  assert.equal(lv('door', 'Hiring freeze'), 'closed');
+  assert.equal(lv('door', 'Hiring'), 'open');
+});
+
+test('with no CV file on the device the numbers are not checked (and the page says so); with one they are', () => {
+  const lines = [...MIN, 'CV line: Experience | new: Closed 47 deals in 2024 | why: Results'];
+  const none = read(lines, { files: {} });
+  assert.equal(none.data.numbersChecked, false);
+  assert.deepEqual(none.data.cvLines[0].check, []);
+  const some = read(lines, { files: { cv: { name: 'cv.txt', text: 'I closed 12 deals at Acme.' } } });
+  assert.equal(some.data.numbersChecked, true);
+  assert.deepEqual(some.data.cvLines[0].check, ['47', '2024']);
+  assert.equal(R.planView({ ...DIR, plan: none.data }).numbersChecked, false);
+});
+
+test('numbers about the market are always marked: the AI can be wrong, and nothing he wrote could hold them', () => {
+  const r = read([...MIN, 'Reality: Pay is about $95,000 and only 12% get hired in 2025.']);
+  assert.deepEqual(r.data.marketCheck, ['$95000', '12%', '2025']);
+  assert.deepEqual(R.planView({ ...DIR, plan: r.data }).marketCheck, ['$95000', '12%', '2025']);
+  assert.deepEqual(read(MIN).data.marketCheck, []);
+});
+
+test('"Put these in my tasks" does not add the same task worded two ways', () => {
+  const view = { week: [{ text: 'Count the wards that use the tracker', steps: [] }], triage: [{ id: 'now', items: [{ text: 'Count how many wards use the waiting list tracker', why: '' }, { text: 'Rewrite the top 3 CV bullets', why: '' }] }] };
+  assert.deepEqual(R.planTasks(view).map((t) => t.title), ['Count the wards that use the tracker', 'Rewrite the top 3 CV bullets']);
+});
+
+test('the plan goal title is not cut at "Dr."', () => {
+  const g = R.planGoal({ analysis: { horizons: { m6: { text: 'Meet Dr. Smith about the program. Then apply.' } } } }, []);
+  assert.equal(g.title, 'Meet Dr. Smith about the program');
+});
+
+test('the plan prompt keeps Drop apart from Do now, says a city alone is no ground, and asks for one ask', () => {
+  const p = R.planPrompt(DIR, [], {});
+  assert.match(p, /never a Do now turned around/);
+  assert.match(p, /The same city or the same field alone is not a ground/);
+  assert.match(p, /one small ask \(one, not two\)/);
+  assert.match(p, /must differ from what my CV says now/);
+  assert.match(p, /ask me first/);
+  assert.ok(!/—|–/.test(p));
+});

@@ -1847,6 +1847,13 @@ function linesOf(body) {
     if (m && /^[A-Z]/.test(m[1]) && m[1].trim().split(/\s+/).length <= 4) { ignored += 1; last = null; return; }
     if (last && bullet) { ignored += 1; return; } // other list items are not glued on
     if (last) { // a long line his Claude wrapped in two
+      const keys = Object.keys(last.fields);
+      const probe = splitValue(cl, { parts: [], fields: {} });
+      if (keys[keys.length - 1] === 'message' && probe.parts.length === 1 && !Object.keys(probe.fields).length && !/\|/.test(cl)) { // a message wrapped in two ("message: Hi Ana," then "I am at Haas."): it is the one long field
+        last.fields[keys[keys.length - 1]] += ` ${cl}`;
+        last.value += ` ${cl}`;
+        return;
+      }
       const more = splitValue(cl, { parts: [], fields: last.fields });
       if (last.parts.length && more.parts.length) last.parts[last.parts.length - 1] += ` ${more.parts.shift()}`;
       last.parts.push(...more.parts);
@@ -2286,11 +2293,11 @@ const PLAN_CAPS = { paths: 3, gaps: 6, triage: 3, reach: 3, cvLines: 5, week: 3,
 const GROUND_FROM = ['cv', 'now', 'extra', 'chat'];
 // Words for how a path looks. Anything else is left empty: the app never shows a number the AI made up.
 const LEVEL_WORDS = {
-  fit: [['strong', /^(strong|high|great|good|yes|fuerte|alto|alta|bueno|buena|fitswell|goodfit)/], ['weak', /^(weak|low|poor|bad|no|not|debil|bajo|baja|malo|mala)/],
+  fit: [['strong', /^(strong|high|great|good|yes|fuerte|alto|alta|bueno|buena|fitswell|goodfit)/], ['weak', /^(weak|low|poor|bad|no$|not$|nofit|notafit|notagoodfit|debil|bajo|baja|malo|mala)/],
     ['medium', /^(medium|moderate|mid|partly|partial|some|ok|okay|average|medio|media|moderado|enparte)/]],
   pay: [['high', /^(high|well|good|great|strong|alto|alta|bueno|bien)/], ['low', /^(low|poor|less|small|modest|bajo|baja|menos)/],
     ['medium', /^(medium|moderate|mid|fair|ok|okay|average|decent|medio|media|moderado)/]],
-  door: [['closed', /^(closed|shut|frozen|none|cerrad|nohiring|notopen)/], ['open', /^(open|opening|hiring|easy|wide|abiert)/],
+  door: [['closed', /^(closed|shut|frozen|none|cerrad|nohiring|notopen|hiringfreeze|hiringpause|hiringstop|hiringhalt)/], ['open', /^(open|opening|hiring$|hiringnow|activelyhiring|easy|wide|abiert)/],
     ['hard', /^(hard|tight|difficult|competitive|slow|narrow|selective|small|dificil|competitiv|cerrandose)/]],
 };
 const planLevel = (kind, v) => {
@@ -2299,7 +2306,16 @@ const planLevel = (kind, v) => {
   const hit = LEVEL_WORDS[kind].find(([, re]) => re.test(t));
   return hit ? hit[0] : null;
 };
-const NO_GROUND = /^(none|n\/?a|nothing|no\b|not\b|nada|ninguno|ninguna|sin\b|nothing in common|no shared|no common)/i;
+const NO_GROUND = /^(none\b|n\/?a\b|nothing\b|no\b|not\b|nada\b|ninguno|ninguna|sin\b|unclear|unknown|possibly|maybe|perhaps|probably|tal vez|quizas)|nothing in common|\bno (shared|common|real)\b/i;
+// "Same city" or "same field" is not a reason for a stranger to answer: only a school, an employer, a club,
+// an event, a text or a person is. A ground made only of such words (and the city he lives in) is no ground.
+const GROUND_GENERIC = new Set(('same city town field industry sector area region country place location line work working works worked both we our in at the a an and or of on to with from also too similar likewise live living based is are '
+  + 'misma mismo ciudad campo rubro ambos mismos en de la el y').split(' '));
+function weakGround(ground, direction) {
+  const live = (nowView(direction).find((f) => f.key === 'live') || {}).text || '';
+  const own = new Set(normWords(live).split(' ').filter(Boolean));
+  return !normWords(ground).split(' ').filter(Boolean).some((w) => !GROUND_GENERIC.has(w) && !own.has(w));
+}
 
 // Every text he wrote or confirmed, to check a number against (his AI's chat with him is not here, so a
 // number that is not found is marked "check it", never dropped).
@@ -2341,6 +2357,9 @@ function planFrom(block, direction, at, files = {}) {
   };
   let dropped = 0;
   const hay = planHay(direction, files);
+  // With no CV or LinkedIn file on this device the app cannot tell what he wrote, so it flags nothing and says so.
+  data.numbersChecked = !!((files.cv && files.cv.text) || (files.linkedin && files.linkedin.text));
+  const numCheck = (text) => (data.numbersChecked ? unsureNumbers(text, hay) : []);
   const triage = { donow: 'doNow', canwait: 'canWait', drop: 'drop' };
   block.lines.forEach((l) => {
     switch (l.key) {
@@ -2380,18 +2399,18 @@ function planFrom(block, direction, at, files = {}) {
         const ground = cleanText(l.fields.ground || '', 240);
         const ask = cleanText(l.fields.ask || '', 200);
         // People answer when they have a reason: with no real shared ground there is no message to write yet.
-        if (!ground || NO_GROUND.test(ground) || isNoAnswer(ground)) { data.reach.push({ who, ground: '', from: [], ask, message: '', noGround: true, check: [] }); break; }
+        if (!ground || NO_GROUND.test(ground) || isNoAnswer(ground) || weakGround(ground, direction)) { data.reach.push({ who, ground: '', from: [], ask, message: '', noGround: true, check: [] }); break; }
         const from = fromOf(l).filter((c) => GROUND_FROM.includes(c));
         if (!from.length) { dropped += 1; break; }
         const message = clipWords(cleanText(l.fields.message || '', 700), 60);
-        data.reach.push({ who, ground, from, ask, message, noGround: false, check: unsureNumbers(`${ground} ${message}`, hay) });
+        data.reach.push({ who, ground, from, ask, message, noGround: false, check: numCheck(`${ground} ${message}`, hay) });
         break;
       }
       case 'cvline': {
         const line = cleanText(l.fields.new || (l.fields.where ? l.parts[0] : '') || '', 320);
         if (!line) { dropped += 1; break; }
         if (data.cvLines.length < PLAN_CAPS.cvLines) {
-          data.cvLines.push({ where: cleanText(l.fields.where || (l.fields.new ? l.parts[0] : '') || '', 120), line, why: cleanText(l.fields.why || '', 240), check: unsureNumbers(line, hay) });
+          data.cvLines.push({ where: cleanText(l.fields.where || (l.fields.new ? l.parts[0] : '') || '', 120), line, why: cleanText(l.fields.why || '', 240), check: numCheck(line, hay) });
         }
         break;
       }
@@ -2408,6 +2427,8 @@ function planFrom(block, direction, at, files = {}) {
       default: break;
     }
   });
+  // Numbers about the market (a pay, a share, a year) never come from what he wrote: his AI can be wrong, so they are shown as checks.
+  data.marketCheck = unsureNumbers([data.bottom, ...data.reality, ...data.paths.map((x) => `${x.why} ${x.cost}`)].join(' '), '');
   const missing = [];
   if (!data.bottom) missing.push('Bottom line');
   if (!data.paths.length) missing.push('Path');
@@ -3181,13 +3202,13 @@ ${market}
 
 How to work:
 - Think as long as you need. Then write short: every message to me 100 words at most, each line of the block 40 words at most, except that a Reach line may add its message of 60 words at most.
-- Before you answer, ask me up to 3 short questions, one at a time, waiting for each answer. First anything above that says "(not told yet)" or "(not set yet)". Then what I really share with the people I might reach out to (a school, a club, a city, a field, someone we both know), and anything I will not give up or cannot do (money, family, place, time). Skip a question if the answer is already above. Never fill anything in yourself. If my ultimate goal is not set, my paths are things to explore, and "Do now" is about finding out what I want.
-- Use only what is written here, in my CV and in my answers. Never invent a number, a company, a person, a job title or a source. If you are not sure a company is real, name the kind of place instead.
+- Before you answer, ask me up to 3 short questions, one at a time, waiting for each answer. First anything above that says "(not told yet)" or "(not set yet)". Then what I really share with the people I might reach out to (a school, an employer, a club, an event, someone we both know), and anything I will not give up or cannot do (money, family, place, time). Skip a question if the answer is already above. Never fill anything in yourself. If my ultimate goal is not set, my paths are things to explore, and "Do now" is about finding out what I want.
+- Use only what is written here, in my CV and in my answers. Never invent a number, a company, a person, a job title or a source. If you are not sure a company is real, name the kind of place instead. If you want to use something I did that is not written anywhere, ask me first.
 - Be honest about reality, and kind. If a path is hard to get into, or something I want does not fit the market now, say it in one line.
-- Paths: 2 or 3 different ways to move toward my goal (a role, a sector or a place). For each one: how well it fits my strengths (strong, medium or weak), what it pays compared with my other paths (low, medium or high, no numbers), how open the door is now (open, hard or closed), and what it costs me (what I would give up). Then one Gap line for each path: what it asks for, what I already have (from my CV or my answers), what is missing, and one way to close it.
-- Sort what I could do into three piles: Do now (matters in the next 4 weeks), Can wait (matters, but not yet), Drop (takes my time and does not serve my goals). At most 3 in each pile. Tie each one to one of my goals (5 to 10 years, 2 to 3 years or 3 to 6 months) and say why.
-- Who to reach: up to 3 kinds of people (not names, unless I gave you a name). People answer when they have a reason, so each one needs a real shared ground that my CV or my answers show (the same school, city or field, or a person we both know). If I have nothing real in common with that kind of person, write "ground: none" and no message. Never invent a connection. The message is in my voice, plain, with one small ask, 60 words at most, and without the | sign.
-- CV lines: 3 to 5 lines of my CV to add or rewrite for those paths. Use only facts I gave you. Put the new line itself in "new".
+- Paths: 2 or 3 different ways to move toward my goal (a role, a sector or a place). For each one: how well it fits my strengths (strong, medium or weak), what it pays compared with my other paths (low, medium or high, no numbers), how open the door is now (open, hard or closed; if there is no market read above, say "open" only when my CV already shows what the path asks), and what it costs me (what I would give up). Then one Gap line for each path: what it asks for, what I already have (from my CV or my answers), what is missing, and one way to close it.
+- Sort what I could do into three piles: Do now (matters in the next 4 weeks), Can wait (matters, but not yet), Drop (something I do now, or would drift into, that takes my time and does not serve my goals: never a Do now turned around, and never something I cannot do anyway). At most 3 in each pile. Tie each one to one of my goals (5 to 10 years, 2 to 3 years or 3 to 6 months) and say why.
+- Who to reach: up to 3 kinds of people (not names, unless I gave you a name). People answer when they have a reason, so each one needs a real shared ground that my CV or my answers show (the same school, an employer, a club, an event, something I wrote, or a person we both know). The same city or the same field alone is not a ground. If I have nothing real in common with that kind of person, write "ground: none" and no message. Never invent a connection. The message is in my voice, plain, with one small ask (one, not two), 60 words at most, and without the | sign.
+- CV lines: 3 to 5 lines of my CV to add or rewrite for those paths. Use only facts I gave you. Put the new line itself in "new". A line must differ from what my CV says now; if you only want to move something up, say that in "why".
 - This week: 1 to 3 actions, each in steps of 15 minutes or less, with the minutes.
 - Write to me as "you", not "I". The Reach messages and the CV lines are the exceptions: they are in my own voice, ready for me to use.
 - Plain words. No em dashes.
@@ -3263,6 +3284,8 @@ export function planView(direction, now = new Date().toISOString()) {
     triage: TRIAGE.map((t) => ({ id: t.id, title: t.title, hint: t.hint, items: arr(p && p[t.key]).map(label) })),
     reach: arr(p && p.reach),
     cvLines: arr(p && p.cvLines),
+    numbersChecked: !p || p.numbersChecked !== false,
+    marketCheck: arr(p && p.marketCheck),
     week: arr(p && p.week).map(label),
     asOf: (p && p.asOf) || '',
     notice: ESTIMATE_NOTICE,
@@ -3271,7 +3294,7 @@ export function planView(direction, now = new Date().toISOString()) {
 }
 
 const shortTitle = (text, n) => {
-  const first = String(text || '').split(/(?<=[.!?])\s/)[0].trim().replace(/[.!?]+$/, '');
+  const first = String(text || '').split(/(?<!\b(?:Dr|Mr|Mrs|Ms|Prof|St|Sr|Sra|Ing|vs|etc)\.)(?<=[.!?])\s/)[0].trim().replace(/[.!?]+$/, '');
   const words = first.split(/\s+/).filter(Boolean);
   return cleanText(words.length > n ? words.slice(0, n).join(' ') : first, 100);
 };
@@ -3295,9 +3318,15 @@ export function planTasks(view) {
   const out = [];
   const seen = new Set();
   // The same task worded twice ("Send the three messages" and "Send the three messages below") is added once.
+  const content = (k) => new Set(k.split(' ').filter((w) => w.length > 3));
+  const alike = (a, b) => {
+    const x = content(a); const y = content(b);
+    const small = Math.min(x.size, y.size);
+    return small >= 3 && [...x].filter((w) => y.has(w)).length / small >= 0.6;
+  };
   const add = (t) => {
     const k = normWords(t.title);
-    if (!k || out.length >= 6 || [...seen].some((o) => o === k || (k.length >= 12 && o.length >= 12 && (k.includes(o) || o.includes(k))))) return;
+    if (!k || out.length >= 6 || [...seen].some((o) => o === k || (k.length >= 12 && o.length >= 12 && (k.includes(o) || o.includes(k))) || alike(k, o))) return;
     seen.add(k);
     out.push(t);
   };

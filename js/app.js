@@ -2754,7 +2754,7 @@ const pill = (label, cls = '') => (label ? `<span class="as-fit${cls ? ` as-fit-
 // "Your market read is 6 weeks old" with one tap to look again (only the quick look, circle 3).
 function marketNudgeHTML(v) {
   if (!v.market || !v.market.old) return '';
-  return `<p class="res-alert" id="market-nudge">Your market read is ${esc(v.market.label)}. The market moves, so look again before you act on it. <button type="button" class="btn-link" data-action="copy-world-prompt">Do the quick look again</button></p>
+  return `<p class="res-alert" id="market-nudge">Your market read is ${esc(v.market.label)}. The market moves, so look again before you act on it. After a new quick look, make the plan again so it matches. <button type="button" class="btn-link" data-action="copy-world-prompt">Do the quick look again</button></p>
     ${ui.sumOpen && pasteFor() === 'world' ? pasteBoxHTML('world') : ''}`;
 }
 
@@ -2814,7 +2814,7 @@ function renderMyPlan() {
   const reach = v.reach.map((x, i) => `<li class="pp-reach">
       <span class="res-name">${esc(x.who)}</span>
       ${x.noGround
-    ? '<p class="pp-noground">You share nothing real with them yet, so there is no message to write. People answer when they have a reason. Find one first: a school, a club, a person you both know, something they wrote. Then ask your AI again.</p>'
+    ? '<p class="pp-noground">You share nothing real with them yet, so there is no message to write. People answer when they have a reason. The same city or the same field is not enough. Find one first: a school, an employer, a club, a person you both know, something they wrote. Then ask your AI again.</p>'
     : `<span class="res-line"><span class="dir-src">You share</span> ${esc(x.ground)}</span>
         <span class="dir-src">From ${esc(andList(x.from.map((c) => GROUND_WORDS[c] || c)))}</span>
         ${x.ask ? `<span class="res-line"><span class="dir-src">The ask</span> ${esc(x.ask)}</span>` : ''}
@@ -2843,10 +2843,12 @@ function renderMyPlan() {
       <h2 class="pl-head">The bottom line</h2>
       <p class="as-goal pp-bottom">${esc(v.bottom)}</p>
       ${v.reality.length ? `<h3 class="res-sub">Reality</h3><ul class="res-list">${list(v.reality)}</ul>` : ''}
+      ${v.marketCheck.length ? `<p class="pp-check">${esc(andList(v.marketCheck))} ${v.marketCheck.length === 1 ? 'is' : 'are'} not from anything you wrote. Your AI can be wrong about numbers: check ${v.marketCheck.length === 1 ? 'it' : 'them'} before you rely on ${v.marketCheck.length === 1 ? 'it' : 'them'}.</p>` : ''}
       ${v.noGoal ? '<p class="dir-note">You have not set an ultimate goal yet, so these paths are things to explore. Do Where I am going when you are ready.</p>' : ''}
     </section>
     <section class="res-part">
       <h2 class="pl-head">Where you could go</h2>
+      ${v.hasMarket ? '' : '<p class="dir-note">Pay and door come from what your AI knows in general, not from a market read. Do the quick look first for a sharper one.</p>'}
       <ul class="res-list pp-paths">${v.paths.map(planPathHTML).join('')}</ul>
       ${v.looseGaps.length ? `<h3 class="res-sub">Other gaps</h3>${v.looseGaps.map((g) => `<p class="res-name">${esc(g.path)}</p>${planPathGap(g)}`).join('')}` : ''}
     </section>
@@ -2861,6 +2863,7 @@ function renderMyPlan() {
     </section>` : ''}
     ${v.cvLines.length ? `<section class="res-part">
       <h2 class="pl-head">Your CV</h2>
+      ${v.numbersChecked ? '' : '<p class="dir-note">Your CV is not added on this device, so the app could not check the numbers in these lines and the messages. Check each one yourself.</p>'}
       <ul class="res-list">${cvLines}</ul>
     </section>` : ''}
     ${week ? `<section class="res-part">
