@@ -1,0 +1,5 @@
+=== PERSONAL IO START: PLAN ===
+Bottom line: Ship the dashboard first.
+Reality: Example for a test: public hiring is slow.
+Do now: Count the wards | goal: 3 to 6 months | why: It is your number
+=== PERSONAL IO END ===

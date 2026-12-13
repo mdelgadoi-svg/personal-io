@@ -3265,7 +3265,7 @@ export function planView(direction, now = new Date().toISOString()) {
     week: arr(p && p.week).map(label),
     asOf: (p && p.asOf) || '',
     notice: ESTIMATE_NOTICE,
-    check: 'Check every name and number before you use it. Your AI can be wrong.',
+    check: 'Check every name and number before you use it.',
   };
 }
 

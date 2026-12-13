@@ -1120,3 +1120,29 @@ select.pl-pill { appearance: none; -webkit-appearance: none; padding-right: 12px
   .dir-step-form .dir-cv { margin-left: 0; }
   .as-goal { font-size: 20px; }
 }
+
+/* ---------- v2.12: Your plan (#myplan), the story "go deeper" link ---------- */
+.circ-plan-head { margin-top: 18px; }
+.pp-bottom { font-size: 21px; }
+.pp-paths { display: flex; flex-direction: column; gap: 12px; }
+.res-list.pp-paths > li.pp-path { gap: 8px; padding: 14px 16px; border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--card); }
+.res-list.pp-paths > li.pp-path:first-child { padding-top: 14px; border-top: 1px solid var(--line-2); }
+.pp-path-name { font-size: 18px; }
+.pp-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pp-gap { margin: 4px 0 0; padding: 10px 0 0; border-top: 1px solid var(--line-2); display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; font-size: 15px; line-height: 1.45; }
+.pp-gap dt { color: var(--ink-2); font-size: 13px; letter-spacing: var(--track); text-transform: uppercase; padding-top: 2px; }
+.pp-gap dd { margin: 0; overflow-wrap: anywhere; }
+.pp-msg { margin: 4px 0; padding: 12px 14px; background: var(--card); border: 1px solid var(--line-2); border-radius: var(--radius-ctl); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.pp-check { margin: 0; padding: 8px 12px; background: var(--gold-soft); border-radius: var(--radius-ctl); font-size: 14px; line-height: 1.45; }
+.pp-noground { margin: 4px 0 0; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
+.pp-reach, .pp-cv { gap: 6px; }
+.pp-actions { flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.pp .res-alert .btn-link { display: inline; min-height: 0; padding: 0; text-decoration: underline; }
+.st-deeper { margin-left: auto; }
+.st-deeper-hint { margin: 4px 0 0; }
+@media (max-width: 520px) {
+  .pp-bottom { font-size: 19px; }
+  .pp-gap { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .pp-gap dt { padding-top: 8px; }
+  .st-deeper { margin-left: 0; }
+}
