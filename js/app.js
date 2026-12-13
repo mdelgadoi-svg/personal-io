@@ -282,6 +282,7 @@ function render() {
   else if (tab === 'going') view.innerHTML = renderGoing();
   else if (tab === 'world') view.innerHTML = renderWorld();
   else if (tab === 'assessment') view.innerHTML = renderAssessment();
+  else if (tab === 'myplan') view.innerHTML = renderMyPlan();
   else if (tab === 'backlog') view.innerHTML = renderBacklog();
   else if (tab === 'plan') view.innerHTML = renderPlan();
   else if (tab === 'play') view.innerHTML = Play.render();
@@ -1801,7 +1802,7 @@ function followTick(section = follow.section) {
       follow.sitMs += delta;
       // Life Planning is the home page now: a tab left open there is not planning. Count it only within 2 min of a tap or key.
       // Answering the strengths questions or telling a story is not over-planning (v2.7).
-      if ((follow.section !== 'life' || now - follow.lastInput < 120000) && !['direction', 'strengths', 'stories', 'results', 'going', 'future', 'world', 'assessment'].includes(currentTab())) follow.sinceStartMs += delta;
+      if ((follow.section !== 'life' || now - follow.lastInput < 120000) && !DIRECTION_TABS.includes(currentTab())) follow.sinceStartMs += delta;
     }
   }
   follow.last = now;
@@ -2245,7 +2246,7 @@ function renderGoals() {
 // The questionnaire (96 statements, 12 pages), three spoken stories, and his CV through his own Claude.
 // Results are tiers, never ranks; his answers and stories live only in his data.
 
-const DIRECTION_TABS = ['direction', 'strengths', 'stories', 'results', 'going', 'future', 'world', 'assessment'];
+const DIRECTION_TABS = ['direction', 'strengths', 'stories', 'results', 'going', 'future', 'world', 'assessment', 'myplan'];
 const SCALE_WORDS = ['Not at all', 'Slightly', 'Moderately', 'Mostly', 'Completely'];
 const STORY_HELP = {
   best: 'What were you doing, who was there, and what did you do well?',
@@ -2362,7 +2363,7 @@ function worldStateLine() {
 function lifeIntroHTML() {
   const here = !G.usingBridge() && !G.isConfigured();
   return `<div class="lp-intro">
-      <p>Three circles, then your assessment: what you do well, where you want to go, and what the market needs now. About an hour in all, in as many sittings as you like.</p>
+      <p>A check on your next career step, for when you are recruiting or deciding what to do next. Three circles, then your assessment and a plan: what you do well, where you want to go, what the market needs now, and what to do about it (your CV, who to reach, this week). About an hour in all, in as many sittings as you like.</p>
       <p>Three steps use an AI chat you already have, like Claude, ChatGPT or Gemini: the app copies a prompt, you paste it there, then you paste its answer back here.${here ? ' What you write stays in this browser, on this device.' : ''}</p>
     </div>`;
 }
@@ -2397,7 +2398,24 @@ function circlesNavHTML() {
         <span class="circ-go">${GO_ICON}</span>
       </a></li>`).join('')}</ul>
     ${v.ready ? '<div class="dir-go"><a class="btn btn-dark" href="#assessment">See my assessment</a></div>'
-      : '<p class="dir-note circ-after">Your assessment comes after the three circles.</p>'}`;
+      : '<p class="dir-note circ-after">Your assessment comes after the three circles.</p>'}
+    ${lifePlanRowHTML(d, done)}`;
+}
+
+// "Your plan" (v2.12) on Life Planning: after the circles, from the strengths on (it works with no goal
+// yet: the paths are then things to explore).
+function lifePlanRowHTML(d, done) {
+  if (!done[1]) return '';
+  const pv = R.planView(d);
+  const line = pv.made
+    ? (pv.stale ? 'One of your circles changed after it. Make it again.' : `${esc(shortText(pv.bottom, 110))}`)
+    : (pv.noGoal ? 'You can start now, even before your goal is set.' : 'Next. About 10 minutes.');
+  return `<h2 class="pl-head circ-plan-head">After the circles</h2>
+    <ul class="circ-list"><li><a class="circ-row${pv.made && !pv.stale ? '' : ' is-next'}" href="#myplan">
+      <span class="circ-n" aria-hidden="true">${pv.made && !pv.stale ? STEP_ICON : '+'}</span>
+      <span class="circ-text"><span class="circ-name">Your plan</span><span class="circ-what">What to do next: where to aim, who to reach, what to change in your CV.</span><span class="circ-state">${line}</span></span>
+      <span class="circ-go">${GO_ICON}</span>
+    </a></li></ul>`;
 }
 
 const STEP_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>';
@@ -2405,7 +2423,7 @@ const BACK_ICON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" s
 
 // The box where he pastes what his AI answered, one per circle page (`ui.sumFor` says for which step).
 // What he pasted is kept through any redraw.
-const PASTE_BLOCKS = { summary: 'SUMMARY', direction: 'DIRECTION', world: 'WORLD' };
+const PASTE_BLOCKS = { summary: 'SUMMARY', direction: 'DIRECTION', world: 'WORLD', plan: 'PLAN' };
 const pasteFor = () => ui.sumFor || 'summary';
 function setPasteKind(kind) {
   if (pasteFor() === kind) return;
@@ -2646,6 +2664,12 @@ function renderWorld() {
   </div>`;
 }
 
+// "Your market read is 6 weeks old" (v2.12): after 30 days, one tap to look again.
+function marketAgeAlert(d) {
+  const age = d.world && d.world.verdict ? R.marketAge(d.world.at) : null;
+  return age && age.old ? `<p class="res-alert">Your market read is ${esc(age.label)}. The market moves, so <a href="#world">do the quick look again</a> before you act on it.</p>` : '';
+}
+
 // The final assessment (his words, Dec 9): "this is what you do well and what you want; your long,
 // mid and short term goals make sense (or not); this is the market now; the best idea for you is to
 // apply in these places and change these things in your CV". Only what came back is shown.
@@ -2680,7 +2704,8 @@ function renderAssessment() {
     ${back}
     <h1 class="plan-title">Your assessment</h1>
     <p class="res-lead">Where your three circles meet.</p>
-    ${v.stale ? `<p class="res-alert">One of your circles changed after this. <a href="#world">Do the quick look again</a> so it matches.</p>` : ''}
+    ${v.stale ? `<p class="res-alert">One of your circles changed after this. <a href="#world">Do the quick look again</a> so it matches.</p>`
+      : marketAgeAlert(d)}
     <section class="res-part">
       <h2 class="pl-head">What you do well</h2>
       <p class="as-big">${esc(andList(v.strengths))}</p>
@@ -2711,10 +2736,151 @@ function renderAssessment() {
     <p class="dir-when">${when ? `From your AI, ${esc(when)}.` : 'From your AI.'}${v.asOf ? ` What it knows of the market reaches ${esc(v.asOf)}.` : ''}</p>
     <p class="dir-notice">${esc(v.market)} ${esc(v.notice)}</p>
     <div class="dir-go as-share">
-      <button type="button" class="btn btn-dark" data-action="share-results">Share my assessment</button>
+      <a class="btn btn-dark" href="#myplan">Make my plan</a>
+      <button type="button" class="btn" data-action="share-results">Share my assessment</button>
     </div>
     <div class="dir-foot"><p>Options, not a verdict. You can change any circle and do the quick look again.</p></div>
   </div>`;
+}
+
+// ----- v2.12: "Your plan" (#myplan) -----
+// What to do next, from the three circles and the market read: paths with what each asks and what is
+// missing, what to do now, what can wait, what to drop, who to reach and why they would answer, which
+// CV lines to change, and this week. One prompt for his own AI, one answer back; plain rules read it.
+// Everything is an estimate; the app never sends a message or an email.
+const GROUND_WORDS = { cv: 'your CV', now: 'where you are now', extra: 'what you added', chat: 'your talk with your AI' };
+const pill = (label, cls = '') => (label ? `<span class="as-fit${cls ? ` as-fit-${cls}` : ''}">${esc(label)}</span>` : '');
+
+// "Your market read is 6 weeks old" with one tap to look again (only the quick look, circle 3).
+function marketNudgeHTML(v) {
+  if (!v.market || !v.market.old) return '';
+  return `<p class="res-alert" id="market-nudge">Your market read is ${esc(v.market.label)}. The market moves, so look again before you act on it. After a new quick look, make the plan again so it matches. <button type="button" class="btn-link" data-action="copy-world-prompt">Do the quick look again</button></p>
+    ${ui.sumOpen && pasteFor() === 'world' ? pasteBoxHTML('world') : ''}`;
+}
+
+function planPathHTML(p) {
+  const gap = (g) => `<dl class="pp-gap">
+      ${g.requires ? `<dt>It asks for</dt><dd>${esc(g.requires)}</dd>` : ''}
+      ${g.have ? `<dt>You have</dt><dd>${esc(g.have)}</dd>` : ''}
+      ${g.missing ? `<dt>Missing</dt><dd>${esc(g.missing)}</dd>` : ''}
+      ${g.close ? `<dt>To close it</dt><dd>${esc(g.close)}</dd>` : ''}
+    </dl>`;
+  return `<li class="pp-path">
+      <span class="res-name pp-path-name">${esc(p.name)}</span>
+      <span class="pp-pills">${pill(p.fitLabel, p.fit === 'strong' ? 'yes' : p.fit === 'medium' ? 'partly' : '')}${pill(p.payLabel)}${pill(p.doorLabel, p.door === 'open' ? 'yes' : p.door === 'hard' ? 'partly' : '')}</span>
+      ${p.why ? `<span class="res-line">${esc(p.why)}</span>` : ''}
+      ${p.cost ? `<span class="res-line"><span class="dir-src">It costs</span> ${esc(p.cost)}</span>` : ''}
+      ${p.gaps.map(gap).join('')}
+    </li>`;
+}
+
+function renderMyPlan() {
+  const d = dirNow();
+  const v = R.planView(d);
+  const back = backTo('goals', 'Life Planning');
+  if (!v.canMake && !v.made) {
+    return `<div class="plan life dir">${back}<h1 class="plan-title">Your plan</h1>
+      <p class="dir-note">It starts from your strengths. Do the questionnaire first, then come back.</p>
+      <div class="dir-go"><a class="btn btn-dark" href="#direction">Go to My strengths</a></div></div>`;
+  }
+  const files = cvFiles();
+  const paste = ui.sumOpen && pasteFor() === 'plan' ? pasteBoxHTML('plan') : '';
+  if (!v.made) {
+    const notes = [
+      v.noGoal ? 'You have no ultimate goal yet. That is fine: your AI will show paths to explore, and what to do now is about finding out what you want.' : '',
+      !v.hasMarket ? 'You have not done the quick look at your sector, so your AI will use what it knows in general.' : '',
+      files.cv ? 'Your CV goes in the prompt.' : 'Add your CV for sharper advice. It goes in the prompt.',
+    ].filter(Boolean);
+    return `<div class="plan life dir">
+      ${back}
+      <h1 class="plan-title">Your plan</h1>
+      <p class="dir-lede">What to do next, based on what you found: where to aim, what to do now and what to drop, who to reach and why they would answer, and what to change in your CV.</p>
+      <ol class="dir-steps">
+        ${step(1, false, 'Ask your AI for a plan', `${notes.map(esc).join(' ')} About 10 minutes, with a few questions from your AI.`,
+    `<button type="button" class="btn btn-small btn-dark" data-action="copy-plan-prompt">Copy the prompt</button>`, 'plan-step1')}
+      </ol>
+      ${files.cv ? '' : '<p class="dir-go"><button type="button" class="btn-link" data-action="cv-go">Add my CV</button></p>'}
+      ${paste || pasteBoxHTML('plan')}
+      <div class="dir-foot"><p>An estimate from your AI, not a verdict. Your CV and your stories never leave this device except to your own AI.</p></div>
+    </div>`;
+  }
+  const list = (xs, cls = 'as-line') => xs.map((x) => `<li><span class="res-line ${cls}">${esc(x)}</span></li>`).join('');
+  const triage = v.triage.filter((t) => t.items.length).map((t) => `<h3 class="res-sub">${esc(t.title)}</h3>
+      <p class="dir-when">${esc(t.hint)}</p>
+      <ul class="res-list">${t.items.map((x) => `<li>
+        <span class="res-name">${esc(x.text)}</span>
+        ${x.goalLabel ? `<span class="pp-pills">${pill(x.goalLabel)}</span>` : ''}
+        ${x.why ? `<span class="res-line">${esc(x.why)}</span>` : ''}</li>`).join('')}</ul>`).join('');
+  const reach = v.reach.map((x, i) => `<li class="pp-reach">
+      <span class="res-name">${esc(x.who)}</span>
+      ${x.noGround
+    ? '<p class="pp-noground">You share nothing real with them yet, so there is no message to write. People answer when they have a reason. The same city or the same field is not enough. Find one first: a school, an employer, a club, a person you both know, something they wrote. Then ask your AI again.</p>'
+    : `<span class="res-line"><span class="dir-src">You share</span> ${esc(x.ground)}</span>
+        <span class="dir-src">From ${esc(andList(x.from.map((c) => GROUND_WORDS[c] || c)))}</span>
+        ${x.ask ? `<span class="res-line"><span class="dir-src">The ask</span> ${esc(x.ask)}</span>` : ''}
+        ${x.message ? `<p class="pp-msg">${esc(x.message)}</p>
+          <div class="dir-row"><button type="button" class="btn btn-small" data-action="plan-copy" data-what="reach" data-i="${i}">Copy this message</button></div>` : ''}
+        ${x.check.length ? `<p class="pp-check">${esc(andList(x.check))} ${x.check.length === 1 ? 'is' : 'are'} not in what you wrote. Keep ${x.check.length === 1 ? 'it' : 'them'} only if true.</p>` : ''}`}
+    </li>`).join('');
+  const cvLines = v.cvLines.map((x, i) => `<li class="pp-cv">
+      ${x.where ? `<span class="dir-src">${esc(x.where)}</span>` : ''}
+      <p class="pp-msg">${esc(x.line)}</p>
+      ${x.why ? `<span class="res-line">${esc(x.why)}</span>` : ''}
+      ${x.check.length ? `<p class="pp-check">${esc(andList(x.check))} ${x.check.length === 1 ? 'is' : 'are'} not in your CV or your answers. Write ${x.check.length === 1 ? 'it' : 'them'} only if true.</p>` : ''}
+      <div class="dir-row"><button type="button" class="btn btn-small" data-action="plan-copy" data-what="cv" data-i="${i}">Copy this line</button></div>
+    </li>`).join('');
+  const week = v.week.map((x) => `<li><span class="res-name">${esc(x.text)}</span>${x.goalLabel ? `<span class="pp-pills">${pill(x.goalLabel)}</span>` : ''}${(x.steps || []).length ? `<ol class="as-steps">${x.steps.map((st) => `<li>${esc(st.text)} <span class="dir-level">${st.min} min</span></li>`).join('')}</ol>` : ''}</li>`).join('');
+  const when = dateWord(v.at);
+  const tasks = R.planTasks(v).length;
+  return `<div class="plan life dir res as pp">
+    ${back}
+    <h1 class="plan-title">Your plan</h1>
+    <p class="res-lead">What to do next.</p>
+    ${v.stale ? `<p class="res-alert">One of your circles changed after this plan. <button type="button" class="btn-link" data-action="copy-plan-prompt">Make it again</button> so it matches.</p>` : ''}
+    ${marketNudgeHTML(v)}
+    ${paste}
+    <section class="res-part">
+      <h2 class="pl-head">The bottom line</h2>
+      <p class="as-goal pp-bottom">${esc(v.bottom)}</p>
+      ${v.reality.length ? `<h3 class="res-sub">Reality</h3><ul class="res-list">${list(v.reality)}</ul>` : ''}
+      ${v.marketCheck.length ? `<p class="pp-check">${esc(andList(v.marketCheck))} ${v.marketCheck.length === 1 ? 'is' : 'are'} not from anything you wrote. Your AI can be wrong about numbers: check ${v.marketCheck.length === 1 ? 'it' : 'them'} before you rely on ${v.marketCheck.length === 1 ? 'it' : 'them'}.</p>` : ''}
+      ${v.noGoal ? '<p class="dir-note">You have not set an ultimate goal yet, so these paths are things to explore. Do Where I am going when you are ready.</p>' : ''}
+    </section>
+    <section class="res-part">
+      <h2 class="pl-head">Where you could go</h2>
+      ${v.hasMarket ? '' : '<p class="dir-note">Pay and door come from what your AI knows in general, not from a market read. Do the quick look first for a sharper one.</p>'}
+      <ul class="res-list pp-paths">${v.paths.map(planPathHTML).join('')}</ul>
+      ${v.looseGaps.length ? `<h3 class="res-sub">Other gaps</h3>${v.looseGaps.map((g) => `<p class="res-name">${esc(g.path)}</p>${planPathGap(g)}`).join('')}` : ''}
+    </section>
+    <section class="res-part">
+      <h2 class="pl-head">What to do with your time</h2>
+      ${triage}
+    </section>
+    ${v.reach.length ? `<section class="res-part">
+      <h2 class="pl-head">Who to reach</h2>
+      <ul class="res-list">${reach}</ul>
+      <p class="dir-notice">The app never sends anything. Read each message, fix what is not true, and send it yourself.</p>
+    </section>` : ''}
+    ${v.cvLines.length ? `<section class="res-part">
+      <h2 class="pl-head">Your CV</h2>
+      ${v.numbersChecked ? '' : '<p class="dir-note">Your CV is not added on this device, so the app could not check the numbers in these lines and the messages. Check each one yourself.</p>'}
+      <ul class="res-list">${cvLines}</ul>
+    </section>` : ''}
+    ${week ? `<section class="res-part">
+      <h2 class="pl-head">This week</h2>
+      <ul class="res-list">${week}</ul>
+    </section>` : ''}
+    <p class="dir-when">${when ? `From your AI, ${esc(when)}.` : 'From your AI.'}${v.asOf ? ` What it knows of the market reaches ${esc(v.asOf)}.` : ''}</p>
+    <p class="dir-notice">${esc(v.check)} ${esc(v.notice)}</p>
+    <div class="dir-go as-share pp-actions">
+      ${tasks ? `<button type="button" class="btn btn-dark" data-action="plan-tasks">Put these in my tasks</button>` : ''}
+      <button type="button" class="btn" data-action="share-plan">Share my plan</button>
+      <button type="button" class="btn-link" data-action="copy-plan-prompt">Make it again</button>
+    </div>
+  </div>`;
+}
+function planPathGap(g) {
+  return `<dl class="pp-gap">${g.requires ? `<dt>It asks for</dt><dd>${esc(g.requires)}</dd>` : ''}${g.have ? `<dt>You have</dt><dd>${esc(g.have)}</dd>` : ''}${g.missing ? `<dt>Missing</dt><dd>${esc(g.missing)}</dd>` : ''}${g.close ? `<dt>To close it</dt><dd>${esc(g.close)}</dd>` : ''}</dl>`;
 }
 
 const shortStory = (text) => (text.length > 140 ? `${text.slice(0, 137).trim()}...` : text);
@@ -2977,7 +3143,9 @@ function renderStories() {
     <div class="dir-row st-actions">
       <button type="button" class="btn btn-small ${saved ? '' : 'btn-dark'}" data-action="story-save">${saved ? 'Save changes' : 'Save'}</button>
       ${!saved ? `<button type="button" class="btn-link" data-action="story-next">Skip this one</button>` : ''}
+      <button type="button" class="btn-link st-deeper" data-action="copy-story-probe" data-kind="${k.kind}">Go deeper with my AI</button>
     </div>
+    <p class="dir-when st-deeper-hint">Your AI asks a few short questions, like why you felt something, then writes it back in your words.</p>
     ${tagHTML}
     <div class="sq-nav">
       ${i > 0 ? '<button type="button" class="btn" data-action="story-prev">Back</button>' : '<span></span>'}
@@ -3124,6 +3292,66 @@ const DIRECTION_ACTIONS = {
     : 'Copied. Paste it into your AI and attach your CV there (or paste it under the prompt). Then paste its answer here.')),
   'doc-remove': (el) => { setCvFile(el.dataset.kind, null); toast('Removed from this device.'); render(); },
   'copy-direction-prompt': () => copyPrompt('direction', R.directionPrompt(dirNow()), 'Copied. Paste it into your AI and answer its questions. When you say "done", paste its answer here.'),
+  'copy-plan-prompt': () => (ui.docBusy ? toast('Still reading your file. One moment, then copy.') : copyPrompt('plan', R.planPrompt(dirNow(), state.goals, cvFiles()), cvFiles().cv
+    ? 'Copied, with your CV. Paste it into your AI. It may ask you a few questions. Then paste its answer here.'
+    : 'Copied. Paste it into your AI, with your CV under it if you can. It may ask you a few questions. Then paste its answer here.')),
+  // The plan's "this week" and "do now" become tasks under one goal (his 3 to 6 month horizon).
+  'plan-tasks': () => {
+    const d = dirNow();
+    const items = R.planTasks(R.planView(d));
+    if (!items.length) { toast('Nothing to add yet.'); return; }
+    const g = R.planGoal(d, state.goals);
+    const nowIso = new Date().toISOString();
+    let goalId = g.existingId;
+    let madeGoal = false;
+    if (!goalId) {
+      if (state.goals.length >= S().maxGoals) { toast('You have 10 goals, the limit. Remove one, then try again.'); return; }
+      goalId = newId();
+      madeGoal = true;
+    }
+    const fresh = [];
+    let kept = 0;
+    items.forEach((p) => {
+      const t = {
+        id: newId(), status: 'open', createdAt: nowIso, lastTouchedAt: nowIso, pushCount: 0,
+        title: p.title, goalId, goalBy: 'me', important: true, deadline: '',
+        minutes: p.minutes || 15, firstSteps: p.firstSteps.length ? p.firstSteps : R.templateSteps(p.title, 'everywhere'), firstStep: '', stepsBy: p.firstSteps.length ? 'me' : 'template', place: 'everywhere',
+        destination: '', fixedDate: '', fixedTime: null, needs: [], source: p.source, computer: true,
+      };
+      Object.assign(t, R.levelFields(t, todayKey(), S()));
+      if (R.validateTask(t, [...state.tasks, ...fresh], todayKey(), S()).length) { kept += 1; return; }
+      fresh.push(t);
+    });
+    if (!fresh.length) { toast('They are all in your list already.'); return; }
+    if (madeGoal) state.goals.push({ id: goalId, title: g.title, why: g.why || 'This is where my plan points.', createdAt: nowIso });
+    state.tasks.push(...fresh);
+    ui.lastGoal = goalId;
+    persist([`${fresh.length} task${fresh.length === 1 ? '' : 's'} added under "${g.title}"${kept ? ` (${kept} already in your list)` : ''}. You will find them in Plan my day.`]);
+  },
+  'plan-copy': async (el) => {
+    const v = R.planView(dirNow());
+    const i = Number(el.dataset.i);
+    const text = el.dataset.what === 'cv' ? (v.cvLines[i] || {}).line : (v.reach[i] || {}).message;
+    if (!text) return;
+    try { await navigator.clipboard.writeText(text); toast('Copied.'); } catch { showCopyBox(text, 'Copy this'); }
+  },
+  'share-plan': async () => {
+    const v = R.planView(dirNow());
+    if (!v.made) return;
+    const text = R.planShareText(v, dateWord(v.at));
+    if (navigator.share) {
+      try { await navigator.share({ title: 'My plan', text }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(text); toast('Copied. Paste it in a message or an email.'); }
+    catch { showCopyBox(text, 'Copy your plan'); }
+  },
+  // "Go deeper with my AI" on a story: it asks a few short questions, then writes the story back in his words.
+  'copy-story-probe': async (el) => {
+    const text = R.storyProbePrompt(el.dataset.kind, storyText());
+    if (!text) return;
+    try { await navigator.clipboard.writeText(text); toast('Copied. Talk it through with your AI (voice works well), then paste the finished story into the box here.'); }
+    catch { showCopyBox(text, 'Copy this prompt'); }
+  },
   'copy-world-prompt': () => copyPrompt('world', R.worldPrompt(dirNow(), state.goals), 'Copied. Paste it into your AI, with your CV under it if you like, then paste its answer here.'),
   'sum-open': (el) => { setPasteKind(el.dataset.kind || 'summary'); ui.sumOpen = true; render(); document.getElementById('sum-text')?.focus(); },
   // From the results: back to step 3, where the CV is added and the prompt copied.
@@ -3136,7 +3364,7 @@ const DIRECTION_ACTIONS = {
   'sum-read': () => {
     const box = document.getElementById('sum-text');
     const expect = pasteFor();
-    const r = R.readReply(box ? box.value : '', { expect, direction: dirNow() });
+    const r = R.readReply(box ? box.value : '', { expect, direction: dirNow(), files: cvFiles() });
     if (!r.ok) {
       // Kept in ui so a redraw shows them again; the keyboard is not opened again on a phone.
       ui.sumMsg = r.message;
@@ -3152,6 +3380,7 @@ const DIRECTION_ACTIONS = {
     if (r.kind === 'summary') state.direction = R.withSummary(d, r.data);
     else if (r.kind === 'direction') d.analysis = r.data;
     else if (r.kind === 'world') d.world = r.data;
+    else if (r.kind === 'plan') d.plan = r.data;
     ui.sumDraft = '';
     ui.sumMsg = '';
     ui.sumFix = '';
@@ -3163,13 +3392,15 @@ const DIRECTION_ACTIONS = {
     const said = !here ? `This answer is for another step, "${R.REPLY_KINDS[r.kind].title}", so it is kept there. Paste the answer for this step here.`
       : noCv ? 'Your results are ready. No CV came through: to add it, copy the prompt again and paste your CV under it.'
       : r.kind === 'world' && !assessed ? `Saved. Your assessment also needs ${andList(circlesMissing())}.`
-      : { summary: 'Your results are ready.', direction: 'Your ultimate goal is ready.', world: 'Your assessment is ready.' }[r.kind];
+      : r.kind === 'world' && R.planView(dirNow()).stale ? 'Your market read is new. Your plan is out of date now: make it again.'
+      : { summary: 'Your results are ready.', direction: 'Your ultimate goal is ready.', world: 'Your assessment is ready.', plan: 'Your plan is ready.' }[r.kind];
     const left = here && r.note && !noCv ? ` ${r.note}` : '';
     persist([`${said}${left}`]);
     if (!here) return;
     if (r.kind === 'direction') document.getElementById('going-goal')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     else if (r.kind === 'summary') location.hash = 'results';
-    else if (assessed) location.hash = 'assessment';
+    else if (r.kind === 'plan') { if (currentTab() === 'myplan') window.scrollTo(0, 0); else location.hash = 'myplan'; }
+    else if (assessed && currentTab() !== 'myplan') location.hash = 'assessment';
   },
   'copy-fix-note': async () => {
     const text = ui.sumFix || R.fixNote(pasteFor());

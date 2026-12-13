@@ -1519,7 +1519,7 @@ export function mergeDirection(base, local, remote, localNewer = true) {
     return out;
   };
   const extra = {};
-  [['summary', 'at'], ['analysis', 'at'], ['world', 'at']].forEach(([k, f]) => { const v = newestBy(k, f); if (v) extra[k] = v; });
+  [['summary', 'at'], ['analysis', 'at'], ['world', 'at'], ['plan', 'at']].forEach(([k, f]) => { const v = newestBy(k, f); if (v) extra[k] = v; });
   const now = nowOf();
   if (now) extra.now = now;
   return {
@@ -1571,6 +1571,7 @@ export const REPLY_KINDS = {
   summary: { title: 'Make my summary' },
   direction: { title: 'Find my direction' },
   world: { title: 'Quick look at my sector' },
+  plan: { title: 'Make my plan' },
 };
 
 // What each prompt may carry, and nothing else (tests check it).
@@ -1578,6 +1579,8 @@ export const PROMPT_INPUTS = {
   summary: ['quiz', 'story', 'mine', 'cv'],
   direction: ['now', 'cv', 'extra', 'y10', 'y3', 'm6', 'chat'],
   world: ['strengths', 'cv', 'now', 'ultimate', 'y10', 'y3', 'm6', 'chat', 'goals', 'web'],
+  // v2.12: the plan carries the summary names, skills, where he is now, the goals and the market read.
+  plan: ['strengths', 'cv', 'now', 'extra', 'ultimate', 'y10', 'y3', 'm6', 'chat', 'goals', 'world'],
 };
 
 // Circle 2: three stories about the future (his words, Dec 8). Saved only between 150 and 1000 words.
@@ -1599,7 +1602,7 @@ export const SUMMARY_MAX = 7;
 
 // The inputs a line can point to with "from:".
 export const SOURCE_CODES = ['quiz', 'story', 'story:best', 'story:flow', 'story:help', 'mine', 'cv',
-  'now', 'extra', 'y10', 'y3', 'm6', 'chat', 'strengths', 'ultimate', 'goals', 'web'];
+  'now', 'extra', 'y10', 'y3', 'm6', 'chat', 'strengths', 'ultimate', 'goals', 'web', 'world'];
 
 const normKey = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -1617,6 +1620,7 @@ const SOURCE_ALIASES = {
   ultimate: ['ultimate', 'ultimategoal', 'myultimategoal'],
   goals: ['goals', 'mygoals', 'mygoalsnow'],
   web: ['web', 'research', 'search', 'websearch', 'internet', 'fred', 'fed'],
+  world: ['world', 'market', 'marketread', 'quicklook', 'mymarketread', 'sectorread'],
 };
 const SOURCE_OF = {};
 Object.entries(SOURCE_ALIASES).forEach(([code, names]) => names.forEach((n) => { SOURCE_OF[n] = code; }));
@@ -1727,15 +1731,27 @@ const BLOCK_KEYS = {
   apply: ['apply', 'applyto', 'wheretoapply', 'whereapply', 'aplicar'],
   cvchange: ['cvchange', 'cvchanges', 'changeinmycv', 'cvedit', 'cvtip', 'resumechange', 'cambioencv'],
   asof: ['asof', 'knowledgeasof', 'datedas'],
+  // v2.12: the plan.
+  bottom: ['bottomline', 'bottom', 'conclusion', 'lineaprincipal'],
+  reality: ['reality', 'realitycheck', 'realistically', 'realidad'],
+  path: ['path', 'paths', 'possibility', 'possibilities', 'camino'],
+  gap: ['gap', 'gaps', 'brecha'],
+  donow: ['donow', 'doitnow', 'hazahora'],
+  canwait: ['canwait', 'canbelater', 'later', 'wait', 'puedeesperar'],
+  drop: ['drop', 'dropit', 'letgo', 'descartar'],
+  reach: ['reach', 'reachout', 'whotoreach', 'whotocontact', 'contactar'],
+  cvline: ['cvline', 'cvlines', 'newcvline', 'cvrewrite', 'cvbullet', 'resumeline'],
 };
 const KEY_OF = {};
 Object.entries(BLOCK_KEYS).forEach(([id, names]) => names.forEach((n) => { KEY_OF[n] = id; }));
 const FIELD_LABELS = ['from', 'source', 'date', 'why', 'need', 'goal', 'steps', 'place', 'what', 'life', 'good', 'watch', 'quote', 'strength', 'link', 'lugar', 'fuente', 'fecha',
-  'rewards', 'assumption', 'assume', 'answer', 'respuesta', 'supuesto', 'premia', 'sources', 'basedon', 'fuentes', 'fit', 'encaja'];
+  'rewards', 'assumption', 'assume', 'answer', 'respuesta', 'supuesto', 'premia', 'sources', 'basedon', 'fuentes', 'fit', 'encaja',
+  'pay', 'door', 'cost', 'requires', 'have', 'missing', 'close', 'ground', 'ask', 'message', 'new', 'where'];
 const KIND_KEYS = {
   summary: ['paragraph', 'about', 'storystrength', 'hardskill', 'softskill', 'personality', 'strength', 'cvmisses', 'live', 'doing', 'before', 'field', 'asked', 'answered'],
   direction: ['ultimate', 'y10', 'y3', 'm6', 'connection', 'open', 'resolved'],
   world: ['sector', 'fact', 'easy', 'hard', 'rec', 'test', 'library', 'goal', 'need', 'quarter', 'week', 'focus', 'fit', 'verdict', 'apply', 'cvchange', 'asof'],
+  plan: ['bottom', 'reality', 'path', 'gap', 'donow', 'canwait', 'drop', 'reach', 'cvline'],
 };
 // "<one line>" and the like: a line of the prompt's own template, never an answer.
 const PLACEHOLDER = /<(?!\s*(?:https?:|www\.|mailto:))[^<>\n]{2,}>/;
@@ -1747,6 +1763,7 @@ function kindOf(s) {
   if (['summary', 'makemysummary', 'strengths'].includes(n)) return 'summary';
   if (['direction', 'findmydirection'].includes(n)) return 'direction';
   if (['world', 'research', 'researchmysector', 'sector'].includes(n)) return 'world';
+  if (['plan', 'myplan', 'makemyplan', 'yourplan', 'actionplan', 'nextsteps'].includes(n)) return 'plan';
   return null;
 }
 
@@ -1830,6 +1847,13 @@ function linesOf(body) {
     if (m && /^[A-Z]/.test(m[1]) && m[1].trim().split(/\s+/).length <= 4) { ignored += 1; last = null; return; }
     if (last && bullet) { ignored += 1; return; } // other list items are not glued on
     if (last) { // a long line his Claude wrapped in two
+      const keys = Object.keys(last.fields);
+      const probe = splitValue(cl, { parts: [], fields: {} });
+      if (keys[keys.length - 1] === 'message' && probe.parts.length === 1 && !Object.keys(probe.fields).length && !/\|/.test(cl)) { // a message wrapped in two ("message: Hi Ana," then "I am at Haas."): it is the one long field
+        last.fields[keys[keys.length - 1]] += ` ${cl}`;
+        last.value += ` ${cl}`;
+        return;
+      }
       const more = splitValue(cl, { parts: [], fields: last.fields });
       if (last.parts.length && more.parts.length) last.parts[last.parts.length - 1] += ` ${more.parts.shift()}`;
       last.parts.push(...more.parts);
@@ -2258,8 +2282,162 @@ function worldFrom(block, direction, at) {
   return { data, dropped, missing };
 }
 
-const READERS = { summary: summaryFrom, direction: directionFrom, world: worldFrom };
-const BLOCK_NAMES = { summary: 'SUMMARY', direction: 'DIRECTION', world: 'WORLD' };
+// ---------- v2.12: "Make my plan" (what to do next) ----------
+// One more answer from his own AI, after the quick look: where to aim (paths, with what each asks and
+// what he is missing), what to do now, what can wait, what to drop, who to reach and why they would
+// answer, which CV lines to change, and this week. Plain rules read it, like the three before.
+export const PLAN_V = 1;
+export const MARKET_OLD_DAYS = 30;
+const PLAN_CAPS = { paths: 3, gaps: 6, triage: 3, reach: 3, cvLines: 5, week: 3, reality: 3 };
+// Where a shared ground may come from: what he told the app or his AI, never something the AI knows by itself.
+const GROUND_FROM = ['cv', 'now', 'extra', 'chat'];
+// Words for how a path looks. Anything else is left empty: the app never shows a number the AI made up.
+const LEVEL_WORDS = {
+  fit: [['strong', /^(strong|high|great|good|yes|fuerte|alto|alta|bueno|buena|fitswell|goodfit)/], ['weak', /^(weak|low|poor|bad|no$|not$|nofit|notafit|notagoodfit|debil|bajo|baja|malo|mala)/],
+    ['medium', /^(medium|moderate|mid|partly|partial|some|ok|okay|average|medio|media|moderado|enparte)/]],
+  pay: [['high', /^(high|well|good|great|strong|alto|alta|bueno|bien)/], ['low', /^(low|poor|less|small|modest|bajo|baja|menos)/],
+    ['medium', /^(medium|moderate|mid|fair|ok|okay|average|decent|medio|media|moderado)/]],
+  door: [['closed', /^(closed|shut|frozen|none|cerrad|nohiring|notopen|hiringfreeze|hiringpause|hiringstop|hiringhalt)/], ['open', /^(open|opening|hiring$|hiringnow|activelyhiring|easy|wide|abiert)/],
+    ['hard', /^(hard|tight|difficult|competitive|slow|narrow|selective|small|dificil|competitiv|cerrandose)/]],
+};
+const planLevel = (kind, v) => {
+  const t = normKey(v);
+  if (!t) return null;
+  const hit = LEVEL_WORDS[kind].find(([, re]) => re.test(t));
+  return hit ? hit[0] : null;
+};
+const NO_GROUND = /^(none\b|n\/?a\b|nothing\b|no\b|not\b|nada\b|ninguno|ninguna|sin\b|unclear|unknown|possibly|maybe|perhaps|probably|tal vez|quizas)|nothing in common|\bno (shared|common|real)\b/i;
+// "Same city" or "same field" is not a reason for a stranger to answer: only a school, an employer, a club,
+// an event, a text or a person is. A ground made only of such words (and the city he lives in) is no ground.
+const GROUND_GENERIC = new Set(('same city town field industry sector area region country place location line work working works worked both we our in at the a an and or of on to with from also too similar likewise live living based is are '
+  + 'misma mismo ciudad campo rubro ambos mismos en de la el y').split(' '));
+function weakGround(ground, direction) {
+  const live = (nowView(direction).find((f) => f.key === 'live') || {}).text || '';
+  const own = new Set(normWords(live).split(' ').filter(Boolean));
+  return !normWords(ground).split(' ').filter(Boolean).some((w) => !GROUND_GENERIC.has(w) && !own.has(w));
+}
+
+// Every text he wrote or confirmed, to check a number against (his AI's chat with him is not here, so a
+// number that is not found is marked "check it", never dropped).
+function planHay(direction, files = {}) {
+  const d = direction || {};
+  const arr = (x) => (Array.isArray(x) ? x : []);
+  const doc = (f) => (f && typeof f.text === 'string' ? f.text : '');
+  const a = d.analysis && typeof d.analysis === 'object' ? d.analysis : {};
+  const parts = [doc(files.cv), doc(files.linkedin)];
+  nowView(d).forEach((f) => parts.push(f.text));
+  nowExtra(d).forEach((x) => parts.push(x.text));
+  arr(d.stories).forEach((s) => { if (s && !s.gone) parts.push(s.text); });
+  arr(d.mine).forEach((m) => { if (m && !m.gone) parts.push(m.why); });
+  Object.values(a.horizons || {}).forEach((h) => parts.push(h && h.text));
+  parts.push(a.ultimate && a.ultimate.text);
+  return parts.filter((x) => typeof x === 'string' && x).join('\n');
+}
+// Numbers of 2 digits or more in a line that are not in what he wrote ("40%", "2019", "$120k"), at most 3.
+// "15 minutes" in an ask is not a claim, so minutes, hours, days and weeks are skipped.
+export function unsureNumbers(text, hay) {
+  const unthousand = (s) => String(s || '').replace(/(\d),(?=\d{3}(?!\d))/g, '$1');
+  const claims = unthousand(text).replace(/\d+(?:\.\d+)?\s*(?:-|to|a)?\s*\d*\s*(?:min|mins|minutes?|minutos?|hours?|hrs?|horas?|days?|dias?|weeks?|semanas?)\b/gi, ' ');
+  const known = unthousand(hay);
+  const out = [];
+  (claims.match(/[$€£]?\d[\d.]*\d%?|[$€£]?\d%?/g) || []).forEach((tok) => {
+    const core = tok.replace(/[^\d.]/g, '').replace(/\.$/, '');
+    if (core.replace(/\D/g, '').length < 2 || known.includes(core) || out.includes(tok)) return;
+    out.push(tok);
+  });
+  return out.slice(0, 3);
+}
+
+function planFrom(block, direction, at, files = {}) {
+  const a = direction && direction.analysis && typeof direction.analysis === 'object' ? direction.analysis : {};
+  const data = {
+    at, v: PLAN_V, estimate: true, inputs: PROMPT_INPUTS.plan,
+    noGoal: !(a.ultimate && a.ultimate.text),
+    bottom: '', reality: [], paths: [], gaps: [], doNow: [], canWait: [], drop: [], reach: [], cvLines: [], week: [], asOf: '', stepsOut: 0,
+  };
+  let dropped = 0;
+  const hay = planHay(direction, files);
+  // With no CV or LinkedIn file on this device the app cannot tell what he wrote, so it flags nothing and says so.
+  data.numbersChecked = !!((files.cv && files.cv.text) || (files.linkedin && files.linkedin.text));
+  const numCheck = (text) => (data.numbersChecked ? unsureNumbers(text, hay) : []);
+  const triage = { donow: 'doNow', canwait: 'canWait', drop: 'drop' };
+  block.lines.forEach((l) => {
+    switch (l.key) {
+      case 'bottom': if (!data.bottom) data.bottom = cleanText(joinParts(l), 600); break;
+      case 'reality': { const t = cleanText(joinParts(l), 300); if (t && !isNoAnswer(t) && data.reality.length < PLAN_CAPS.reality) data.reality.push(t); break; }
+      case 'path': {
+        const name = cleanText(l.parts[0] || l.note || '', 120);
+        if (!name || isNoAnswer(name)) { dropped += 1; break; }
+        if (data.paths.some((p) => normWords(p.name) === normWords(name))) break;
+        if (data.paths.length < PLAN_CAPS.paths) {
+          data.paths.push({ name, fit: planLevel('fit', l.fields.fit || l.fields.encaja), pay: planLevel('pay', l.fields.pay), door: planLevel('door', l.fields.door),
+            cost: cleanText(l.fields.cost || '', 200), why: cleanText(l.fields.why || l.parts.slice(1).join(', '), 240) });
+        }
+        break;
+      }
+      case 'gap': {
+        const path = cleanText(l.parts[0] || l.note || (data.paths.length === 1 ? data.paths[0].name : ''), 120);
+        const requires = cleanText(l.fields.requires || '', 240);
+        const missing = cleanText(l.fields.missing || '', 240);
+        if (!path || (!requires && !missing)) { dropped += 1; break; }
+        if (data.gaps.length < PLAN_CAPS.gaps) data.gaps.push({ path, requires, have: cleanText(l.fields.have || '', 240), missing, close: cleanText(l.fields.close || '', 240) });
+        break;
+      }
+      case 'donow': case 'canwait': case 'drop': {
+        const text = cleanText(l.parts[0] || '', 200);
+        if (!text || isNoAnswer(text)) break; // "Drop: nothing" is no item
+        const list = data[triage[l.key]];
+        const g = String(l.fields.goal || '');
+        const goal = horizonOf(g) || (/ultimate|final|meta/.test(normKey(g)) ? 'ultimate' : null);
+        if (list.length < PLAN_CAPS.triage) list.push({ text, goal, goalText: goal ? '' : cleanText(g, 120), why: cleanText(l.fields.why || l.parts.slice(1).join(', '), 240) });
+        break;
+      }
+      case 'reach': {
+        const who = cleanText(l.parts[0] || '', 160);
+        if (!who || isNoAnswer(who)) { dropped += 1; break; }
+        if (data.reach.length >= PLAN_CAPS.reach) break;
+        const ground = cleanText(l.fields.ground || '', 240);
+        const ask = cleanText(l.fields.ask || '', 200);
+        // People answer when they have a reason: with no real shared ground there is no message to write yet.
+        if (!ground || NO_GROUND.test(ground) || isNoAnswer(ground) || weakGround(ground, direction)) { data.reach.push({ who, ground: '', from: [], ask, message: '', noGround: true, check: [] }); break; }
+        const from = fromOf(l).filter((c) => GROUND_FROM.includes(c));
+        if (!from.length) { dropped += 1; break; }
+        const message = clipWords(cleanText(l.fields.message || '', 700), 60);
+        data.reach.push({ who, ground, from, ask, message, noGround: false, check: numCheck(`${ground} ${message}`, hay) });
+        break;
+      }
+      case 'cvline': {
+        const line = cleanText(l.fields.new || (l.fields.where ? l.parts[0] : '') || '', 320);
+        if (!line) { dropped += 1; break; }
+        if (data.cvLines.length < PLAN_CAPS.cvLines) {
+          data.cvLines.push({ where: cleanText(l.fields.where || (l.fields.new ? l.parts[0] : '') || '', 120), line, why: cleanText(l.fields.why || '', 240), check: numCheck(line, hay) });
+        }
+        break;
+      }
+      case 'week': {
+        const text = cleanText(l.parts[0] || '', 160);
+        if (!text) break;
+        const { steps, out } = stepsOf(l.fields.steps || l.parts.slice(1).join(';'));
+        data.stepsOut += out;
+        const g = String(l.fields.goal || '');
+        if (data.week.length < PLAN_CAPS.week) data.week.push({ text, goal: horizonOf(g) || null, goalText: horizonOf(g) ? '' : cleanText(g, 120), steps });
+        break;
+      }
+      case 'asof': data.asOf = cleanText(joinParts(l), 40); break;
+      default: break;
+    }
+  });
+  // Numbers about the market (a pay, a share, a year) never come from what he wrote: his AI can be wrong, so they are shown as checks.
+  data.marketCheck = unsureNumbers([data.bottom, ...data.reality, ...data.paths.map((x) => `${x.why} ${x.cost}`)].join(' '), '');
+  const missing = [];
+  if (!data.bottom) missing.push('Bottom line');
+  if (!data.paths.length) missing.push('Path');
+  if (!data.doNow.length) missing.push('Do now');
+  return { data, dropped, missing };
+}
+
+const READERS = { summary: summaryFrom, direction: directionFrom, world: worldFrom, plan: planFrom };
+const BLOCK_NAMES = { summary: 'SUMMARY', direction: 'DIRECTION', world: 'WORLD', plan: 'PLAN' };
 
 // When pasting again cannot help (his Claude keeps another format), he can send it this note instead.
 export function fixNote(kind, missing = []) {
@@ -2270,7 +2448,7 @@ export function fixNote(kind, missing = []) {
 // The one entry for any answer he pastes. `expect` is the box he used: an answer for another step
 // is read anyway and said where it goes. Nothing is ever replaced when ok is false; `fix` is a note
 // he can copy for his Claude when pasting again would not help.
-export function readReply(text, { expect = null, direction = {}, at = new Date().toISOString() } = {}) {
+export function readReply(text, { expect = null, direction = {}, at = new Date().toISOString(), files = {} } = {}) {
   if (!String(text || '').trim()) return { ok: false, kind: null, missing: [], message: 'Paste the answer from your AI first.', fix: '' };
   const block = readBlock(text);
   const fail = (message, missing = [], kind = block.kind || expect) => ({ ok: false, kind: block.kind, missing, message, fix: fixNote(kind, missing) });
@@ -2280,7 +2458,7 @@ export function readReply(text, { expect = null, direction = {}, at = new Date()
   if (isPrompt) return fail('This is the prompt itself. Paste it into your AI first, then paste its answer here.');
   if (!block.kind || !block.lines.length) return fail(PASTE_AGAIN);
   if (block.marked && !block.closed) return fail('The end of this answer is missing. Copy all of it from your AI and paste it here.');
-  const read = READERS[block.kind](block, direction || {}, at);
+  const read = READERS[block.kind](block, direction || {}, at, files || {});
   const { data, missing } = read;
   // A line that still holds a "<...>" of the prompt is left out too.
   const dropped = read.dropped + (block.pickTemplate || 0);
@@ -2291,6 +2469,7 @@ export function readReply(text, { expect = null, direction = {}, at = new Date()
   const notes = [];
   if (elsewhere) notes.push(`This is the answer for "${REPLY_KINDS[block.kind].title}", so it went there.`);
   if (dropped) notes.push(block.kind === 'world' ? `${dropped} line${dropped === 1 ? ' was' : 's were'} left out because the app could not read ${dropped === 1 ? 'it' : 'them'}.`
+    : block.kind === 'plan' ? `${dropped} line${dropped === 1 ? ' was' : 's were'} left out because the app could not read or check ${dropped === 1 ? 'it' : 'them'}.`
     : `${dropped} line${dropped === 1 ? ' was' : 's were'} left out because ${dropped === 1 ? 'it' : 'they'} could not be checked against what you wrote.`);
   return { ok: true, kind: block.kind, data, dropped, elsewhere, note: notes.join(' ') };
 }
@@ -2948,4 +3127,267 @@ export function shareText(view, dateText = '') {
   }
   out.push('', 'An estimate from an AI, not a verdict.');
   return noEmDash(out.join('\n')).replace(/\n{3,}/g, '\n\n');
+}
+
+// ---------- v2.12: the plan for what to do next ----------
+
+// How old a market read is, and whether it is time to look again (his decision, Dec 13: after 30 days).
+export function marketAge(at, now = new Date().toISOString()) {
+  const a = Date.parse(at || '');
+  const n = Date.parse(now);
+  if (!Number.isFinite(a) || !Number.isFinite(n)) return null;
+  const days = Math.max(0, Math.floor((n - a) / 86400000));
+  const weeks = Math.floor(days / 7);
+  const label = days < 1 ? 'today' : days === 1 ? 'yesterday' : days < 14 ? `${days} days ago` : weeks < 9 ? `${weeks} weeks ago` : `${Math.round(days / 30)} months ago`;
+  return { days, weeks, label, old: days >= MARKET_OLD_DAYS };
+}
+
+const isoDay = (at) => String(at || '').slice(0, 10);
+
+// Prompt 4, "Make my plan". It carries what the first three steps found (strengths, skills, what the CV
+// does not show, where he is now, the goals, what is still open, the market read) and, only in his AI,
+// his CV and LinkedIn text. The AI asks about anything "(not told yet)", thinks as long as it needs, and
+// answers short. With no goal yet the paths are things to explore. A person to reach needs a real shared
+// ground, because people answer when they have a reason; with none, there is no message to write yet.
+export function planPrompt(direction, goals = [], files = {}) {
+  const d = direction || {};
+  const s = strengthSummary(d);
+  const res = strengthResults(d);
+  const now = nowView(d);
+  const a = d.analysis && typeof d.analysis === 'object' ? d.analysis : {};
+  const w = d.world && typeof d.world === 'object' && d.world.verdict ? d.world : null;
+  const h = a.horizons || {};
+  const hz = (k) => (h[k] && h[k].text ? noEmDash(h[k].text) : '(not set yet)');
+  const mine = (goals || []).filter((g) => g && g.id !== 'life' && g.title).map((g) => `  - ${noEmDash(g.title)}`);
+  const open = (Array.isArray(a.open) ? a.open : []).filter((o) => o && o.text).map((o) => `  - ${noEmDash(o.text)}`);
+  const extra = nowExtra(d).map((x) => `  - ${noEmDash(x.text)}`);
+  const skills = (list) => (list.length ? list.map((x) => noEmDash(x.skill)).join(', ') : '(none yet)');
+  const doc = (f) => (f && typeof f.text === 'string' && f.text.trim() ? noEmDash(f.text.trim()) : '');
+  const cv = doc(files.cv);
+  const li = doc(files.linkedin);
+  const market = w
+    ? [`- Sector: ${noEmDash(w.sector || '(not said)')}${w.place ? `, in ${noEmDash(w.place)}` : ''}`,
+      ...(Array.isArray(w.facts) ? w.facts.slice(0, 3) : []).map((x) => `- Now: ${noEmDash(x.text)}`),
+      ...(Array.isArray(w.easy) ? w.easy.slice(0, 2) : []).map((x) => `- Easier now: ${noEmDash(x.text)}`),
+      ...(Array.isArray(w.hard) ? w.hard.slice(0, 2) : []).map((x) => `- Harder now: ${noEmDash(x.text)}`),
+      `- Verdict on my goals: ${noEmDash(w.verdict)}`,
+      `- Made on ${isoDay(w.at) || 'an unknown day'}, from an AI's general knowledge, so it can be out of date.`].join('\n')
+    : '  (I have not done a quick look at the market yet. Use what you know, and say it is general.)';
+  const tail = cv || li
+    ? `${cv ? `My CV (read from my file${files.cv.name ? ` ${noEmDash(files.cv.name)}` : ''}):\n${cv}\n` : ''}${li ? `\nMy LinkedIn profile:\n${li}\n` : ''}`
+    : 'My CV (I paste it or attach it here; if nothing is here, there is no CV):\n';
+  return `Make me a plan for what to do next in my work and my search: where to aim, what to change in my CV, who to reach out to, and what to do this week. ${cv || li ? 'My CV and LinkedIn are' : 'My CV is'} at the end, if I added ${cv || li ? 'them' : 'it'}.
+
+About me:
+- Strengths (my own view, an estimate): ${s.list.length ? s.list.map((x) => x.name).join(', ') : '(not ready yet)'}
+- Hard skills: ${skills(s.hard)}
+- Soft skills: ${skills(res.cv.soft)}
+- What my CV does not show yet: ${res.cv.missing.length ? res.cv.missing.map((x) => x.name).join(', ') : '(nothing found)'}
+${now.map((f) => `- ${f.label}: ${f.text ? noEmDash(f.text) : '(not told yet)'}`).join('\n')}
+- More about me:
+${extra.length ? extra.join('\n') : '  (nothing)'}
+
+Where I want to go:
+- Ultimate goal: ${a.ultimate && a.ultimate.text ? noEmDash(a.ultimate.text) : '(not set yet)'}
+- In 5 to 10 years: ${hz('y10')}
+- In 2 to 3 years: ${hz('y3')}
+- In 3 to 6 months: ${hz('m6')}
+- Still open from my interview:
+${open.length ? open.join('\n') : '  (nothing)'}
+- My goals now:
+${mine.length ? mine.join('\n') : '  (none yet)'}
+
+The market, from my quick look:
+${market}
+
+How to work:
+- Think as long as you need. Then write short: every message to me 100 words at most, each line of the block 40 words at most (a Reach line is 40 words plus its message of 60 words at most; for "ground: none" write no "from:" and no message).
+- Before you answer, ask me up to 3 short questions, one at a time, waiting for each answer. First anything above that says "(not told yet)" or "(not set yet)". Then what I really share with the people I might reach out to (a school, an employer, a club, an event, someone we both know), and anything I will not give up or cannot do (money, family, place, time). Skip a question if the answer is already above. Never fill anything in yourself. If my ultimate goal is not set, my paths are things to explore, and "Do now" is about finding out what I want.
+- Use only what is written here, in my CV and in my answers. Never invent a number, a company, a person, a job title or a source. If you are not sure a company is real, name the kind of place instead. If you want to use something I did that is not written anywhere, ask me first.
+- Be honest about reality, and kind. If a path is hard to get into, or something I want does not fit the market now, say it in one line.
+- Paths: 2 or 3 different ways to move toward my goal (a role, a sector or a place). For each one: how well it fits my strengths (strong, medium or weak), what it pays compared with my other paths (low, medium or high, no numbers), how open the door is now (open, hard or closed; if there is no market read above, say "open" only when my CV already shows what the path asks), and what it costs me (what I would give up). Then one Gap line for each path: what it asks for, what I already have (from my CV or my answers), what is missing, and one way to close it.
+- Sort what I could do into three piles: Do now (matters in the next 4 weeks), Can wait (matters, but not yet), Drop (something I do now, or would drift into, that takes my time and does not serve my goals: never a Do now turned around, and never something I cannot do anyway). At most 3 in each pile. Tie each one to one of my goals (5 to 10 years, 2 to 3 years or 3 to 6 months; if that goal is not set yet, write "not set yet") and say why.
+- Who to reach: up to 3 kinds of people (not names, unless I gave you a name). People answer when they have a reason, so each one needs a real shared ground that my CV or my answers show (the same school, an employer, a club, an event, something I wrote, or a person we both know). The same city or the same field alone is not a ground. If I have nothing real in common with that kind of person, write "ground: none" and no message. Never invent a connection. The message is in my voice, plain, with one small ask (one, not two), 60 words at most, and without the | sign.
+- CV lines: 3 to 5 lines of my CV to add or rewrite for those paths. Use only facts I gave you. Put the new line itself in "new". A line must differ from what my CV says now; if you only want to move something up, say that in "why".
+- This week: 1 to 3 actions, each in steps of 15 minutes or less, with the minutes.
+- Write to me as "you", not "I". The Reach messages and the CV lines are the exceptions: they are in my own voice, ready for me to use.
+- Plain words. No em dashes.
+
+Answer with only this block, nothing before or after it. Keep the words before each colon in English, exactly as written here, even if you write the rest in another language.
+
+=== PERSONAL IO START: PLAN ===
+Bottom line: <2 or 3 sentences: what I should do next, and why>
+Reality: <one hard truth about the market, for me>
+Path: <a path> | fit: <strong, medium or weak> | pay: <low, medium or high> | door: <open, hard or closed> | cost: <what I would give up> | why: <why it fits me>
+Gap: <the same path> | requires: <what it asks for> | have: <what I have> | missing: <what is missing> | close: <one way to close it>
+Do now: <an action> | goal: <5 to 10 years, 2 to 3 years or 3 to 6 months> | why: <why now>
+Can wait: <an action> | goal: <5 to 10 years, 2 to 3 years or 3 to 6 months> | why: <why it can wait>
+Drop: <an action or habit> | goal: <5 to 10 years, 2 to 3 years or 3 to 6 months> | why: <why to drop it>
+Reach: <a kind of person> | ground: <what we really share, or none> | from: <cv, now, extra or chat> | ask: <one small ask> | message: <60 words at most>
+CV line: <where in my CV> | new: <the line to write> | why: <why it helps>
+Week: <an action for this week> | goal: <5 to 10 years, 2 to 3 years or 3 to 6 months> | steps: <a step> (10 min); <a step> (5 min)
+As of: <the month and year your knowledge of the market reaches>
+=== PERSONAL IO END ===
+
+How many lines: Reality 1 to 3, Path 2 or 3 (with a Gap line for each), Do now 1 to 3, Can wait 0 to 3, Drop 0 to 3, Reach 1 to 3, CV line 3 to 5, Week 1 to 3. Every Reach line with a ground needs "from:" with where the ground comes from: cv (my CV), now (where I am now), extra (more about me) or chat (my answers to you).
+
+${tail}`;
+}
+
+export const PLAN_LEVELS = {
+  fit: { strong: 'Strong fit', medium: 'Medium fit', weak: 'Weak fit' },
+  pay: { high: 'Pays well', medium: 'Pays fairly', low: 'Pays less' },
+  door: { open: 'Door open', hard: 'Hard to get in', closed: 'Door closed now' },
+};
+const GOAL_WORDS = { y10: 'In 5 to 10 years', y3: 'In 2 to 3 years', m6: 'In 3 to 6 months', ultimate: 'My ultimate goal' };
+export const TRIAGE = [
+  { key: 'doNow', id: 'now', title: 'Do now', hint: 'Matters in the next 4 weeks.' },
+  { key: 'canWait', id: 'wait', title: 'Can wait', hint: 'Matters, but not yet.' },
+  { key: 'drop', id: 'drop', title: 'Drop', hint: 'Takes your time and does not serve your goals.' },
+];
+
+// The plan the way the page shows it. Everything came from his answers or from his AI (an estimate);
+// nothing is filled in. `stale`: a circle changed after the plan was made, so it asks for a new one.
+// A reach line with no shared ground has no message, only a line on how to find one.
+export function planView(direction, now = new Date().toISOString()) {
+  const d = direction || {};
+  const arr = (x) => (Array.isArray(x) ? x : []);
+  const p = d.plan && typeof d.plan === 'object' ? d.plan : null;
+  const r = strengthResults(d);
+  const a = d.analysis && typeof d.analysis === 'object' ? d.analysis : null;
+  const w = d.world && typeof d.world === 'object' ? d.world : null;
+  const sum = d.summary && typeof d.summary === 'object' ? d.summary : null;
+  const time = (x) => { const t = Date.parse(x || ''); return Number.isFinite(t) ? t : null; };
+  const pAt = time(p && p.at);
+  const later = [time(a && a.at), time(sum && sum.at), time(d.doneAt), time(w && w.at)].filter((t) => t !== null);
+  const made = !!(p && p.bottom && arr(p.paths).length && arr(p.doNow).length);
+  const same = (x, y) => { const [m, n] = [normWords(x), normWords(y)]; return !!m && !!n && (m === n || (m.length >= 4 && n.length >= 4 && (m.includes(n) || n.includes(m)))); };
+  const gaps = arr(p && p.gaps);
+  const used = new Set();
+  const paths = arr(p && p.paths).map((x) => {
+    const mine = gaps.filter((g, i) => { if (same(g.path, x.name)) { used.add(i); return true; } return false; });
+    return { ...x, fitLabel: PLAN_LEVELS.fit[x.fit] || '', payLabel: PLAN_LEVELS.pay[x.pay] || '', doorLabel: PLAN_LEVELS.door[x.door] || '', gaps: mine };
+  });
+  const label = (x) => ({ ...x, goalLabel: GOAL_WORDS[x.goal] || x.goalText || '' });
+  return {
+    canMake: !!r.ready,
+    made,
+    stale: made && pAt !== null && later.some((t) => pAt < t),
+    noGoal: made ? !!p.noGoal : !(a && a.ultimate && a.ultimate.text),
+    hasMarket: !!(w && w.verdict),
+    market: w && w.verdict ? marketAge(w.at, now) : null,
+    at: (p && p.at) || null,
+    bottom: made ? p.bottom : '',
+    reality: arr(p && p.reality),
+    paths,
+    looseGaps: gaps.filter((g, i) => !used.has(i)),
+    triage: TRIAGE.map((t) => ({ id: t.id, title: t.title, hint: t.hint, items: arr(p && p[t.key]).map(label) })),
+    reach: arr(p && p.reach),
+    cvLines: arr(p && p.cvLines),
+    numbersChecked: !p || p.numbersChecked !== false,
+    marketCheck: arr(p && p.marketCheck),
+    week: arr(p && p.week).map(label),
+    asOf: (p && p.asOf) || '',
+    notice: ESTIMATE_NOTICE,
+    check: 'Check every name and number before you use it.',
+  };
+}
+
+const shortTitle = (text, n) => {
+  const first = String(text || '').split(/(?<!\b(?:Dr|Mr|Mrs|Ms|Prof|St|Sr|Sra|Ing|vs|etc)\.)(?<=[.!?])\s/)[0].trim().replace(/[.!?]+$/, '');
+  const words = first.split(/\s+/).filter(Boolean);
+  return cleanText(words.length > n ? words.slice(0, n).join(' ') : first, 100);
+};
+
+// The goal the plan's tasks go under: his 3 to 6 month horizon, with the ultimate goal as its why.
+// An open goal of his with the same name is reused.
+export function planGoal(direction, goals = []) {
+  const d = direction || {};
+  const a = d.analysis && typeof d.analysis === 'object' ? d.analysis : {};
+  const m6 = a.horizons && a.horizons.m6 && a.horizons.m6.text ? a.horizons.m6.text : '';
+  const ult = a.ultimate && a.ultimate.text ? a.ultimate.text : '';
+  const title = shortTitle(m6 || ult, 10) || 'My next step';
+  const hit = (goals || []).find((g) => g && g.id !== 'life' && normWords(g.title) === normWords(title));
+  return { title, why: cleanText(ult || m6 || '', 240), existingId: hit ? hit.id : null };
+}
+
+// Tasks from "Do now" and "This week": a title, its minutes (the steps added up, 15 when there are none)
+// and the small steps. At most 6, no two alike. A plan that says nothing to do yields nothing.
+export function planTasks(view) {
+  const v = view || {};
+  const out = [];
+  const seen = new Set();
+  // The same task worded twice ("Send the three messages" and "Send the three messages below") is added once.
+  const content = (k) => new Set(k.split(' ').filter((w) => w.length > 3));
+  const alike = (a, b) => {
+    const x = content(a); const y = content(b);
+    const small = Math.min(x.size, y.size);
+    return small >= 3 && [...x].filter((w) => y.has(w)).length / small >= 0.6;
+  };
+  const add = (t) => {
+    const k = normWords(t.title);
+    if (!k || out.length >= 6 || [...seen].some((o) => o === k || (k.length >= 12 && o.length >= 12 && (k.includes(o) || o.includes(k))) || alike(k, o))) return;
+    seen.add(k);
+    out.push(t);
+  };
+  (v.week || []).forEach((x) => {
+    const steps = (x.steps || []).filter((st) => st && st.text);
+    const sum = steps.reduce((n, st) => n + (st.min || 0), 0);
+    add({ title: cleanText(x.text, 100), minutes: steps.length ? Math.min(120, Math.max(5, sum)) : 15, firstSteps: steps.map((st) => `${st.text} (${st.min} min)`), why: 'This week', source: 'plan-week' });
+  });
+  const now = ((v.triage || []).find((t) => t.id === 'now') || {}).items || [];
+  now.forEach((x) => add({ title: cleanText(x.text, 100), minutes: 15, firstSteps: [], why: x.why || '', source: 'plan-now' }));
+  return out;
+}
+
+// The plan as plain text, to send to someone who helps him (a mentor, a friend). The messages to people
+// are left out: they are for him to check and send himself.
+export function planShareText(view, dateText = '') {
+  const v = view || {};
+  const out = [`My Personal IO plan${dateText ? ` (${dateText})` : ''}`, ''];
+  if (v.bottom) out.push(v.bottom);
+  (v.reality || []).forEach((x) => out.push(`- Reality: ${x}`));
+  if ((v.paths || []).length) {
+    out.push('', 'Paths:');
+    v.paths.forEach((x) => {
+      const bits = [x.fitLabel, x.payLabel, x.doorLabel].filter(Boolean).join(', ');
+      out.push(`- ${x.name}${bits ? ` (${bits})` : ''}${x.cost ? `. Costs: ${x.cost}` : ''}`);
+      (x.gaps || []).forEach((g) => out.push(`  Missing: ${g.missing || g.requires}${g.close ? `. To close it: ${g.close}` : ''}`));
+    });
+  }
+  (v.triage || []).forEach((t) => {
+    if (!t.items.length) return;
+    out.push('', `${t.title}:`);
+    t.items.forEach((x) => out.push(`- ${x.text}${x.why ? `: ${x.why}` : ''}`));
+  });
+  if ((v.cvLines || []).length) { out.push('', 'CV lines to change:'); v.cvLines.forEach((x) => out.push(`- ${x.where ? `${x.where}: ` : ''}${x.line}`)); }
+  if ((v.week || []).length) {
+    out.push('', 'This week:');
+    v.week.forEach((x) => out.push(`- ${x.text}${x.steps && x.steps.length ? `: ${x.steps.map((st) => `${st.text} (${st.min} min)`).join(', ')}` : ''}`));
+  }
+  out.push('', 'An estimate from an AI, not a verdict.');
+  return noEmDash(out.join('\n')).replace(/\n{3,}/g, '\n\n');
+}
+
+// "Go deeper with my AI" on a story (Luiza's point, Dec 10: voice and a question like "why did you feel
+// that?" go deeper than typing). The AI asks one short question at a time, 5 at most, then writes the
+// story back in his words with nothing added; he pastes that into the story box. No new reader.
+export function storyProbePrompt(kind, draft = '') {
+  const past = STORY_KINDS.find((k) => k.kind === kind);
+  const future = FUTURE_KINDS.find((k) => k.kind === kind);
+  if (!past && !future) return '';
+  const title = past ? past.title : future.title;
+  const text = noEmDash(String(draft || '').trim());
+  const ask = future
+    ? 'what a normal day looks like then, who is around me, what I do with my hands, what I say no to, how I feel at the end of the day, and why that matters to me'
+    : 'why I felt what I felt, what exactly I did, what I cared about, who was there and what they said or did, and what I would not trade away';
+  return `Help me tell a story with more depth. The story: "${noEmDash(title)}"
+
+${text ? `What I have so far, in my words:\n${text}\n` : 'I have not written anything yet. Start by asking me to tell it in a few sentences.\n'}
+How to work:
+- Ask me one short question at a time, and wait for my answer. At most 5 questions in all. Each message from you is 40 words at most.
+- Go deeper, not wider. Ask about ${ask}.
+- Never tell me what I felt or what to say. If I answer in a word or two, ask for the moment: "What happened right then?"
+- After my last answer (or when I say "done"), write the story again in the first person, in my words and my voice, using only what I told you here. Add nothing. Plain words. No em dashes. ${future ? '200 to 600 words' : '150 to 400 words'}.
+- At that point, answer with only the story, nothing before or after it. I will paste it into Personal IO.`;
 }

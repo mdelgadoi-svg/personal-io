@@ -1,0 +1,23 @@
+Here is your plan. I used your CV, your goals and the quick look.
+
+=== PERSONAL IO START: PLAN ===
+Bottom line: Ship the dashboard first and make it visible. Your ward experience is the rare part, so show it on your CV and put it in front of the regional health service team.
+Reality: Example for a test: public hiring in health data is slow and asks for certificates, so plan on months, not weeks.
+Reality: Example for a test: many analysts know SQL, few know the ward, and your CV hides that.
+Path: Senior analyst in the regional health service data team | fit: strong | pay: medium | door: hard | cost: Slow public hiring and a certificate to finish | why: It is the team you want to lead one day
+Path: Analyst at a health technology company | fit: medium | pay: high | door: open | cost: Less direct work with nurses | why: Your tracker is the kind of tool they build
+Gap: Senior analyst in the regional health service data team | requires: A health data certificate and a tool used in real work | have: A tracker used in every handover (CV) | missing: The certificate and a number of wards that use the tool | close: Finish the course and count the wards that use the tracker
+Gap: Analyst at a health technology company | requires: Product thinking and Python | have: SQL and Power BI (CV) | missing: Python beyond the basics | close: Build one small Python report from your own tracker data
+Do now: Count how many wards use the waiting list tracker | goal: 3 to 6 months | why: It is the number that makes your CV line strong
+Do now: Test the dashboard with the night nurses | goal: 3 to 6 months | why: It is the project you want to present in March
+Can wait: Learn Python beyond the basics | goal: 2 to 3 years | why: It matters for the company path, not for the first step
+Drop: Applying to every analyst job you see | goal: 2 to 3 years | why: It takes your evenings and does not build the team you want to lead
+Reach: A data lead at the regional health service | ground: You work in the same public health system | from: cv, now | ask: A short call about what the team looks for | message: Hi, I am a clinical data analyst at a public hospital in Valencia. I built a waiting list tracker the wards use at handover. Could I ask you three questions about what your team looks for, in a 15 minute call?
+Reach: A founder of a health technology company | ground: none | ask: Advice on moving from a hospital to a company
+CV line: Experience, clinical data analyst | new: Built the waiting list tracker used in every handover on the ward | why: Results first, not duties
+CV line: Experience, clinical data analyst | new: Trained 20 nurses on the records system | why: It shows teaching, which your CV does not show now
+CV line: Education | new: Online certificate in data analysis (2023), health data course in progress | why: Public jobs filter by certificates
+Week: Count the wards that use the tracker | goal: 3 to 6 months | steps: List the wards you know (10 min); Ask two colleagues which others use it (5 min)
+Week: Update the first line of your CV | goal: 3 to 6 months | steps: Write the tracker line with the number of wards (15 min)
+As of: June 2026
+=== PERSONAL IO END ===
