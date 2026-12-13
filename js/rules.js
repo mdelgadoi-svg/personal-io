@@ -3180,7 +3180,7 @@ The market, from my quick look:
 ${market}
 
 How to work:
-- Think as long as you need. Then write short: every message to me 100 words at most, each line of the block 40 words at most (the message to a person can be 60).
+- Think as long as you need. Then write short: every message to me 100 words at most, each line of the block 40 words at most, except that a Reach line may add its message of 60 words at most.
 - Before you answer, ask me up to 3 short questions, one at a time, waiting for each answer. First anything above that says "(not told yet)" or "(not set yet)". Then what I really share with the people I might reach out to (a school, a club, a city, a field, someone we both know), and anything I will not give up or cannot do (money, family, place, time). Skip a question if the answer is already above. Never fill anything in yourself. If my ultimate goal is not set, my paths are things to explore, and "Do now" is about finding out what I want.
 - Use only what is written here, in my CV and in my answers. Never invent a number, a company, a person, a job title or a source. If you are not sure a company is real, name the kind of place instead.
 - Be honest about reality, and kind. If a path is hard to get into, or something I want does not fit the market now, say it in one line.
@@ -3189,6 +3189,7 @@ How to work:
 - Who to reach: up to 3 kinds of people (not names, unless I gave you a name). People answer when they have a reason, so each one needs a real shared ground that my CV or my answers show (the same school, city or field, or a person we both know). If I have nothing real in common with that kind of person, write "ground: none" and no message. Never invent a connection. The message is in my voice, plain, with one small ask, 60 words at most, and without the | sign.
 - CV lines: 3 to 5 lines of my CV to add or rewrite for those paths. Use only facts I gave you. Put the new line itself in "new".
 - This week: 1 to 3 actions, each in steps of 15 minutes or less, with the minutes.
+- Write to me as "you", not "I". The Reach messages and the CV lines are the exceptions: they are in my own voice, ready for me to use.
 - Plain words. No em dashes.
 
 Answer with only this block, nothing before or after it. Keep the words before each colon in English, exactly as written here, even if you write the rest in another language.
@@ -3293,7 +3294,13 @@ export function planTasks(view) {
   const v = view || {};
   const out = [];
   const seen = new Set();
-  const add = (t) => { const k = normWords(t.title); if (k && !seen.has(k) && out.length < 6) { seen.add(k); out.push(t); } };
+  // The same task worded twice ("Send the three messages" and "Send the three messages below") is added once.
+  const add = (t) => {
+    const k = normWords(t.title);
+    if (!k || out.length >= 6 || [...seen].some((o) => o === k || (k.length >= 12 && o.length >= 12 && (k.includes(o) || o.includes(k))))) return;
+    seen.add(k);
+    out.push(t);
+  };
   (v.week || []).forEach((x) => {
     const steps = (x.steps || []).filter((st) => st && st.text);
     const sum = steps.reduce((n, st) => n + (st.min || 0), 0);

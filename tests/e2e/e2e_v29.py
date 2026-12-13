@@ -67,7 +67,7 @@ with sync_playwright() as p:
 
         # Life Planning: three circles, each one saying what it is.
         assert pg.locator('.circ-svg a.circ').count() == 3
-        names = pg.locator('.circ-name').all_inner_texts()
+        names = pg.locator('.circ-list').first.locator('.circ-name').all_inner_texts()
         assert names == ['My strengths', "Where I'm going", 'What the world needs'], names
         assert all(t.strip() for t in pg.locator('.circ-what').all_inner_texts())
         state = pg.inner_text('.circ-row[href="#direction"] .circ-state')

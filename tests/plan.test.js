@@ -233,6 +233,9 @@ test('the plan prompt carries what the earlier steps found and never his stories
   assert.match(p, /\(not told yet\)/, 'what he did not say is asked, never filled in');
   assert.match(p, /PERSONAL IO START: PLAN/);
   assert.match(p, /ground: none/);
+  assert.match(p, /Before you answer, ask me up to 3 short questions/);
+  assert.match(p, /what I really share with the people I might reach/);
+  assert.match(p, /Write to me as "you"/);
   assert.ok(!/[—―]/.test(p));
 });
 
@@ -337,6 +340,8 @@ test('tasks come from this week first, then Do now, with their steps and minutes
   const many = read([...MIN, 'Week: A1', 'Week: A2', 'Week: A3', 'Do now: B1', 'Do now: B2']).data;
   assert.ok(R.planTasks(R.planView({ ...DIR, plan: many })).length <= 6);
   assert.deepEqual(R.planTasks(null), []);
+  const dup = read([...MIN, 'Week: Send the three messages', 'Do now: Send the three messages below']).data;
+  assert.equal(R.planTasks(R.planView({ ...DIR, plan: dup })).filter((x) => /Send the three/.test(x.title)).length, 1, 'the same task worded twice is added once');
 });
 
 // ---------- sharing, story prompt, merge ----------

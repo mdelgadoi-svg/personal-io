@@ -2411,7 +2411,7 @@ function lifePlanRowHTML(d, done) {
     ? (pv.stale ? 'One of your circles changed after it. Make it again.' : `${esc(shortText(pv.bottom, 110))}`)
     : (pv.noGoal ? 'You can start now, even before your goal is set.' : 'Next. About 10 minutes.');
   return `<h2 class="pl-head circ-plan-head">After the circles</h2>
-    <ul class="circ-list"><li><a class="circ-row${pv.made && !pv.stale ? '' : ' is-on'}" href="#myplan">
+    <ul class="circ-list"><li><a class="circ-row${pv.made && !pv.stale ? '' : ' is-next'}" href="#myplan">
       <span class="circ-n" aria-hidden="true">${pv.made && !pv.stale ? STEP_ICON : '+'}</span>
       <span class="circ-text"><span class="circ-name">Your plan</span><span class="circ-what">What to do next: where to aim, who to reach, what to change in your CV.</span><span class="circ-state">${line}</span></span>
       <span class="circ-go">${GO_ICON}</span>
